@@ -3,6 +3,8 @@ import 'package:lab_managment_system/models/patient_model.dart';
 import 'package:lab_managment_system/models/user_model.dart';
 import 'package:lab_managment_system/models/test_metadata_model.dart';
 import 'package:lab_managment_system/models/doctor_model.dart';
+import 'package:lab_managment_system/services/audit_service.dart';
+import 'package:lab_managment_system/services/inventory_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
@@ -754,6 +756,120 @@ void main() {
       final updatedUser = await db.query('users', where: 'id = ?', whereArgs: [newUserId]);
       expect(updatedUser.first['username'], 'admin_new');
       expect(updatedUser.first['password'], initialHash);
+    });
+
+    test('Test 9: Root default admin account immutability and lockout clearing on password reset', () async {
+      await DatabaseService().onCreate(db, 19);
+
+      // Verify root admin exists
+      final rootAdmin = await db.query('users', where: 'username = ?', whereArgs: ['admin']);
+      expect(rootAdmin.isNotEmpty, isTrue);
+      final rootAdminId = rootAdmin.first['id'] as int;
+
+      // 1. Deletion of root admin must fail
+      final deleteRootResult = await UserService().deleteUser(rootAdminId);
+      expect(deleteRootResult, isFalse);
+
+      // 2. Role downgrade of root admin must throw StateError
+      expect(
+        () async => await UserService().updateUser(
+          UserModel(
+            id: rootAdminId,
+            username: 'admin',
+            password: '',
+            role: 'user',
+          ),
+          currentUsername: 'other_admin',
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      // 3. Reset password clears lockout on locked target account
+      const testUser = 'lockout_reset_user';
+      final passHash = UserService.hashPassword('pass123', salt: testUser);
+      await db.insert('users', {
+        'username': testUser,
+        'password': passHash,
+        'role': 'user',
+      });
+
+      // Cause lockout
+      for (int i = 0; i < UserService.maxFailedAttempts; i++) {
+        await UserService().login(testUser, 'bad_pass');
+      }
+      expect(await UserService.isAccountLocked(testUser), isTrue);
+
+      // Admin resets user's password -> lockout must be cleared
+      await UserService().resetUserPassword(testUser, 'NewStrongPass@2026');
+      expect(await UserService.isAccountLocked(testUser), isFalse);
+
+      // Successfully log in with new password
+      final loggedIn = await UserService().login(testUser, 'NewStrongPass@2026');
+      expect(loggedIn, isNotNull);
+      expect(loggedIn!.username, testUser);
+    });
+
+    test('Test 10: Inventory validation, nullable patient age sanitization, and LIKE escaping', () async {
+      await DatabaseService().onCreate(db, 19);
+
+      // 1. InventoryService central validation
+      // Should reject empty item name
+      expect(
+        () async => await InventoryService().addItem({'item_name': '   ', 'quantity': 10}),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // Should reject negative quantity
+      expect(
+        () async => await InventoryService().addItem({'item_name': 'Valid Reagent', 'quantity': -5.0}),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // Should accept valid item
+      final validId = await InventoryService().addItem({
+        'item_name': 'Valid Tube',
+        'quantity': 50.0,
+        'min_threshold': 5.0,
+      });
+      expect(validId, isPositive);
+
+      // Update should reject negative quantity
+      expect(
+        () async => await InventoryService().updateItem(validId, {
+          'item_name': 'Valid Tube',
+          'quantity': -1.0,
+        }),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // 2. Patient age null sanitization in PatientModel and DB
+      final patientNullAge = PatientModel(
+        dailyId: 501,
+        name: 'No Age Patient',
+        age: null,
+        gender: 'Male',
+        createdAt: DateTime.now(),
+      );
+
+      final map = patientNullAge.toMap();
+      expect(map['age'], isNull);
+
+      final patientId = await db.insert('patients', map);
+      final fetchedRow = (await db.query('patients', where: 'id = ?', whereArgs: [patientId])).first;
+      expect(fetchedRow['age'], isNull);
+
+      final reconstructed = PatientModel.fromMap(fetchedRow);
+      expect(reconstructed.age, isNull);
+
+      // 3. AuditService pagination and LIMIT
+      await AuditService().logAction(action: 'Pagination Test 1', userName: 'Tester');
+      await AuditService().logAction(action: 'Pagination Test 2', userName: 'Tester');
+      final pagedLogs = await AuditService().getAllLogs(limit: 1, offset: 0);
+      expect(pagedLogs.length, 1);
+
+      // 4. LIKE wildcard escaping verification
+      final escapedPercent = ClinicalUtils.escapeLikePattern('100%_pure');
+      expect(escapedPercent, r'100\%\_pure');
     });
   });
 }

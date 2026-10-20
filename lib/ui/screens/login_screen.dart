@@ -182,7 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (innerDialogContext, setDialogState) => AlertDialog(
           title: const Row(
             children: [
               Icon(Icons.security, color: Colors.orange),
@@ -235,8 +235,6 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: isUpdating
                   ? null
                   : () {
-                      newPasswordController.dispose();
-                      confirmPasswordController.dispose();
                       Navigator.pop(dialogContext);
                     },
               child: const Text('إلغاء'),
@@ -283,10 +281,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           await UserService().clearForcePasswordChange(user.id!);
                         }
 
-                        if (!dialogContext.mounted) return;
-                        Navigator.pop(dialogContext);
-                        newPasswordController.dispose();
-                        confirmPasswordController.dispose();
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
 
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -315,6 +312,9 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      newPasswordController.dispose();
+      confirmPasswordController.dispose();
+    });
   }
 }

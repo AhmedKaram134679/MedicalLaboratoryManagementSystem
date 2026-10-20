@@ -3,7 +3,10 @@ import 'package:flutter/services.dart' show rootBundle, Uint8List;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
 import '../../models/report_model.dart';
+import '../../providers/app_provider.dart';
+import '../../services/audit_service.dart';
 import '../../services/report_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/arabic_utils.dart';
@@ -195,8 +198,43 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () async {
+                    if (_report.status == ReportStatus.approved) {
+                      final bool? confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Row(
+                            children: [
+                              Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                              SizedBox(width: 8),
+                              Text('تحذير: إلغاء اعتماد التقرير'),
+                            ],
+                          ),
+                          content: const Text(
+                            'هذا التقرير معتمد بالفعل. هل أنت متأكد من إلغاء اعتماده وإعادته إلى حالة المسودة؟ سيتم تسجيل هذه العملية في سجل العمليات الرقابي.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('إلغاء'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.orange.shade800,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('نعم، إعادة للمسودة'),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      if (confirm != true) return;
+                    }
+
                     try {
                       final notes = _notesController.text;
+                      final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
                       await ReportService().updateReportStatus(
                         _report.id,
                         ReportStatus.draft,
@@ -205,6 +243,13 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                         _report.id,
                         notes,
                       );
+                      if (_report.status == ReportStatus.approved) {
+                        await AuditService().logAction(
+                          action: 'إعادة التقرير "${_report.title}" (ID: ${_report.id}) من معتمد إلى مسودة',
+                          dataType: 'Reports',
+                          userName: currentUser?.fullName ?? currentUser?.username ?? 'System',
+                        );
+                      }
                       if (!mounted) return;
                       setState(() {
                         _report = _report.copyWith(

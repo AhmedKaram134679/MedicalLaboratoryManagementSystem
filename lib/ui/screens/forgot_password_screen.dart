@@ -23,27 +23,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await UserService().createPasswordRecoveryRequest(
+      await UserService().createPasswordRecoveryRequest(
         _usernameController.text.trim(),
       );
       if (!mounted) return;
-
-      if (!success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('إذا كان اسم المستخدم مسجلاً في النظام، فستتم معالجة الطلب وإرساله إلى الإدارة.'),
-            backgroundColor: Colors.blueGrey,
-          ),
-        );
-        return;
-      }
 
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('تم استلام الطلب'),
           content: const Text(
-            'إذا كان الحساب مسجلاً، فقد تم إرسال طلب استعادة كلمة المرور إلى إدارة المختبر للمراجعة والاعتماد.',
+            'إذا كان الحساب مسجلاً في النظام، فقد تم إرسال طلب استعادة كلمة المرور إلى إدارة المختبر للمراجعة والاعتماد.',
           ),
           actions: [
             TextButton(

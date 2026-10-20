@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../models/audit_log_model.dart';
 import 'database_service.dart';
 
@@ -9,31 +11,40 @@ class AuditService {
     String? userName,
     String? dataType,
   }) async {
-    final db = await _dbService.database;
-    await db.insert('audit_logs', {
-      'user_name': userName ?? 'System',
-      'action': action,
-      'data_type': dataType,
-      'timestamp': DateTime.now().toIso8601String(),
-    });
-
-    // Prune audit_logs: retain latest 1000 logs to prevent unbounded database growth
     try {
+      final db = await _dbService.database;
+      await db.insert('audit_logs', {
+        'user_name': userName ?? 'System',
+        'action': action,
+        'data_type': dataType,
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+
+      // Prune audit_logs: retain latest 1000 logs to prevent unbounded database growth
       await db.execute('''
         DELETE FROM audit_logs 
         WHERE id NOT IN (
           SELECT id FROM audit_logs ORDER BY id DESC LIMIT 1000
         )
       ''');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AuditService.logAction Warning] Failed to persist audit log: $e');
+    }
   }
 
-  Future<List<AuditLogModel>> getAllLogs() async {
-    final db = await _dbService.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'audit_logs',
-      orderBy: 'timestamp DESC',
-    );
-    return List.generate(maps.length, (i) => AuditLogModel.fromMap(maps[i]));
+  Future<List<AuditLogModel>> getAllLogs({int limit = 1000, int offset = 0}) async {
+    try {
+      final db = await _dbService.database;
+      final List<Map<String, dynamic>> maps = await db.query(
+        'audit_logs',
+        orderBy: 'timestamp DESC',
+        limit: limit,
+        offset: offset,
+      );
+      return List.generate(maps.length, (i) => AuditLogModel.fromMap(maps[i]));
+    } catch (e) {
+      debugPrint('[AuditService.getAllLogs Error] Failed to retrieve logs: $e');
+      rethrow;
+    }
   }
 }

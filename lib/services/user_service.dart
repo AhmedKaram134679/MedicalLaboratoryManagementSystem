@@ -270,48 +270,93 @@ class UserService {
   Future<int> addUser(UserModel user) async {
     final db = await _dbService.database;
     final userMap = user.toMap();
-    userMap['password'] = hashPassword(user.password, salt: user.username);
-    return await db.insert('users', userMap);
+    // Derive password hash using compute() isolate
+    userMap['password'] = await hashPasswordAsync(user.password, salt: user.username);
+    final id = await db.insert('users', userMap);
+    await AuditService().logAction(
+      action: 'إضافة مستخدم جديد: "${user.username}" بصلاحية "${user.role}"',
+      dataType: 'Users',
+    );
+    return id;
   }
 
-  Future<void> updateUser(UserModel user, {bool isPasswordAlreadyHashed = false}) async {
+  Future<void> updateUser(
+    UserModel user, {
+    bool isPasswordAlreadyHashed = false,
+    int? currentUserId,
+    String? currentUsername,
+  }) async {
     final db = await _dbService.database;
     final userMap = user.toMap();
 
-    // Fix Username Renaming Bug:
-    // If username is renamed and password was kept unchanged (isPasswordAlreadyHashed == true or user.password is empty),
-    // the previous password hash was keyed to the old username as salt!
-    // We check the existing username from DB and ensure the salt remains valid.
     final existingUserList = await db.query('users', where: 'id = ?', whereArgs: [user.id]);
     if (existingUserList.isNotEmpty) {
       final existingUser = existingUserList.first;
       final existingUsername = (existingUser['username'] as String?) ?? '';
       final existingStoredHash = (existingUser['password'] as String?) ?? '';
+      final existingRole = (existingUser['role'] as String?) ?? 'user';
 
+      // Root default admin immutability guard
+      final isDefaultAdmin = existingUsername.toLowerCase() == 'admin';
+      if (isDefaultAdmin) {
+        // Prevent role downgrade of root admin
+        if (user.role != 'admin') {
+          throw StateError('لا يمكن تعديل أو تخفيض صلاحيات المشرف الرئيسي (admin)');
+        }
+        // Prevent non-root admin from changing root admin password
+        if (currentUsername != null && currentUsername.toLowerCase() != 'admin') {
+          if (user.password.isNotEmpty && !isPasswordAlreadyHashed) {
+            throw StateError('لا يمكن تغيير كلمة مرور المشرف الرئيسي إلا بواسطة الحساب نفسه');
+          }
+        }
+      }
+
+      // Check if user is being downgraded from admin
+      if (existingRole == 'admin' && user.role != 'admin') {
+        final adminCountResult = await db.rawQuery(
+          "SELECT COUNT(*) as count FROM users WHERE role = 'admin'",
+        );
+        final adminCount = (adminCountResult.first['count'] as int?) ?? 0;
+        if (adminCount <= 1) {
+          throw StateError('لا يمكن تخفيض صلاحية المشرف الأخير في النظام');
+        }
+      }
+
+      // Handle password and username salt derivation
       if (user.password.isNotEmpty) {
         if (!isPasswordAlreadyHashed) {
-          // New plaintext password provided: hash with the new username
-          userMap['password'] = hashPassword(user.password, salt: user.username);
+          // New plaintext password provided: hash with the new username using background isolate
+          userMap['password'] = await hashPasswordAsync(user.password, salt: user.username);
         } else {
-          // Password was unchanged (already hashed). If username changed, preserve the existing valid hash
-          userMap['password'] = existingStoredHash;
+          // Password was already hashed
+          if (existingUsername.isNotEmpty && existingUsername.toLowerCase() != user.username.toLowerCase()) {
+            // Username changed with already hashed password: keep existing hash
+            userMap['password'] = existingStoredHash;
+          } else {
+            userMap['password'] = user.password;
+          }
         }
       } else {
         // Password field was omitted: preserve existing hash
         userMap['password'] = existingStoredHash;
       }
 
-      // If username changed, log audit trail
+      // Audit logs
       if (existingUsername.isNotEmpty && existingUsername != user.username) {
         await AuditService().logAction(
           action: 'تعديل اسم المستخدم من "$existingUsername" إلى "${user.username}"',
           dataType: 'Users',
-          userName: 'System',
+        );
+      }
+      if (existingRole != user.role) {
+        await AuditService().logAction(
+          action: 'تعديل صلاحية المستخدم "${user.username}" من "$existingRole" إلى "${user.role}"',
+          dataType: 'Users',
         );
       }
     } else {
       if (user.password.isNotEmpty && !isPasswordAlreadyHashed) {
-        userMap['password'] = hashPassword(user.password, salt: user.username);
+        userMap['password'] = await hashPasswordAsync(user.password, salt: user.username);
       }
     }
 
@@ -323,8 +368,8 @@ class UserService {
     );
   }
 
-  /// Deletes a user dynamically preventing self-deletion or deletion of the last admin
-  Future<bool> deleteUser(int id, {int? currentUserId}) async {
+  /// Deletes a user dynamically preventing self-deletion or deletion of root admin or the last admin
+  Future<bool> deleteUser(int id, {int? currentUserId, String? currentUsername}) async {
     final db = await _dbService.database;
 
     // 1. Prevent self-deletion
@@ -332,11 +377,18 @@ class UserService {
       return false;
     }
 
-    // 2. Prevent deleting the last remaining active Administrator
     final targetUser = await db.query('users', where: 'id = ?', whereArgs: [id]);
     if (targetUser.isEmpty) return false;
 
+    final targetUsername = (targetUser.first['username'] as String?) ?? '';
     final targetRole = targetUser.first['role'] as String?;
+
+    // 2. Immutability guard for the default 'admin' account
+    if (targetUsername.toLowerCase() == 'admin') {
+      return false;
+    }
+
+    // 3. Prevent deleting the last remaining active Administrator
     if (targetRole == 'admin') {
       final adminCountResult = await db.rawQuery(
         "SELECT COUNT(*) as count FROM users WHERE role = 'admin'",
@@ -348,7 +400,15 @@ class UserService {
     }
 
     final deletedRows = await db.delete('users', where: 'id = ?', whereArgs: [id]);
-    return deletedRows > 0;
+    if (deletedRows > 0) {
+      await clearLockout(targetUsername);
+      await AuditService().logAction(
+        action: 'حذف المستخدم "$targetUsername" ذو الصلاحية "$targetRole"',
+        dataType: 'Users',
+      );
+      return true;
+    }
+    return false;
   }
 
   Future<bool> isAdmin(int userId) async {
@@ -509,7 +569,8 @@ class UserService {
       whereArgs: [cleanUsername.toLowerCase()],
     );
     if (userCheck.isEmpty) {
-      return false; // User not found
+      // Return false to indicate no user found internally, but caller should display generic message
+      return false;
     }
     await db.insert('admin_requests', {
       'username': userCheck.first['username'] ?? cleanUsername,
@@ -517,6 +578,11 @@ class UserService {
       'created_at': DateTime.now().toIso8601String(),
       'status': 'Pending',
     });
+    await AuditService().logAction(
+      action: 'طلب استعادة كلمة مرور للمستخدم "$cleanUsername"',
+      dataType: 'Authentication',
+      userName: cleanUsername,
+    );
     return true;
   }
 
@@ -551,18 +617,40 @@ class UserService {
     );
   }
 
-  Future<void> resetUserPassword(String username, String newPassword) async {
+  Future<void> resetUserPassword(
+    String username,
+    String newPassword, {
+    String? performedByUsername,
+  }) async {
     final db = await _dbService.database;
-    final hashed = hashPassword(newPassword, salt: username);
-    await db.update(
+
+    // Default admin protection guard: only admin can reset admin
+    if (username.toLowerCase() == 'admin' &&
+        performedByUsername != null &&
+        performedByUsername.toLowerCase() != 'admin') {
+      throw StateError('لا يمكن إعادة تعيين كلمة مرور المشرف الرئيسي إلا من حسابه الخاص');
+    }
+
+    final hashed = await hashPasswordAsync(newPassword, salt: username);
+    final count = await db.update(
       'users',
       {
         'password': hashed,
         'force_password_change': 1,
       },
-      where: 'username = ?',
-      whereArgs: [username],
+      where: 'LOWER(username) = ?',
+      whereArgs: [username.toLowerCase().trim()],
     );
+
+    if (count > 0) {
+      // Clear any active lockout and reset counters on administrative password reset
+      await clearLockout(username);
+      await AuditService().logAction(
+        action: 'إعادة تعيين كلمة المرور للمستخدم "$username" وإلغاء أي قفل أمني نشط',
+        dataType: 'SecurityAudit',
+        userName: performedByUsername ?? 'Admin',
+      );
+    }
   }
 }
 

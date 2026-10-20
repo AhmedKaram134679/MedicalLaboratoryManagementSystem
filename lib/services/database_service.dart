@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'user_service.dart';
 
 class DatabaseService {
-  static const int _databaseVersion = 20;
+  static const int _databaseVersion = 21;
   static final DatabaseService _instance = DatabaseService._internal();
   static Database? _database;
 
@@ -415,11 +415,66 @@ class DatabaseService {
       }, isCritical: true);
     }
 
-    if (oldVersion < 20) {
+    if (oldVersion < 20 && newVersion >= 20) {
       await _runMigrationStep('v20 audit_logs timestamp index', () async {
         final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'");
         if (tables.isNotEmpty) {
           await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
+        }
+      }, isCritical: false);
+    }
+
+    if (oldVersion < 21 && newVersion >= 21) {
+      await _runMigrationStep('v21 nullable patients age', () async {
+        final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='patients'");
+        if (tables.isNotEmpty) {
+          final patientCols = await db.rawQuery("PRAGMA table_info(patients)");
+          final colNames = patientCols.map((c) => c['name'] as String).toSet();
+
+          // If age is already nullable or if patients table is in early intermediate migration state without file_no, handle dynamically
+          final hasAge = colNames.contains('age');
+          final hasFileNo = colNames.contains('file_no');
+          final hasAddress = colNames.contains('address');
+          final hasNotes = colNames.contains('notes');
+          final hasGender = colNames.contains('gender');
+          final hasPhone = colNames.contains('phone');
+
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS patients_new (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              daily_id INTEGER NOT NULL,
+              file_no TEXT,
+              name TEXT NOT NULL,
+              age INTEGER,
+              gender TEXT NOT NULL,
+              phone TEXT,
+              address TEXT,
+              whatsapp INTEGER DEFAULT 0,
+              doctor_id INTEGER,
+              notes TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT
+            )
+          ''');
+
+          final ageExpr = hasAge ? 'CASE WHEN age = 0 THEN NULL ELSE age END' : 'NULL';
+          final fileNoExpr = hasFileNo ? 'file_no' : 'NULL';
+          final addressExpr = hasAddress ? 'address' : 'NULL';
+          final notesExpr = hasNotes ? 'notes' : 'NULL';
+          final genderExpr = hasGender ? 'gender' : "'Male'";
+          final phoneExpr = hasPhone ? 'phone' : 'NULL';
+          final whatsappExpr = colNames.contains('whatsapp') ? 'whatsapp' : '0';
+          final doctorIdExpr = colNames.contains('doctor_id') ? 'doctor_id' : 'NULL';
+          final updatedAtExpr = colNames.contains('updated_at') ? 'updated_at' : 'NULL';
+
+          await db.execute('''
+            INSERT INTO patients_new (id, daily_id, file_no, name, age, gender, phone, address, whatsapp, doctor_id, notes, created_at, updated_at)
+            SELECT id, daily_id, $fileNoExpr, name, $ageExpr, $genderExpr, $phoneExpr, $addressExpr, $whatsappExpr, $doctorIdExpr, $notesExpr, created_at, $updatedAtExpr
+            FROM patients
+          ''');
+          await db.execute('DROP TABLE patients');
+          await db.execute('ALTER TABLE patients_new RENAME TO patients');
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients (created_at);');
         }
       }, isCritical: false);
     }
@@ -445,7 +500,7 @@ class DatabaseService {
         daily_id INTEGER NOT NULL,
         file_no TEXT,
         name TEXT NOT NULL,
-        age INTEGER NOT NULL,
+        age INTEGER,
         gender TEXT NOT NULL,
         phone TEXT,
         address TEXT,

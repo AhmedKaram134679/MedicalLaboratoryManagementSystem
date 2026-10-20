@@ -11,21 +11,46 @@ class InventoryService {
     return await db.query('inventory', orderBy: 'item_name ASC');
   }
 
+  void _validateItem(Map<String, dynamic> item) {
+    final name = (item['item_name'] as String?)?.trim();
+    if (name == null || name.isEmpty) {
+      throw ArgumentError('اسم المادة المخزنية مطلوب ولا يمكن أن يكون فارغاً');
+    }
+
+    if (item.containsKey('quantity') && item['quantity'] != null) {
+      final qty = (item['quantity'] as num).toDouble();
+      if (qty < 0) {
+        throw ArgumentError('لا يمكن أن تكون كمية المادة المخزنية سالبة: $qty');
+      }
+    }
+
+    if (item.containsKey('min_threshold') && item['min_threshold'] != null) {
+      final threshold = (item['min_threshold'] as num).toDouble();
+      if (threshold < 0) {
+        throw ArgumentError('لا يمكن أن يكون حد التنبيه سالباً: $threshold');
+      }
+    }
+  }
+
   // Add new item
   Future<int> addItem(Map<String, dynamic> item, {String? userName}) async {
+    _validateItem(item);
     final db = await _dbService.database;
     int id = await db.insert('inventory', {
       ...item,
+      'item_name': (item['item_name'] as String).trim(),
       'last_updated': DateTime.now().toIso8601String(),
     });
 
-    await db.insert('audit_logs', {
-      'user_name': userName ?? 'System',
-      'action': 'Add Item',
-      'data_type': 'Inventory',
-      'details': 'Added inventory item: ${item['item_name']}',
-      'timestamp': DateTime.now().toIso8601String(),
-    });
+    try {
+      await db.insert('audit_logs', {
+        'user_name': userName ?? 'System',
+        'action': 'Add Item',
+        'data_type': 'Inventory',
+        'details': 'Added inventory item: ${item['item_name']}',
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
     return id;
   }
 
@@ -35,21 +60,28 @@ class InventoryService {
     Map<String, dynamic> item, {
     String? userName,
   }) async {
+    _validateItem(item);
     final db = await _dbService.database;
     int count = await db.update(
       'inventory',
-      {...item, 'last_updated': DateTime.now().toIso8601String()},
+      {
+        ...item,
+        'item_name': (item['item_name'] as String).trim(),
+        'last_updated': DateTime.now().toIso8601String(),
+      },
       where: 'id = ?',
       whereArgs: [id],
     );
 
-    await db.insert('audit_logs', {
-      'user_name': userName ?? 'System',
-      'action': 'Update Item',
-      'data_type': 'Inventory',
-      'details': 'Updated inventory item ID: $id (${item['item_name']})',
-      'timestamp': DateTime.now().toIso8601String(),
-    });
+    try {
+      await db.insert('audit_logs', {
+        'user_name': userName ?? 'System',
+        'action': 'Update Item',
+        'data_type': 'Inventory',
+        'details': 'Updated inventory item ID: $id (${item['item_name']})',
+        'timestamp': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
     return count;
   }
 

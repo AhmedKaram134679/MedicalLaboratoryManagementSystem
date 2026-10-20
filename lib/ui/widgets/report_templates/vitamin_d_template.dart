@@ -100,7 +100,7 @@ class VitaminDTemplate {
 
   Widget _buildUIPatientInfo(BuildContext context) {
     final borderColor = Theme.of(context).colorScheme.outline;
-    final ageText = patient.age > 0 ? '${patient.age} y' : '-';
+    final ageText = (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-';
     return Container(
       decoration: BoxDecoration(border: Border.all(color: borderColor)),
       padding: const EdgeInsets.all(8),
@@ -478,7 +478,7 @@ class VitaminDTemplate {
               pw.SizedBox(width: 14),
               _pdfInfoItem(
                 'Age:',
-                patient.age > 0 ? '${patient.age} y' : '-',
+                (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-',
                 bold,
                 regular,
                 flex: 2,

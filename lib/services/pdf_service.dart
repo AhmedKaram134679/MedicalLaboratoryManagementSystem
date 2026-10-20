@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../models/patient_model.dart';
 import '../services/settings_service.dart';
 import '../utils/arabic_utils.dart';
+import '../utils/clinical_utils.dart';
 
 class PdfService {
   const PdfService();
@@ -64,11 +65,9 @@ class PdfService {
     final file = File(p.join(cacheDir.path, cacheKey));
 
     if (file.existsSync()) {
-      debugPrint('PDF Cache Hit: ${file.path}');
       return file;
     }
 
-    debugPrint('PDF Cache Miss: Generating $cacheKey');
     await _cleanupCache(cacheDir);
 
     final pdf = pw.Document();
@@ -223,7 +222,7 @@ class PdfService {
                       children: [
                         pw.Expanded(
                           child: pw.Text(
-                            _fix(patient.age > 0 ? 'السن: ${patient.age}' : 'السن: -'),
+                            _fix((patient.age != null && patient.age! > 0) ? 'السن: ${patient.age}' : 'السن: -'),
                             textDirection: pw.TextDirection.rtl,
                           ),
                         ),
@@ -477,11 +476,9 @@ class PdfService {
     final file = File(p.join(cacheDir.path, cacheKey));
 
     if (file.existsSync()) {
-      debugPrint('Receipt Cache Hit: ${file.path}');
       return file;
     }
 
-    debugPrint('Receipt Cache Miss: Generating $cacheKey');
     await _cleanupCache(cacheDir);
 
     final pdf = pw.Document();
@@ -585,7 +582,7 @@ class PdfService {
                           child: pw.Padding(
                             padding: const pw.EdgeInsets.all(6),
                             child: pw.Text(
-                              patient.age > 0
+                              (patient.age != null && patient.age! > 0)
                                   ? 'Age / Gender : ${patient.age} y / ${patient.gender}'
                                   : 'Age / Gender : - / ${patient.gender}',
                               style: pw.TextStyle(
@@ -836,7 +833,8 @@ class PdfService {
 
   String _fix(String? text) {
     if (text == null || text.isEmpty) return '';
-    return ArabicUtils.fix(text);
+    final sanitized = ClinicalUtils.sanitizePdfText(text);
+    return ArabicUtils.fix(sanitized);
   }
 
   pw.Widget _buildDynamicSection(

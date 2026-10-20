@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
 import '../../services/user_service.dart';
 import '../../services/patient_service.dart';
+import '../../utils/clinical_utils.dart';
 import 'package:intl/intl.dart';
 
 class AdminRequestsScreen extends StatefulWidget {
@@ -85,38 +86,53 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogCtx);
-              passwordController.dispose();
             },
             child: Text(l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () async {
               if (passwordController.text.isNotEmpty) {
-                final newPass = passwordController.text;
-                await _userService.resetUserPassword(
-                  request['username'],
-                  newPass,
-                );
-                await _userService.updateRequestStatus(
-                  request['id'],
-                  'Approved',
-                );
-                if (!mounted) return;
-                if (!dialogCtx.mounted) return;
+                  final newPass = passwordController.text;
+                  final complexityError = ClinicalUtils.validatePasswordComplexity(newPass);
+                  if (complexityError != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(complexityError)),
+                    );
+                    return;
+                  }
 
-                Navigator.of(dialogCtx).pop();
-                passwordController.dispose();
-                _loadRequests();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.passwordResetSuccess)),
-                );
+                  try {
+                    await _userService.resetUserPassword(
+                      request['username'],
+                      newPass,
+                      performedByUsername: 'Admin',
+                    );
+                    await _userService.updateRequestStatus(
+                      request['id'],
+                      'Approved',
+                    );
+                    if (dialogCtx.mounted) {
+                      Navigator.of(dialogCtx).pop();
+                    }
+                    if (!mounted) return;
+                    _loadRequests();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.passwordResetSuccess)),
+                    );
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+                    );
+                  }
               }
             },
             child: Text(l10n.resetAndApprove),
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      passwordController.dispose();
+    });
   }
 
   String _formatRequestType(String? rawType, AppLocalizations l10n) {

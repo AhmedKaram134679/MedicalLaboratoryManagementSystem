@@ -665,10 +665,6 @@ class InventoryScreenState extends State<InventoryScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              nameController.dispose();
-              qtyController.dispose();
-              thresholdController.dispose();
-              expiryController.dispose();
               Navigator.pop(dialogContext);
             },
             child: Text(
@@ -712,12 +708,10 @@ class InventoryScreenState extends State<InventoryScreen> {
                   );
                 }
 
-                if (!mounted || !dialogContext.mounted) return;
-                nameController.dispose();
-                qtyController.dispose();
-                thresholdController.dispose();
-                expiryController.dispose();
-                Navigator.pop(dialogContext);
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+                if (!mounted) return;
                 _loadData();
                 ScaffoldMessenger.of(
                   context,
@@ -728,7 +722,12 @@ class InventoryScreenState extends State<InventoryScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+      qtyController.dispose();
+      thresholdController.dispose();
+      expiryController.dispose();
+    });
   }
 
   Widget _buildFieldLabel(String label) {

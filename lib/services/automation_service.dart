@@ -31,7 +31,6 @@ class AutomationService {
   }
 
   Future<void> _checkTasks() async {
-    debugPrint('AutomationService: Checking scheduled tasks...');
     try {
       await _backupService.checkAndRunScheduledBackup();
     } catch (e) {

@@ -16,6 +16,8 @@ class ReportService {
     String? searchQuery,
     DateTime? startDate,
     DateTime? endDate,
+    int? doctorId,
+    int? testId,
   }) async {
     final db = await _dbService.database;
 
@@ -46,6 +48,14 @@ class ReportService {
       );
       whereClauses.add('generated_at <= ?');
       whereArgs.add(adjustedEndDate.toIso8601String());
+    }
+    if (doctorId != null) {
+      whereClauses.add("(metadata LIKE ? OR data LIKE ?)");
+      whereArgs.addAll(['%"doctor_id":$doctorId%', '%"doctor_id":$doctorId%']);
+    }
+    if (testId != null) {
+      whereClauses.add("(metadata LIKE ? OR data LIKE ?)");
+      whereArgs.addAll(['%"test_id":$testId%', '%"test_id":$testId%']);
     }
     if (searchQuery != null && searchQuery.isNotEmpty) {
       whereClauses.add("(title LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR generated_by LIKE ? ESCAPE '\\')");

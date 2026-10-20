@@ -28,11 +28,18 @@ class ResultsEntryScreen extends StatefulWidget {
 }
 
 class ResultsEntryScreenState extends State<ResultsEntryScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
   @override
   bool get wantKeepAlive => true;
   final PatientService _patientService = PatientService();
   final Map<String, dynamic> _labSettings = {};
+  TabController? _testsTabController;
+
+  @override
+  void dispose() {
+    _testsTabController?.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -80,6 +87,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     _selectedPatient = patient;
     _fieldsFutureCache.clear();
     _currentTabIndex = 0;
+    _testsTabController?.dispose();
+    _testsTabController = null;
     if (patient != null) {
       _patientTestsFuture = _patientService.getPatientTests(patient['id']);
     } else {
@@ -446,55 +455,64 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
                 );
               }
 
-              int initialIndex = _currentTabIndex.clamp(0, tests.length - 1);
+              int targetIndex = _currentTabIndex.clamp(0, tests.length - 1);
               if (widget.navigationData != null &&
                   widget.navigationData!.containsKey('patient_test_id')) {
                 int targetPtId = widget.navigationData!['patient_test_id'];
                 for (int i = 0; i < tests.length; i++) {
                   if (tests[i]['id'] == targetPtId) {
-                    initialIndex = i;
+                    targetIndex = i;
                     _currentTabIndex = i;
                     break;
                   }
                 }
               }
 
-              return DefaultTabController(
-                length: tests.length,
-                initialIndex: initialIndex,
-                key: ValueKey('${_selectedPatient!['id']}_${tests.length}'),
-                child: Builder(
-                  builder: (tabContext) {
-                    final tabController = DefaultTabController.of(tabContext);
-                    tabController.addListener(() {
-                      _currentTabIndex = tabController.index;
-                    });
-                    return Column(
-                      children: [
-                        Container(
-                          color: Theme.of(context).cardColor,
-                          child: TabBar(
-                            isScrollable: true,
-                            onTap: (idx) => _currentTabIndex = idx,
-                            tabs: tests
-                                .map((t) => Tab(text: t['test_name']))
-                                .toList(),
-                            labelColor: Theme.of(context).colorScheme.primary,
-                            unselectedLabelColor: Theme.of(context).unselectedWidgetColor,
-                            indicatorColor: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                        Expanded(
-                          child: TabBarView(
-                            children: tests
-                                .map((t) => _buildTestWorkArea(t))
-                                .toList(),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+              if (_testsTabController == null ||
+                  _testsTabController!.length != tests.length) {
+                _testsTabController?.dispose();
+                _testsTabController = TabController(
+                  length: tests.length,
+                  initialIndex: targetIndex,
+                  vsync: this,
+                );
+                _testsTabController!.addListener(() {
+                  if (!_testsTabController!.indexIsChanging) {
+                    _currentTabIndex = _testsTabController!.index;
+                  }
+                });
+              } else if (_testsTabController!.index != targetIndex &&
+                  widget.navigationData != null &&
+                  widget.navigationData!.containsKey('patient_test_id')) {
+                _testsTabController!.index = targetIndex;
+              }
+
+              return Column(
+                children: [
+                  Container(
+                    color: Theme.of(context).cardColor,
+                    child: TabBar(
+                      controller: _testsTabController,
+                      isScrollable: true,
+                      onTap: (idx) => _currentTabIndex = idx,
+                      tabs: tests
+                          .map((t) => Tab(text: t['test_name']))
+                          .toList(),
+                      labelColor: Theme.of(context).colorScheme.primary,
+                      unselectedLabelColor:
+                          Theme.of(context).unselectedWidgetColor,
+                      indicatorColor: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _testsTabController,
+                      children: tests
+                          .map((t) => _buildTestWorkArea(t))
+                          .toList(),
+                    ),
+                  ),
+                ],
               );
             },
           ),

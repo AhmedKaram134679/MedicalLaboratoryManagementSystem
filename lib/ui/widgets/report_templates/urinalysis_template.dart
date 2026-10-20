@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:lab_managment_system/utils/clinical_utils.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
@@ -160,7 +161,7 @@ class UrinalysisTemplate {
 
   Widget _buildUIPatientInfo(BuildContext context) {
     final borderColor = Theme.of(context).colorScheme.outline;
-    final ageText = patient.age > 0 ? '${patient.age} y' : '-';
+    final ageText = (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-';
     return Container(
       decoration: BoxDecoration(border: Border.all(color: borderColor)),
       padding: const EdgeInsets.all(8),
@@ -598,7 +599,7 @@ class UrinalysisTemplate {
               pw.SizedBox(width: 8),
               _pdfInfoItem(
                 'Age:',
-                patient.age > 0 ? '${patient.age} y' : '-',
+                (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-',
                 bold,
                 regular,
               ),
@@ -972,191 +973,7 @@ class UrinalysisTemplate {
   }
 
   static TextStyle getSmartColor(String value, String ref, [BuildContext? context]) {
-    final defaultColor = context != null ? Theme.of(context).colorScheme.onSurface : Colors.black;
-    if (value.isEmpty) return TextStyle(color: defaultColor);
-
-    final val = value.trim().toLowerCase();
-    final reference = ref.trim().toLowerCase();
-
-    // 1. Sp.Gr Scale Normalization (e.g. "1.025" -> 1025 vs "1015 - 1025")
-    if (ref.contains('1015') || ref.contains('1025')) {
-      if (val == '-' || val == 'normal' || val.isEmpty) {
-        return TextStyle(
-          color: defaultColor,
-          fontWeight: FontWeight.normal,
-        );
-      }
-      double? spNum = double.tryParse(val);
-      if (spNum != null) {
-        if (spNum < 10) {
-          spNum = spNum * 1000; // e.g. 1.025 -> 1025
-        }
-        if (spNum < 1015) {
-          return TextStyle(
-            color: Colors.yellow.shade700,
-            fontWeight: FontWeight.bold,
-          );
-        }
-        if (spNum > 1025) {
-          return const TextStyle(
-            color: Colors.red,
-            fontWeight: FontWeight.bold,
-          );
-        }
-        return TextStyle(
-          color: defaultColor,
-          fontWeight: FontWeight.normal,
-        );
-      }
-    }
-
-    // 2. Single-sided range handling (e.g. ">400 ml / day" or "> 400")
-    if (reference.startsWith('>') || reference.contains('>')) {
-      final numStr = reference.replaceAll(RegExp(r'[^0-9.]'), '').trim();
-      final threshold = double.tryParse(numStr);
-      final numVal = double.tryParse(
-        val.replaceAll(RegExp(r'[^0-9.]'), '').trim(),
-      );
-      if (threshold != null && numVal != null) {
-        if (numVal < threshold) {
-          // Out of range (strictly lower than expected threshold) -> Highlight in bold yellow
-          return TextStyle(
-            color: Colors.yellow.shade700,
-            fontWeight: FontWeight.bold,
-          );
-        }
-        return TextStyle(
-          color: defaultColor,
-          fontWeight: FontWeight.normal,
-        );
-      }
-    }
-
-    // 3. Numeric Range Logic (e.g. 0 - 5 / HPF, 1015 - 1025)
-    // Strip non-numeric units (such as / HPF, ml, etc.) before parsing
-    if (reference.contains('-') && RegExp(r'\d').hasMatch(reference)) {
-      try {
-        final rawParts = reference
-            .split('-')
-            .map(
-              (e) =>
-                  double.tryParse(
-                    e.replaceAll(RegExp(r'[^0-9.]'), '').trim(),
-                  ) ??
-                  0.0,
-            )
-            .toList();
-
-        if (rawParts.length >= 2) {
-          final double min = rawParts[0] < rawParts[1]
-              ? rawParts[0]
-              : rawParts[1];
-          final double max = rawParts[0] > rawParts[1]
-              ? rawParts[0]
-              : rawParts[1];
-
-          // Case A: User entered a range (e.g. "3 - 5" or "4 - 6")
-          if (val.contains('-')) {
-            final valParts = val
-                .split('-')
-                .map(
-                  (e) =>
-                      double.tryParse(
-                        e.replaceAll(RegExp(r'[^0-9.]'), '').trim(),
-                      ) ??
-                      0.0,
-                )
-                .toList();
-
-            if (valParts.length >= 2) {
-              final double userMin = valParts[0] < valParts[1]
-                  ? valParts[0]
-                  : valParts[1];
-              final double userMax = valParts[0] > valParts[1]
-                  ? valParts[0]
-                  : valParts[1];
-
-              // Normal if user range is entirely within [min, max]
-              if (userMin >= min && userMax <= max) {
-                return TextStyle(
-                  color: defaultColor,
-                  fontWeight: FontWeight.normal,
-                );
-              }
-              // If userMax exceeds normal max -> Red
-              if (userMax > max) {
-                return const TextStyle(
-                  color: Colors.red,
-                  fontWeight: FontWeight.bold,
-                );
-              }
-              // If userMin is lower than normal min -> Yellow
-              if (userMin < min) {
-                return TextStyle(
-                  color: Colors.yellow.shade700,
-                  fontWeight: FontWeight.bold,
-                );
-              }
-            }
-          } else {
-            // Case B: User entered a single number (e.g. "4")
-            final double? numVal = double.tryParse(
-              val.replaceAll(RegExp(r'[^0-9.]'), '').trim(),
-            );
-            if (numVal != null) {
-              if (numVal >= min && numVal <= max) {
-                return TextStyle(
-                  color: defaultColor,
-                  fontWeight: FontWeight.normal,
-                );
-              }
-              if (numVal < min) {
-                return TextStyle(
-                  color: Colors.yellow.shade700,
-                  fontWeight: FontWeight.bold,
-                );
-              }
-              if (numVal > max) {
-                return const TextStyle(
-                  color: Colors.red,
-                  fontWeight: FontWeight.bold,
-                );
-              }
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('Error parsing numeric range in UrinalysisTemplate: $e');
-      }
-    }
-
-    // 4. Special Keywords for High / Abnormal Values (use word boundaries and numerical check)
-    final highAbnormalRegex = RegExp(r'\b(many|plenty|numerous|over\s+\d+)|>\s*\d+', caseSensitive: false);
-    if (highAbnormalRegex.hasMatch(val)) {
-      return const TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
-    }
-
-    // 5. Qualitative / Textual comparison (case-insensitive & supports 'normal trace' for Urobilinogen)
-    if (reference == 'nil' ||
-        reference == 'negative' ||
-        reference == 'clear' ||
-        reference == 'yellow' ||
-        reference.toLowerCase() == 'acidic' ||
-        reference.contains('normal trace')) {
-      if (val != reference &&
-          val != 'normal trace' &&
-          val != 'trace' &&
-          val != '-' &&
-          val != 'normal') {
-        // Section 6.5: Non-matching Textual results -> Keep default text color + Bold
-        return TextStyle(
-          color: defaultColor,
-          fontWeight: FontWeight.bold,
-        );
-      }
-    }
-
-    return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+    return ClinicalUtils.getSmartColor(value, ref, context != null ? Theme.of(context) : null);
   }
 
   pw.TextStyle _getPdfSmartStyle(

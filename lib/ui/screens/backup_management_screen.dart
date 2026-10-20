@@ -319,8 +319,6 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              clientIdController.dispose();
-              clientSecretController.dispose();
             },
             child: const Text('إلغاء'),
           ),
@@ -330,10 +328,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
               final cSecret = clientSecretController.text.trim();
               // Securely save OAuth Client ID and Secret directly into encrypted vault
               await _gDriveService.setOAuthCredentials(cId, cSecret);
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              clientIdController.dispose();
-              clientSecretController.dispose();
+              if (dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
               final success = await _gDriveService.authenticate();
               if (success && mounted) _checkConnection();
             },
@@ -341,7 +338,10 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      clientIdController.dispose();
+      clientSecretController.dispose();
+    });
   }
 
   Widget _buildManualSection() {

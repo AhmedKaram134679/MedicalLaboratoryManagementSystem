@@ -46,30 +46,41 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = Provider.of<AppProvider>(context).isAdmin;
+
+    final tabs = <Widget>[
+      const Tab(icon: Icon(Icons.science), text: 'التحاليل'),
+      const Tab(icon: Icon(Icons.person_pin), text: 'الأطباء'),
+      if (isAdmin) const Tab(icon: Icon(Icons.group), text: 'المستخدمين'),
+      const Tab(icon: Icon(Icons.business), text: 'بيانات المعمل'),
+      if (isAdmin) const Tab(icon: Icon(Icons.history), text: 'سجل العمليات'),
+    ];
+
+    final views = <Widget>[
+      _buildTestsTab(),
+      _buildDoctorsTab(),
+      if (isAdmin) _buildUsersTab(),
+      _buildLabInfoTab(),
+      if (isAdmin) _buildAuditLogTab(),
+    ];
+
+    if (_tabController.length != tabs.length) {
+      _tabController.dispose();
+      _tabController = TabController(length: tabs.length, vsync: this);
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('إعدادات النظام (Settings)'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          tabs: const [
-            Tab(icon: Icon(Icons.science), text: 'التحاليل'),
-            Tab(icon: Icon(Icons.person_pin), text: 'الأطباء'),
-            Tab(icon: Icon(Icons.group), text: 'المستخدمين'),
-            Tab(icon: Icon(Icons.business), text: 'بيانات المعمل'),
-            Tab(icon: Icon(Icons.history), text: 'سجل العمليات'),
-          ],
+          tabs: tabs,
         ),
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildTestsTab(),
-          _buildDoctorsTab(),
-          _buildUsersTab(),
-          _buildLabInfoTab(),
-          _buildAuditLogTab(),
-        ],
+        children: views,
       ),
     );
   }
@@ -292,9 +303,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                             builder: (btnCtx) {
                               final appProvider = Provider.of<AppProvider>(btnCtx, listen: false);
                               final isCurrentUser = appProvider.currentUser?.id == user.id;
-                              if (isCurrentUser) return const SizedBox.shrink();
+                              final isRootAdmin = user.username.toLowerCase() == 'admin';
+                              if (isCurrentUser || isRootAdmin) return const SizedBox.shrink();
                               return IconButton(
                                 icon: const Icon(Icons.delete, color: Colors.red),
+                                tooltip: 'حذف المستخدم',
                                 onPressed: () => _confirmDeleteUser(user),
                               );
                             },
@@ -759,8 +772,6 @@ class _SettingsScreenState extends State<SettingsScreen>
           actions: [
             TextButton(
               onPressed: () {
-                nameController.dispose();
-                priceController.dispose();
                 Navigator.pop(dialogContext);
               },
               child: const Text('إلغاء'),
@@ -798,12 +809,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   // Update Consumption
                   await TestService().updateConsumption(testId, consumption);
 
-                  if (!mounted) return;
-                  nameController.dispose();
-                  priceController.dispose();
                   if (dialogContext.mounted) {
                     Navigator.pop(dialogContext);
                   }
+                  if (!mounted) return;
                   setState(() {});
                 }
               },
@@ -812,7 +821,10 @@ class _SettingsScreenState extends State<SettingsScreen>
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+      priceController.dispose();
+    });
   }
 
   void _confirmDeleteTest(TestMetadataModel test) async {
@@ -1076,9 +1088,6 @@ class _SettingsScreenState extends State<SettingsScreen>
           TextButton(
             onPressed: () {
               Navigator.pop(subCtx);
-              nameCtrl.dispose();
-              unitCtrl.dispose();
-              rangeCtrl.dispose();
             },
             child: const Text('إلغاء'),
           ),
@@ -1099,16 +1108,17 @@ class _SettingsScreenState extends State<SettingsScreen>
               if (subCtx.mounted) {
                 Navigator.pop(subCtx);
               }
-              nameCtrl.dispose();
-              unitCtrl.dispose();
-              rangeCtrl.dispose();
               onSaved();
             },
             child: const Text('حفظ'),
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      unitCtrl.dispose();
+      rangeCtrl.dispose();
+    });
   }
 
   void _showAddEditDoctorDialog({DoctorModel? doctor}) {
@@ -1127,7 +1137,6 @@ class _SettingsScreenState extends State<SettingsScreen>
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              nameController.dispose();
             },
             child: const Text('إلغاء'),
           ),
@@ -1148,11 +1157,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                     dataType: 'Doctors',
                   );
                 }
-                if (!mounted) return;
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
-                nameController.dispose();
+                if (!mounted) return;
                 setState(() {});
               }
             },
@@ -1160,7 +1168,9 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+    });
   }
 
   void _confirmDeleteDoctor(DoctorModel doctor) async {
@@ -1271,6 +1281,12 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   // --- Users Dialogs ---
   void _showAddEditUserDialog({UserModel? user}) {
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
+    final currentUsername = appProvider.currentUser?.username ?? '';
+    final currentUserId = appProvider.currentUser?.id;
+    final isRootAdmin = user?.username.toLowerCase() == 'admin';
+    final isCurrentAdminTheRootAdmin = currentUsername.toLowerCase() == 'admin';
+
     final usernameController = TextEditingController(text: user?.username);
     final passwordController = TextEditingController();
     String role = user?.role ?? 'user';
@@ -1279,9 +1295,8 @@ class _SettingsScreenState extends State<SettingsScreen>
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContextInternal, setDialogState) {
-          // Note: InputDecorator fix applied previously, so just updating context names here
           return AlertDialog(
-            title: Text(user == null ? 'إضافة مستخدم جديد' : 'تعديل مستخدم'),
+            title: Text(user == null ? 'إضافة مستخدم جديد' : 'تعديل مستخدم: ${user.username}'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1293,15 +1308,25 @@ class _SettingsScreenState extends State<SettingsScreen>
                       labelText: 'اسم المستخدم',
                     ),
                   ),
-                  TextField(
-                    controller: passwordController,
-                    decoration: InputDecoration(
-                      labelText: user == null
-                          ? 'كلمة المرور'
-                          : 'كلمة المرور الجديدة (اختياري)',
+                  if (!isRootAdmin || isCurrentAdminTheRootAdmin) ...[
+                    TextField(
+                      controller: passwordController,
+                      decoration: InputDecoration(
+                        labelText: user == null
+                            ? 'كلمة المرور'
+                            : 'كلمة المرور الجديدة (اختياري)',
+                      ),
+                      obscureText: true,
                     ),
-                    obscureText: true,
-                  ),
+                  ] else ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                      child: Text(
+                        'لا يمكن تعديل كلمة مرور المشرف الرئيسي إلا عبر حسابه مباشرة.',
+                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   InputDecorator(
                     decoration: const InputDecoration(labelText: 'الصلاحية'),
@@ -1309,18 +1334,21 @@ class _SettingsScreenState extends State<SettingsScreen>
                       child: DropdownButton<String>(
                         value: role,
                         isDense: true,
-                        items: const [
-                          DropdownMenuItem(
+                        items: [
+                          const DropdownMenuItem(
                             value: 'admin',
                             child: Text('Admin'),
                           ),
-                          DropdownMenuItem(value: 'user', child: Text('User')),
+                          if (!isRootAdmin)
+                            const DropdownMenuItem(value: 'user', child: Text('User')),
                         ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setDialogState(() => role = val);
-                          }
-                        },
+                        onChanged: isRootAdmin
+                            ? null
+                            : (val) {
+                                if (val != null) {
+                                  setDialogState(() => role = val);
+                                }
+                              },
                       ),
                     ),
                   ),
@@ -1331,8 +1359,6 @@ class _SettingsScreenState extends State<SettingsScreen>
               TextButton(
                 onPressed: () {
                   Navigator.pop(dialogContext);
-                  usernameController.dispose();
-                  passwordController.dispose();
                 },
                 child: const Text('إلغاء'),
               ),
@@ -1356,49 +1382,45 @@ class _SettingsScreenState extends State<SettingsScreen>
                     }
                   }
 
-                  if (usernameController.text.isNotEmpty) {
+                  try {
                     if (user == null) {
                       await UserService().addUser(
                         UserModel(
-                          username: usernameController.text,
+                          username: usernameController.text.trim(),
                           password: passwordController.text,
                           role: role,
-                          fullName:
-                              usernameController.text, // Default to username
+                          fullName: usernameController.text.trim(),
                         ),
-                      );
-                      await AuditService().logAction(
-                        action: 'إضافة مستخدم: ${usernameController.text}',
-                        dataType: 'Users',
                       );
                     } else {
                       await UserService().updateUser(
                         UserModel(
                           id: user.id,
-                          username: usernameController.text,
+                          username: user.username,
                           password: passwordController.text.isEmpty
                               ? user.password
-                              : passwordController
-                                    .text, // Keep old password if empty
+                              : passwordController.text,
                           role: role,
-                          fullName: user
-                              .fullName, // Keep existing full name (hidden from edit)
+                          fullName: user.fullName,
                           forcePasswordChange: user.forcePasswordChange,
                         ),
                         isPasswordAlreadyHashed: passwordController.text.isEmpty,
-                      );
-                      await AuditService().logAction(
-                        action: 'تعديل مستخدم: ${user.username}',
-                        dataType: 'Users',
+                        currentUserId: currentUserId,
+                        currentUsername: currentUsername,
                       );
                     }
-                    if (!mounted) return;
                     if (dialogContext.mounted) {
                       Navigator.pop(dialogContext);
                     }
-                    usernameController.dispose();
-                    passwordController.dispose();
+                    if (!mounted) return;
                     setState(() {});
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(user == null ? 'تمت إضافة المستخدم بنجاح' : 'تم تعديل المستخدم بنجاح')),
+                    );
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+                    );
                   }
                 },
                 child: const Text('حفظ'),
@@ -1407,7 +1429,10 @@ class _SettingsScreenState extends State<SettingsScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      usernameController.dispose();
+      passwordController.dispose();
+    });
   }
 
   void _confirmDeleteUser(UserModel user) {
@@ -1425,10 +1450,12 @@ class _SettingsScreenState extends State<SettingsScreen>
             onPressed: () async {
               final appProvider = Provider.of<AppProvider>(context, listen: false);
               final currentUserId = appProvider.currentUser?.id;
+              final currentUsername = appProvider.currentUser?.username;
 
               final success = await UserService().deleteUser(
                 user.id!,
                 currentUserId: currentUserId,
+                currentUsername: currentUsername,
               );
 
               if (dialogContext.mounted) {
@@ -1438,11 +1465,6 @@ class _SettingsScreenState extends State<SettingsScreen>
               if (!mounted) return;
 
               if (success) {
-                await AuditService().logAction(
-                  action: 'حذف مستخدم: ${user.username}',
-                  dataType: 'Users',
-                );
-                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('تم حذف المستخدم بنجاح')),
                 );
@@ -1450,7 +1472,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('لا يمكن حذف هذا المستخدم (المسؤول الأخير أو المستخدم النشط حالياً)'),
+                    content: Text('لا يمكن حذف هذا المستخدم (المشرف الرئيسي admin أو المسؤول الوحيد أو الحساب النشط)'),
                     backgroundColor: Colors.red,
                   ),
                 );

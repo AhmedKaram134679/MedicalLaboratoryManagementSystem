@@ -88,6 +88,8 @@ class ReportsScreenState extends State<ReportsScreen> {
       status: _filterStatus,
       startDate: _filterStartDate,
       endDate: _filterEndDate,
+      doctorId: _filterDoctorId,
+      testId: _filterTestId,
     );
     if (!mounted) return;
     setState(() {
@@ -900,7 +902,6 @@ class ReportsScreenState extends State<ReportsScreen> {
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogCtx);
-                titleController.dispose();
               },
               child: const Text('إلغاء'),
             ),
@@ -948,7 +949,6 @@ class ReportsScreenState extends State<ReportsScreen> {
                 if (dialogCtx.mounted) {
                   Navigator.pop(dialogCtx);
                 }
-                titleController.dispose();
                 if (!mounted) return;
                 _loadReports();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -960,7 +960,9 @@ class ReportsScreenState extends State<ReportsScreen> {
           ],
         );
       },
-    );
+    ).whenComplete(() {
+      titleController.dispose();
+    });
   }
 
   void _editReport(ReportModel report) {
@@ -996,8 +998,6 @@ class ReportsScreenState extends State<ReportsScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              titleController.dispose();
-              notesController.dispose();
             },
             child: const Text('إلغاء'),
           ),
@@ -1011,8 +1011,6 @@ class ReportsScreenState extends State<ReportsScreen> {
               if (dialogContext.mounted) {
                 Navigator.pop(dialogContext);
               }
-              titleController.dispose();
-              notesController.dispose();
               if (!mounted) return;
               _loadReports();
               ScaffoldMessenger.of(context).showSnackBar(
@@ -1023,7 +1021,10 @@ class ReportsScreenState extends State<ReportsScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      titleController.dispose();
+      notesController.dispose();
+    });
   }
 
   void _deleteReport(ReportModel report) async {

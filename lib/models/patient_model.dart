@@ -4,7 +4,7 @@ class PatientModel {
   final int dailyId;
   final String? fileNo;
   final String name;
-  final int age;
+  final int? age;
   final String gender;
   final String? phone;
   final String? address;
@@ -19,7 +19,7 @@ class PatientModel {
     required this.dailyId,
     this.fileNo,
     required this.name,
-    required this.age,
+    this.age,
     required this.gender,
     this.phone,
     this.address,
@@ -54,7 +54,7 @@ class PatientModel {
       dailyId: map['daily_id'],
       fileNo: map['file_no'],
       name: map['name'],
-      age: map['age'],
+      age: map['age'] != null ? (map['age'] as num).toInt() : null,
       gender: map['gender'],
       phone: map['phone'],
       address: map['address'],

@@ -137,7 +137,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
       _nextDailyId = patient.dailyId;
       _nameController.text = patient.name;
       _fileNoController.text = patient.fileNo ?? '';
-      _ageController.text = patient.age > 0 ? patient.age.toString() : '';
+      _ageController.text = (patient.age != null && patient.age! > 0) ? patient.age.toString() : '';
 
       // Normalize gender value
       String dbGender = patient.gender.trim();
@@ -663,12 +663,15 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         return;
       }
 
+      final ageText = _ageController.text.trim();
+      final parsedAge = ageText.isNotEmpty ? int.tryParse(ageText) : null;
+
       final patient = PatientModel(
         id: widget.editPatientId, // Keep ID if editing
         dailyId: _nextDailyId,
         fileNo: _fileNoController.text.isEmpty ? null : _fileNoController.text,
         name: _nameController.text,
-        age: int.tryParse(_ageController.text) ?? 0,
+        age: parsedAge,
         gender: _gender,
         phone: _phoneController.text,
         address: _addressController.text.isEmpty ? null : _addressController.text,
@@ -748,6 +751,8 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         if (widget.editPatientId != null) {
           final old = await PatientService().getPatient(widget.editPatientId!);
           if (!mounted) return;
+          final ageText = _ageController.text.trim();
+          final parsedAge = ageText.isNotEmpty ? int.tryParse(ageText) : null;
           final updatedPatient = PatientModel(
             id: old!.id,
             dailyId: old.dailyId,
@@ -755,7 +760,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 ? null
                 : _fileNoController.text,
             name: _nameController.text,
-            age: int.tryParse(_ageController.text) ?? 0,
+            age: parsedAge,
             gender: _gender,
             phone: _phoneController.text,
             address: _addressController.text.isEmpty ? null : _addressController.text,

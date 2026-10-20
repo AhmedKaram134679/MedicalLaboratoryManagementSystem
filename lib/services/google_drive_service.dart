@@ -35,7 +35,10 @@ class GoogleDriveService {
     return sha256.convert(utf8.encode('MLMS_GDrive_Secret_HMAC_Key_2026!')).bytes;
   }
 
-  // Authenticated 256-bit cipher with PKCS7 padding, HMAC-SHA256 authentication (Encrypt-then-MAC) and dynamic cryptographically secure random IV
+  // Cryptographic Vault Specification:
+  // Custom Authenticated Block Cipher (CBC-mode construction with PKCS#7 padding and HMAC-SHA256 Encrypt-then-MAC).
+  // Uses a 256-bit derived encryption key (derived via SHA-256) and a distinct 256-bit HMAC key for integrity verification.
+  // Generates a cryptographically secure 16-byte random IV per encryption operation to prevent replay and pattern attacks.
   String _encryptString(String input) {
     if (input.isEmpty) return '';
     try {
@@ -127,7 +130,9 @@ class GoogleDriveService {
           action: 'تحذير: تم اكتشاف بيانات اعتماد مشفرة بالصيغة القديمة (Legacy XOR) في Google Drive وتتطلب إعادة تهيئة',
           dataType: 'SecurityAudit',
         );
-        return null;
+        throw const FormatException(
+          'تم اكتشاف بيانات اعتماد مخزنة بالصيغة القديمة غير المتوافقة. يرجى إعادة تسجيل الدخول وربط حساب Google Drive من جديد لتحديث التشفير الآمن.',
+        );
       }
 
       // Unrecognized format
@@ -136,8 +141,11 @@ class GoogleDriveService {
         action: 'تحذير أمني: صيغة تشفير غير معروفة في مخزن بيانات Google Drive',
         dataType: 'SecurityAudit',
       );
-      return null;
+      throw const FormatException(
+        'صيغة تشفير بيانات Google Drive غير معروفة أو تالفة. يرجى إعادة ضبط المصادقة في شاشة النسخ الاحتياطي.',
+      );
     } catch (e) {
+      if (e is FormatException) rethrow;
       debugPrint('Error in GoogleDriveService._decryptString: $e');
       AuditService().logAction(
         action: 'فشل فك تشفير بيانات اعتماد Google Drive: $e',

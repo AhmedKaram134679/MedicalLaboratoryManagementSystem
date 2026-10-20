@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
 import '../../../utils/arabic_utils.dart';
+import '../../../utils/clinical_utils.dart';
 
 class StoolTemplate {
   final PatientModel patient;
@@ -174,7 +175,7 @@ class StoolTemplate {
 
   Widget _buildUIPatientInfo(BuildContext context) {
     final borderColor = Theme.of(context).colorScheme.outline;
-    final ageText = patient.age > 0 ? '${patient.age} y' : '-';
+    final ageText = (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-';
     return Container(
       decoration: BoxDecoration(border: Border.all(color: borderColor)),
       padding: const EdgeInsets.all(8),
@@ -569,7 +570,7 @@ class StoolTemplate {
               pw.SizedBox(width: 8),
               _pdfInfoItem(
                 'Age:',
-                patient.age > 0 ? '${patient.age} y' : '-',
+                (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-',
                 bold,
                 regular,
               ),
@@ -734,12 +735,15 @@ class StoolTemplate {
     );
 
     for (var r in customResults) {
-      final String fieldName = r['field_name'] ?? '';
+      final String fieldName = ClinicalUtils.sanitizePdfText(r['field_name'] ?? '');
       final String bufferKey = '${patientTestId}_$fieldName';
-      final String val = (resultsBuffer != null && resultsBuffer!.containsKey(bufferKey))
+      final String rawVal = (resultsBuffer != null && resultsBuffer!.containsKey(bufferKey))
           ? resultsBuffer![bufferKey]!
           : (r['result_value']?.toString() ?? '');
-      final String refRange = r['normal_range']?.toString() ?? r['default_range']?.toString() ?? '-';
+      final String val = ClinicalUtils.sanitizePdfText(rawVal);
+      final String refRange = ClinicalUtils.sanitizePdfText(
+        r['normal_range']?.toString() ?? r['default_range']?.toString() ?? '-',
+      );
       final style = _getPdfSmartStyle(val, refRange, regular, bold);
 
       rows.add(
@@ -796,18 +800,19 @@ class StoolTemplate {
     for (var f in fields) {
       final String bufferKey = '${patientTestId}_$f';
       
-      String value = '';
+      String rawValue = '';
       if (resultsBuffer != null && resultsBuffer!.containsKey(bufferKey) && resultsBuffer![bufferKey]!.isNotEmpty) {
-        value = resultsBuffer![bufferKey]!;
+        rawValue = resultsBuffer![bufferKey]!;
       } else {
         final match = results.firstWhere(
           (r) => r['field_name'].toString().toLowerCase() == f.toLowerCase(),
           orElse: () => <String, dynamic>{},
         );
-        value = match['result_value']?.toString() ?? '';
+        rawValue = match['result_value']?.toString() ?? '';
       }
 
-      final String refRange = getDefaultRange(f);
+      final String value = ClinicalUtils.sanitizePdfText(rawValue);
+      final String refRange = ClinicalUtils.sanitizePdfText(getDefaultRange(f));
       final style = _getPdfSmartStyle(value, refRange, regular, bold);
 
       rows.add(
@@ -904,99 +909,7 @@ class StoolTemplate {
   }
 
   static TextStyle getSmartColor(String value, String ref, [BuildContext? context]) {
-    final defaultColor = context != null ? Theme.of(context).colorScheme.onSurface : Colors.black;
-    if (value.isEmpty) return TextStyle(color: defaultColor);
-
-    final val = value.trim().toLowerCase();
-    final reference = ref.trim().toLowerCase();
-
-    // 1. Numeric Range Logic (e.g. 0 - 5 / HPF)
-    if (reference.contains('-') && RegExp(r'\d').hasMatch(reference)) {
-      try {
-        final rawParts = reference
-            .split('-')
-            .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()) ?? 0.0)
-            .toList();
-
-        if (rawParts.length >= 2) {
-          final double min = rawParts[0] < rawParts[1] ? rawParts[0] : rawParts[1];
-          final double max = rawParts[0] > rawParts[1] ? rawParts[0] : rawParts[1];
-
-          // Case A: User entered a range (e.g. "3 - 5" or "1 - 2")
-          if (val.contains('-')) {
-            final valParts = val
-                .split('-')
-                .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()) ?? 0.0)
-                .toList();
-
-            if (valParts.length >= 2) {
-              final double userMin = valParts[0] < valParts[1] ? valParts[0] : valParts[1];
-              final double userMax = valParts[0] > valParts[1] ? valParts[0] : valParts[1];
-
-              // Normal if user range is entirely within [min, max]
-              if (userMin >= min && userMax <= max) {
-                return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
-              }
-              // If userMax exceeds normal max -> Red
-              if (userMax > max) {
-                return const TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
-              }
-              // If userMin is lower than normal min -> Yellow
-              if (userMin < min) {
-                return TextStyle(color: Colors.yellow.shade700, fontWeight: FontWeight.bold);
-              }
-            }
-          } else {
-            // Case B: User entered a single number (e.g. "2")
-            final double? numVal = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '').trim());
-            if (numVal != null) {
-              if (numVal >= min && numVal <= max) {
-                return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
-              }
-              if (numVal < min) {
-                return TextStyle(color: Colors.yellow.shade700, fontWeight: FontWeight.bold);
-              }
-              if (numVal > max) {
-                return const TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
-              }
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('Error parsing numeric range in StoolTemplate: $e');
-      }
-    }
-
-    // 2. Special Keywords for High / Abnormal Values (use word boundaries and numerical check)
-    final highAbnormalRegex = RegExp(r'\b(many|plenty|numerous|over\s+\d+)|>\s*\d+', caseSensitive: false);
-    if (highAbnormalRegex.hasMatch(val) ||
-        (RegExp(r'\bfound\b', caseSensitive: false).hasMatch(val) &&
-            !RegExp(r'\bnot\s+found\b', caseSensitive: false).hasMatch(val))) {
-      return const TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
-    }
-
-    // 3. Qualitative / Textual comparison
-    if (reference == 'nil' ||
-        reference == 'not found' ||
-        reference == 'absent' ||
-        reference == 'offensive' ||
-        reference == 'brown' ||
-        reference == 'formed' ||
-        reference == 'semi - formed' ||
-        reference == 'faecal' ||
-        reference == 'few' ||
-        reference == '+') {
-      if (val != reference &&
-          val != 'normal' &&
-          val != 'negative' &&
-          val != 'absent' &&
-          val != '-') {
-        // Section 6.5: Non-matching Textual results -> Keep default text color + Bold
-        return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
-      }
-    }
-
-    return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+    return ClinicalUtils.getSmartColor(value, ref, context != null ? Theme.of(context) : null);
   }
 
   pw.TextStyle _getPdfSmartStyle(

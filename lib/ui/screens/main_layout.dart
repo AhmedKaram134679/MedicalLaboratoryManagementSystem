@@ -36,6 +36,18 @@ class _MainLayoutState extends State<MainLayout> {
     if (_selectedIndex == index) return;
 
     final appProvider = Provider.of<AppProvider>(context, listen: false);
+
+    // Strict Authorization Guard: Admin Requests route (index 8) requires isAdmin
+    if (index == 8 && !appProvider.isAdmin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('غير مصرح لك بالوصول إلى هذه الشاشة'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     if (appProvider.hasUnsavedChanges) {
       final bool? proceed = await showDialog<bool>(
         context: context,
@@ -619,9 +631,6 @@ class _MainLayoutState extends State<MainLayout> {
                     ? null
                     : () {
                         Navigator.pop(dialogCtx);
-                        currentPasswordController.dispose();
-                        newPasswordController.dispose();
-                        confirmPasswordController.dispose();
                       },
                 child: const Text('إلغاء'),
               ),
@@ -664,18 +673,14 @@ class _MainLayoutState extends State<MainLayout> {
                           if (dialogCtx.mounted) {
                             Navigator.pop(dialogCtx);
                           }
-                          currentPasswordController.dispose();
-                          newPasswordController.dispose();
-                          confirmPasswordController.dispose();
 
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('تم تغيير كلمة المرور بنجاح'),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
-                          }
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('تم تغيير كلمة المرور بنجاح'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
                         } catch (e) {
                           setDialogState(() {
                             isLoading = false;
@@ -695,6 +700,10 @@ class _MainLayoutState extends State<MainLayout> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      currentPasswordController.dispose();
+      newPasswordController.dispose();
+      confirmPasswordController.dispose();
+    });
   }
 }
