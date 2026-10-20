@@ -198,6 +198,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () async {
+                    final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
                     if (_report.status == ReportStatus.approved) {
                       final bool? confirm = await showDialog<bool>(
                         context: context,
@@ -234,7 +235,6 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
 
                     try {
                       final notes = _notesController.text;
-                      final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
                       await ReportService().updateReportStatus(
                         _report.id,
                         ReportStatus.draft,
