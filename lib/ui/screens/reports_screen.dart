@@ -276,7 +276,7 @@ class ReportsScreenState extends State<ReportsScreen> {
               }
               if (snapshot.hasError) {
                 return Center(
-                  child: Text('خطأ في تحميل البيانات: ${snapshot.error}'),
+                  child: Text('تعذر تحميل البيانات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 );
               }
               final data = snapshot.data!;
@@ -573,7 +573,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('خطأ في تحميل حركة الإيرادات: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                    child: Text('تعذر تحميل حركة الإيرادات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -701,7 +701,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('خطأ في تحميل التحاليل الأكثر طلباً: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                    child: Text('تعذر تحميل التحاليل الأكثر طلباً، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -792,7 +792,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('خطأ في تحميل توزيع المرضى: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                    child: Text('تعذر تحميل توزيع المرضى، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData) {

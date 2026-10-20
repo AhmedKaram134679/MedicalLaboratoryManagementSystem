@@ -11,6 +11,7 @@ import 'patients_management_screen.dart';
 import 'backup_management_screen.dart';
 import 'admin_requests_screen.dart';
 import '../../services/user_service.dart';
+import '../../utils/clinical_utils.dart';
 import '../../core/localization/app_localizations.dart';
 
 class MainLayout extends StatefulWidget {
@@ -586,13 +587,7 @@ class _MainLayoutState extends State<MainLayout> {
                         if (val == null || val.isEmpty) {
                           return 'يرجى إدخال كلمة المرور الجديدة';
                         }
-                        if (val.length < 8) {
-                          return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
-                        }
-                        if (val.trim().toLowerCase() == 'admin') {
-                          return 'لا يمكن تعيين كلمة المرور كـ admin لأسباب أمنية';
-                        }
-                        return null;
+                        return ClinicalUtils.validatePasswordComplexity(val);
                       },
                     ),
                     const SizedBox(height: 12),

@@ -768,8 +768,8 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
             if (snapshot.hasError) {
               return Center(
                 child: Text(
-                  'حدث خطأ أثناء تحميل السجلات: ${snapshot.error}',
-                  style: const TextStyle(color: Colors.red),
+                  'تعذر تحميل سجلات النسخ الاحتياطي، يرجى المحاولة لاحقاً',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               );
             }

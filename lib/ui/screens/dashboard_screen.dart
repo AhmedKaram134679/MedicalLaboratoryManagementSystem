@@ -159,7 +159,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('خطأ في تحميل الإحصائيات: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+            child: Text('تعذر تحميل الإحصائيات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData) {
@@ -297,7 +297,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('خطأ في تحميل التحاليل المعلقة: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+            child: Text('تعذر تحميل التحاليل المعلقة، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData) {
@@ -341,7 +341,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('خطأ في تحميل مرضى اليوم: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+            child: Text('تعذر تحميل مرضى اليوم، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData) {
@@ -448,8 +448,8 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
               if (snapshot.hasError) {
                 return Center(
                   child: Text(
-                    'خطأ في تحميل التنبيهات: ${snapshot.error}',
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                    'تعذر تحميل التنبيهات، يرجى المحاولة لاحقاً',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
                   ),
                 );
               }

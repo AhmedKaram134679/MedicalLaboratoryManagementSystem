@@ -91,4 +91,23 @@ class ClinicalUtils {
 
     return results;
   }
+
+  /// Escapes SQL LIKE special wildcard characters ('%' and '_') with backslash.
+  static String escapeLikePattern(String input) {
+    return input.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+  }
+
+  /// Validates password complexity against the system policy:
+  /// - Minimum 8 characters
+  /// - Cannot be 'admin'
+  static String? validatePasswordComplexity(String password) {
+    if (password.length < 8) {
+      return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
+    }
+    if (password.trim().toLowerCase() == 'admin') {
+      return 'لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية';
+    }
+    return null;
+  }
 }
+

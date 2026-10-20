@@ -20,10 +20,12 @@ void main() async {
   FlutterError.onError = (FlutterErrorDetails details) {
     final exceptionStr = details.exception.toString();
     if (exceptionStr.contains('editable.dart') && exceptionStr.contains('isValid')) {
-      // Suppress framework-level internal caret navigation assertion on desktop
-      debugPrint('Suppressed framework internal caret movement assertion: ${details.summary}');
+      // Suppress UI crash for framework internal caret navigation assertion on desktop, but log diagnostic trace
+      debugPrint('[Suppressed Framework Caret Assertion]: ${details.summary}');
       return;
     }
+    // Forward all application errors cleanly to standard error presentation/logging
+    debugPrint('[FlutterError]: ${details.exceptionAsString()}\nStack: ${details.stack}');
     if (originalOnError != null) {
       originalOnError(details);
     } else {

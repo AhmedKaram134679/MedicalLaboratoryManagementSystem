@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/patient_model.dart';
+import '../utils/clinical_utils.dart';
 import 'database_service.dart';
 import 'inventory_service.dart';
 
@@ -240,8 +241,9 @@ class PatientService {
     List<dynamic> whereArgs = [];
 
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-      final query = '%${searchQuery.trim()}%';
-      whereClause = 'WHERE p.name LIKE ? OR p.phone LIKE ? OR p.file_no LIKE ? OR CAST(p.daily_id AS TEXT) LIKE ?';
+      final escaped = ClinicalUtils.escapeLikePattern(searchQuery.trim());
+      final query = '%$escaped%';
+      whereClause = "WHERE (p.name LIKE ? ESCAPE '\\' OR p.phone LIKE ? ESCAPE '\\' OR p.file_no LIKE ? ESCAPE '\\' OR CAST(p.daily_id AS TEXT) LIKE ? ESCAPE '\\')";
       whereArgs = [query, query, query, query];
     }
 

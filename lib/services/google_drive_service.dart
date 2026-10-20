@@ -331,10 +331,10 @@ class GoogleDriveService {
     Function(double)? onProgress,
   }) async {
     final api = await getDriveApi();
-    if (api == null) throw Exception('Google Drive not authenticated.');
+    if (api == null) throw Exception('Google Drive غير متصل أو لم تتم المصادقة بنجاح.');
 
     final folderId = await getBackupFolderId();
-    if (folderId == null) throw Exception('No backup folder selected.');
+    if (folderId == null) throw Exception('لم يتم تحديد مجلد النسخ الاحتياطي في الإعدادات.');
 
     final driveFile = drive.File()
       ..name = remoteName
@@ -384,7 +384,7 @@ class GoogleDriveService {
     Function(double)? onProgress,
   }) async {
     final api = await getDriveApi();
-    if (api == null) throw Exception('Google Drive not authenticated.');
+    if (api == null) throw Exception('Google Drive غير متصل أو لم تتم المصادقة بنجاح.');
 
     final driveFile =
         await api.files.get(

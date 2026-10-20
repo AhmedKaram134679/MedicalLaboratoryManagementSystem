@@ -3,6 +3,7 @@ import 'package:lab_managment_system/models/user_model.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../services/user_service.dart';
+import '../../utils/clinical_utils.dart';
 import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -247,16 +248,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       final newPass = newPasswordController.text;
                       final confirmPass = confirmPasswordController.text;
 
-                      if (newPass.length < 8) {
+                      final complexityError = ClinicalUtils.validatePasswordComplexity(newPass);
+                      if (complexityError != null) {
                         setDialogState(() {
-                          errorMessage = 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
-                        });
-                        return;
-                      }
-
-                      if (newPass.toLowerCase().trim() == 'admin') {
-                        setDialogState(() {
-                          errorMessage = 'لا يمكن استخدام "admin" ككلمة مرور جديدة لأسباب أمنية';
+                          errorMessage = complexityError;
                         });
                         return;
                       }

@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'user_service.dart';
 
 class DatabaseService {
-  static const int _databaseVersion = 19;
+  static const int _databaseVersion = 20;
   static final DatabaseService _instance = DatabaseService._internal();
   static Database? _database;
 
@@ -414,6 +414,15 @@ class DatabaseService {
         await db.execute('ALTER TABLE patients ADD COLUMN address TEXT');
       }, isCritical: true);
     }
+
+    if (oldVersion < 20) {
+      await _runMigrationStep('v20 audit_logs timestamp index', () async {
+        final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'");
+        if (tables.isNotEmpty) {
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
+        }
+      }, isCritical: false);
+    }
   }
 
   Future onCreate(Database db, int version) async {
@@ -513,6 +522,7 @@ class DatabaseService {
         timestamp TEXT NOT NULL
       )
     ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
 
     // App Settings table
     await db.execute('''

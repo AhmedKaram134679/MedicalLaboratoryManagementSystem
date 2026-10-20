@@ -191,13 +191,18 @@ void main() {
     });
 
     test('Password complexity verification', () {
-      // Must be at least 8 characters (matches login_screen policy)
-      bool isValidPassword(String pwd) => pwd.length >= 8;
-      expect(isValidPassword('12345'), isFalse);
-      expect(isValidPassword('123456'), isFalse);
-      expect(isValidPassword('1234567'), isFalse);
-      expect(isValidPassword('12345678'), isTrue);
-      expect(isValidPassword('Admin@123'), isTrue);
+      // Must be at least 8 characters and cannot be admin
+      expect(ClinicalUtils.validatePasswordComplexity('12345'), isNotNull);
+      expect(ClinicalUtils.validatePasswordComplexity('123456'), isNotNull);
+      expect(ClinicalUtils.validatePasswordComplexity('1234567'), isNotNull);
+      expect(ClinicalUtils.validatePasswordComplexity('admin'), isNotNull);
+      expect(ClinicalUtils.validatePasswordComplexity('ADMIN'), isNotNull);
+      expect(ClinicalUtils.validatePasswordComplexity('12345678'), isNull);
+      expect(ClinicalUtils.validatePasswordComplexity('Admin@123'), isNull);
+
+      // Verify LIKE wildcard escaping
+      expect(ClinicalUtils.escapeLikePattern('100% test_name'), equals('100\\% test\\_name'));
+      expect(ClinicalUtils.escapeLikePattern('path\\test'), equals('path\\\\test'));
     });
 
     test('RFC 6070 PBKDF2-HMAC-SHA256 Known-Vector Verification', () {

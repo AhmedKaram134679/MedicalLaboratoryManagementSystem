@@ -28,6 +28,44 @@ String _executePbkdf2Hash(_Pbkdf2HashParams params) {
   );
 }
 
+class _LegacyCheckParams {
+  final String password;
+  final String salt;
+  final String storedHash;
+
+  const _LegacyCheckParams({
+    required this.password,
+    required this.salt,
+    required this.storedHash,
+  });
+}
+
+bool _executeLegacyHashCheck(_LegacyCheckParams params) {
+  final p = params.password;
+  final s = params.salt;
+  final stored = params.storedHash;
+
+  final candidatePseudo = UserService.hashPasswordPseudoPbkdf2(p, salt: s);
+  if (UserService.verifyHash(candidatePseudo, stored)) return true;
+
+  if (!stored.startsWith('pbkdf2_\$i10000\$')) {
+    final candidateSingleIteration = UserService.hashPasswordSingleIteration(p, salt: s);
+    final candidateLegacyNoDelimiter = UserService.hashPasswordLegacyNoDelimiter(p, salt: s);
+    final candidateLegacy = UserService.hashPasswordLegacy(p);
+    final candidateOldStatic = UserService.hashPasswordOldStatic(p);
+    final candidateOldStaticNoDelim = UserService.hashPasswordLegacyNoDelimiter(p);
+
+    if (UserService.verifyHash(candidateSingleIteration, stored) ||
+        UserService.verifyHash(candidateLegacyNoDelimiter, stored) ||
+        UserService.verifyHash(candidateLegacy, stored) ||
+        UserService.verifyHash(candidateOldStatic, stored) ||
+        UserService.verifyHash(candidateOldStaticNoDelim, stored)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 class UserService {
   final DatabaseService _dbService = DatabaseService();
 
@@ -366,28 +404,18 @@ class UserService {
     if (verifyHash(candidatePbkdf2, storedHash)) {
       isMatch = true;
     } else {
-      // Lazy-evaluation: check pseudo-PBKDF2 and other legacy formats
-      // Note: pseudo-PBKDF2 produces hashes that also start with 'pbkdf2_$i10000$',
-      // so we must check it even if storedHash starts with 'pbkdf2_$i10000$'.
-      final candidatePseudoPbkdf2 = hashPasswordPseudoPbkdf2(password, salt: cleanUsername);
-      if (verifyHash(candidatePseudoPbkdf2, storedHash)) {
+      // Lazy-evaluation: offload pseudo-PBKDF2 and legacy candidates to background isolate worker
+      final legacyMatch = await compute(
+        _executeLegacyHashCheck,
+        _LegacyCheckParams(
+          password: password,
+          salt: cleanUsername,
+          storedHash: storedHash,
+        ),
+      );
+      if (legacyMatch) {
         isMatch = true;
         needsUpgrade = true;
-      } else if (!storedHash.startsWith('pbkdf2_\$i10000\$')) {
-        final candidateSingleIteration = hashPasswordSingleIteration(password, salt: cleanUsername);
-        final candidateLegacyNoDelimiter = hashPasswordLegacyNoDelimiter(password, salt: cleanUsername);
-        final candidateLegacy = hashPasswordLegacy(password);
-        final candidateOldStatic = hashPasswordOldStatic(password);
-        final candidateOldStaticNoDelim = hashPasswordLegacyNoDelimiter(password);
-
-        if (verifyHash(candidateSingleIteration, storedHash) ||
-            verifyHash(candidateLegacyNoDelimiter, storedHash) ||
-            verifyHash(candidateLegacy, storedHash) ||
-            verifyHash(candidateOldStatic, storedHash) ||
-            verifyHash(candidateOldStaticNoDelim, storedHash)) {
-          isMatch = true;
-          needsUpgrade = true;
-        }
       }
     }
 

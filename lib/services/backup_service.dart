@@ -184,20 +184,27 @@ class BackupService {
   }) async {
     final db = await _dbService.database;
     await db.insert('backup_logs', {
-      'timestamp': DateTime.now().toIso8601String(),
+      'timestamp': DateTime.now().toLocal().toIso8601String(),
       'status': status,
       'error_message': error,
       'target_folder': folder,
       'trigger_type': triggerType,
     });
 
-    // Prune backup_logs: protect successful entries while keeping recent failure/attempt logs capped at 100
+    // Prune backup_logs: cap successful logs at 50, and recent failure/attempt logs at 100
     try {
+      await db.execute('''
+        DELETE FROM backup_logs 
+        WHERE status = 'success' 
+        AND id NOT IN (
+          SELECT id FROM backup_logs WHERE status = 'success' ORDER BY id DESC LIMIT 50
+        )
+      ''');
       await db.execute('''
         DELETE FROM backup_logs 
         WHERE status != 'success' 
         AND id NOT IN (
-          SELECT id FROM backup_logs ORDER BY id DESC LIMIT 100
+          SELECT id FROM backup_logs WHERE status != 'success' ORDER BY id DESC LIMIT 100
         )
       ''');
     } catch (e) {

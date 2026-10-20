@@ -1,4 +1,5 @@
 import '../models/report_model.dart';
+import '../utils/clinical_utils.dart';
 import 'database_service.dart';
 
 class ReportService {
@@ -47,8 +48,9 @@ class ReportService {
       whereArgs.add(adjustedEndDate.toIso8601String());
     }
     if (searchQuery != null && searchQuery.isNotEmpty) {
-      whereClauses.add('(title LIKE ? OR id LIKE ? OR generated_by LIKE ?)');
-      String q = '%$searchQuery%';
+      whereClauses.add("(title LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR generated_by LIKE ? ESCAPE '\\')");
+      final escaped = ClinicalUtils.escapeLikePattern(searchQuery);
+      String q = '%$escaped%';
       whereArgs.addAll([q, q, q]);
     }
 

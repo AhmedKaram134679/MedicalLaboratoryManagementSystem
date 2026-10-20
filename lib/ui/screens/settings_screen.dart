@@ -13,6 +13,7 @@ import '../../models/doctor_model.dart';
 import '../../models/test_metadata_model.dart';
 import '../../models/audit_log_model.dart';
 import '../../models/user_model.dart';
+import '../../utils/clinical_utils.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -103,7 +104,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('خطأ في تحميل التحاليل: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                    child: Text('تعذر تحميل قائمة التحاليل، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
@@ -190,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('خطأ في تحميل بيانات الأطباء: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                    child: Text('تعذر تحميل بيانات الأطباء، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
@@ -258,7 +259,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('خطأ في تحميل المستخدمين: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                    child: Text('تعذر تحميل قائمة المستخدمين، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
@@ -342,6 +343,17 @@ class _SettingsScreenState extends State<SettingsScreen>
               },
             ),
         builder: (snapshotContext, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                'تعذر تحميل بيانات المعمل، يرجى المحاولة لاحقاً',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            );
+          }
           if (snapshot.connectionState == ConnectionState.done) {
             if (_labNameController.text.isEmpty) {
               _labNameController.text = snapshot.data?['name'] ?? '';
@@ -350,17 +362,6 @@ class _SettingsScreenState extends State<SettingsScreen>
             }
           }
           final logoPath = snapshot.data?['logo'];
-
-          // Use state variables if initialized, otherwise snapshot, but we need state for dropdowns
-          // Since this is a builder, we should use a StatefulBuilder inside or manage state in parent.
-          // Current structure rebuilds on clean, but dropdowns need state.
-          // Let's use a local StatefulBuilder for the form part or rely on the parent state if variables were lifted.
-          // BUT the parent definition doesn't have these vars.
-          // Correct approach: We need to add these vars to the main state class and initialize them.
-          // However, to avoid massive refactor of the whole file, I will use a StatefulBuilder WRAPPER around the interactive parts,
-          // OR better: define the default values from snapshot and control them via local variables if I could.
-          // ACTUALLY, the cleanest way without changing the class state definitions (which I can't easily see all of)
-          // is to use StatefulBuilder for the new section.
 
           bool includeInfo = snapshot.data?['include_info'] ?? true;
           bool usePreprintedLetterhead = snapshot.data?['use_preprinted_letterhead'] ?? false;
@@ -576,7 +577,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('خطأ في تحميل سجل العمليات: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+            child: Text('تعذر تحميل سجل العمليات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
@@ -1073,7 +1074,12 @@ class _SettingsScreenState extends State<SettingsScreen>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(subCtx),
+            onPressed: () {
+              Navigator.pop(subCtx);
+              nameCtrl.dispose();
+              unitCtrl.dispose();
+              rangeCtrl.dispose();
+            },
             child: const Text('إلغاء'),
           ),
           ElevatedButton(
@@ -1093,6 +1099,9 @@ class _SettingsScreenState extends State<SettingsScreen>
               if (subCtx.mounted) {
                 Navigator.pop(subCtx);
               }
+              nameCtrl.dispose();
+              unitCtrl.dispose();
+              rangeCtrl.dispose();
               onSaved();
             },
             child: const Text('حفظ'),
@@ -1116,7 +1125,10 @@ class _SettingsScreenState extends State<SettingsScreen>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              nameController.dispose();
+            },
             child: const Text('إلغاء'),
           ),
           ElevatedButton(
@@ -1140,6 +1152,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
+                nameController.dispose();
                 setState(() {});
               }
             },
@@ -1316,7 +1329,11 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  usernameController.dispose();
+                  passwordController.dispose();
+                },
                 child: const Text('إلغاء'),
               ),
               ElevatedButton(
@@ -1329,17 +1346,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                   }
 
                   final pwd = passwordController.text;
-                  if (user == null) {
-                    if (pwd.length < 8) {
+                  if (user == null || pwd.isNotEmpty) {
+                    final complexityError = ClinicalUtils.validatePasswordComplexity(pwd);
+                    if (complexityError != null) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('كلمة المرور يجب أن تكون 8 أحرف على الأقل')),
-                      );
-                      return;
-                    }
-                  } else {
-                    if (pwd.isNotEmpty && pwd.length < 8) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('كلمة المرور يجب أن تكون 8 أحرف على الأقل')),
+                        SnackBar(content: Text(complexityError)),
                       );
                       return;
                     }
@@ -1385,6 +1396,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                     if (dialogContext.mounted) {
                       Navigator.pop(dialogContext);
                     }
+                    usernameController.dispose();
+                    passwordController.dispose();
                     setState(() {});
                   }
                 },

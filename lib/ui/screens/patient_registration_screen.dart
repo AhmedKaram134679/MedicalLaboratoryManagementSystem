@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../models/patient_model.dart';
 import '../../models/test_metadata_model.dart';
+import '../../utils/clinical_utils.dart';
 import '../../services/patient_service.dart';
 import '../../services/test_service.dart';
 import 'package:printing/printing.dart';
@@ -683,36 +684,23 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
 
         double globalDiscount = double.tryParse(_discountController.text) ?? 0;
         double globalPaid = double.tryParse(_paidController.text) ?? 0;
-        double total = _total;
 
         final validTests = _selectedTests.whereType<TestMetadataModel>().toList();
-        double runningDiscount = 0.0;
-        double runningPaid = 0.0;
+        final distributed = ClinicalUtils.distributeFinancials(
+          prices: validTests.map((t) => t.price).toList(),
+          total: _total,
+          globalDiscount: globalDiscount,
+          globalPaid: globalPaid,
+        );
 
         for (int i = 0; i < validTests.length; i++) {
           final test = validTests[i];
-          final bool isLast = i == validTests.length - 1;
-
-          double itemDiscount;
-          double itemPaid;
-
-          if (isLast) {
-            // Assign remaining difference to the last item to guarantee sum equals global totals exactly
-            itemDiscount = double.parse((globalDiscount - runningDiscount).toStringAsFixed(2));
-            itemPaid = double.parse((globalPaid - runningPaid).toStringAsFixed(2));
-          } else {
-            double ratio = total > 0 ? (test.price / total) : 0;
-            itemDiscount = double.parse((globalDiscount * ratio).toStringAsFixed(2));
-            itemPaid = double.parse((globalPaid * ratio).toStringAsFixed(2));
-            runningDiscount += itemDiscount;
-            runningPaid += itemPaid;
-          }
-
+          final dist = distributed[i];
           testsToSync.add({
             'test_id': test.id,
-            'total_price': test.price,
-            'discount': itemDiscount,
-            'paid': itemPaid,
+            'total_price': dist['price'],
+            'discount': dist['discount'],
+            'paid': dist['paid'],
           });
         }
 
@@ -759,6 +747,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         int patientId;
         if (widget.editPatientId != null) {
           final old = await PatientService().getPatient(widget.editPatientId!);
+          if (!mounted) return;
           final updatedPatient = PatientModel(
             id: old!.id,
             dailyId: old.dailyId,

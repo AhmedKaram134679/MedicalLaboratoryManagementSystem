@@ -430,7 +430,10 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               }
               if (snapshot.hasError) {
                 return Center(
-                  child: Text('خطأ في تحميل تحاليل المريض: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    'تعذر تحميل تحاليل المريض، يرجى المحاولة لاحقاً',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
                 );
               }
               if (!snapshot.hasData) {
@@ -459,14 +462,12 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               return DefaultTabController(
                 length: tests.length,
                 initialIndex: initialIndex,
-                key: ValueKey('${_selectedPatient!['id']}_$initialIndex'),
+                key: ValueKey('${_selectedPatient!['id']}_${tests.length}'),
                 child: Builder(
                   builder: (tabContext) {
                     final tabController = DefaultTabController.of(tabContext);
                     tabController.addListener(() {
-                      if (!tabController.indexIsChanging) {
-                        _currentTabIndex = tabController.index;
-                      }
+                      _currentTabIndex = tabController.index;
                     });
                     return Column(
                       children: [
@@ -597,7 +598,10 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('خطأ في تحميل حقول التحليل: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+            child: Text(
+              'تعذر تحميل حقول التحليل، يرجى المحاولة لاحقاً',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           );
         }
         if (!snapshot.hasData) {
