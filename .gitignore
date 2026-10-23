@@ -50,7 +50,7 @@ app.*.map.json
 *.db-wal
 *.db-shm
 *.bak
-*.walkthrough.md
+*walkthrough.md
 .gdrive_secure_vault.json
 /backup/
 /reports/
@@ -59,7 +59,8 @@ app.*.map.json
 /analysis/
 /Lost Files (1138895)/
 /New folder/
-
+*.png
+*.txt
 # Ignore zip archives
 *.zip
 
