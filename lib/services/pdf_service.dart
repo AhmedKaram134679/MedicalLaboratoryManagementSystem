@@ -10,6 +10,7 @@ import '../models/patient_model.dart';
 import '../services/settings_service.dart';
 import '../utils/arabic_utils.dart';
 import '../utils/clinical_utils.dart';
+import 'app_log.dart';
 
 class PdfService {
   const PdfService();
@@ -416,10 +417,9 @@ class PdfService {
             final stat = file.statSync();
             if (now.difference(stat.modified).inHours > 24) {
               file.deleteSync();
-              debugPrint('Deleted old PDF cache: ${file.path}');
             }
           } catch (e) {
-            debugPrint('Error cleaning single cache file: $e');
+            AppLog.warning('Error cleaning single cache file: $e');
           }
         }
       }
@@ -430,7 +430,7 @@ class PdfService {
         try {
           return b.statSync().modified.compareTo(a.statSync().modified);
         } catch (e) {
-          debugPrint('Error comparing cache file timestamps: $e');
+          AppLog.warning('Error comparing cache file timestamps: $e');
           return 0;
         }
       }); // Newest first
@@ -443,15 +443,14 @@ class PdfService {
             if (totalSize > 100 * 1024 * 1024) {
               // 100 MB
               file.deleteSync();
-              debugPrint('Deleted PDF cache due to size limit: ${file.path}');
             }
           } catch (e) {
-            debugPrint('Error handling size-limited cache file: $e');
+            AppLog.warning('Error handling size-limited cache file: $e');
           }
         }
       }
     } catch (e) {
-      debugPrint('Error cleaning PDF cache: $e');
+      AppLog.error('Error cleaning PDF cache: $e');
     }
   }
 
@@ -760,7 +759,7 @@ class PdfService {
     return pw.Padding(
       padding: const pw.EdgeInsets.all(4),
       child: pw.Text(
-        text,
+        _fix(text),
         textAlign: pw.TextAlign.center,
         style: const pw.TextStyle(fontSize: 10),
         textDirection: pw.TextDirection.rtl,
@@ -885,7 +884,7 @@ class PdfService {
     try {
       return await compute(_savePdfDocument, pdf);
     } catch (e) {
-      debugPrint('[PdfService] Isolate compute failed, falling back to direct pdf.save(): $e');
+      AppLog.warning('[PdfService] Isolate compute failed, falling back to direct pdf.save(): $e');
       return await pdf.save();
     }
   }

@@ -35,11 +35,18 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
   int _dayOfMonth = 1;
   int _month = 0; // 0 = Every Month
 
+  late Future<List<Map<String, dynamic>>> _backupLogsFuture;
+
   @override
   void initState() {
     super.initState();
+    _refreshLogsFuture();
     _checkConnection();
     _loadScheduleSettings();
+  }
+
+  void _refreshLogsFuture() {
+    _backupLogsFuture = _fetchBackupLogs();
   }
 
   Future<void> _checkConnection() async {
@@ -219,6 +226,11 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         Navigator.pop(context);
       }
       _loadHistory();
+      if (mounted) {
+        setState(() {
+          _refreshLogsFuture();
+        });
+      }
     }
   }
 
@@ -760,7 +772,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         ),
         const SizedBox(height: 16),
         FutureBuilder<List<Map<String, dynamic>>>(
-          future: _fetchBackupLogs(),
+          future: _backupLogsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());

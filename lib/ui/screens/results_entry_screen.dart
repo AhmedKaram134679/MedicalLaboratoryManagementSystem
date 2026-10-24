@@ -13,6 +13,7 @@ import '../widgets/report_templates/stool_template.dart';
 import '../../services/settings_service.dart';
 import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
+import '../../services/app_log.dart';
 
 class ResultsEntryScreen extends StatefulWidget {
   final Map<String, dynamic>? navigationData;
@@ -35,9 +36,19 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
   final Map<String, dynamic> _labSettings = {};
   TabController? _testsTabController;
 
+  void _onTabChanged() {
+    if (_testsTabController != null && !_testsTabController!.indexIsChanging) {
+      _currentTabIndex = _testsTabController!.index;
+    }
+  }
+
   @override
   void dispose() {
-    _testsTabController?.dispose();
+    if (_testsTabController != null) {
+      _testsTabController!.removeListener(_onTabChanged);
+      _testsTabController!.dispose();
+      _testsTabController = null;
+    }
     super.dispose();
   }
 
@@ -87,8 +98,11 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     _selectedPatient = patient;
     _fieldsFutureCache.clear();
     _currentTabIndex = 0;
-    _testsTabController?.dispose();
-    _testsTabController = null;
+    if (_testsTabController != null) {
+      _testsTabController!.removeListener(_onTabChanged);
+      _testsTabController!.dispose();
+      _testsTabController = null;
+    }
     if (patient != null) {
       _patientTestsFuture = _patientService.getPatientTests(patient['id']);
     } else {
@@ -470,17 +484,16 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
 
               if (_testsTabController == null ||
                   _testsTabController!.length != tests.length) {
-                _testsTabController?.dispose();
+                if (_testsTabController != null) {
+                  _testsTabController!.removeListener(_onTabChanged);
+                  _testsTabController!.dispose();
+                }
                 _testsTabController = TabController(
                   length: tests.length,
                   initialIndex: targetIndex,
                   vsync: this,
                 );
-                _testsTabController!.addListener(() {
-                  if (!_testsTabController!.indexIsChanging) {
-                    _currentTabIndex = _testsTabController!.index;
-                  }
-                });
+                _testsTabController!.addListener(_onTabChanged);
               } else if (_testsTabController!.index != targetIndex &&
                   widget.navigationData != null &&
                   widget.navigationData!.containsKey('patient_test_id')) {
@@ -852,7 +865,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         }
       }
     } catch (e) {
-      debugPrint('Error in _getResultColor: $e');
+      AppLog.warning('Error in _getResultColor: $e');
     }
     return onSurfaceColor;
   }

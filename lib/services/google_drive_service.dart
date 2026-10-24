@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:googleapis_auth/auth_io.dart';
@@ -13,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'audit_service.dart';
 import 'settings_service.dart';
+import 'app_log.dart';
 
 class GoogleDriveService {
   final SettingsService _settingsService = SettingsService();
@@ -70,7 +70,7 @@ class GoogleDriveService {
       final combined = <int>[...digest.bytes, ...payload];
       return 'enc_v2:${base64Encode(combined)}';
     } catch (e) {
-      debugPrint('Error in GoogleDriveService._encryptString: $e');
+      AppLog.error('Error in GoogleDriveService._encryptString: $e');
       throw StateError('Encryption failure in GoogleDriveService: $e');
     }
   }
@@ -82,7 +82,7 @@ class GoogleDriveService {
         final rawBase64 = input.substring(7);
         final combined = base64Decode(rawBase64);
         if (combined.length < 48) {
-          debugPrint('GoogleDriveService._decryptString: Invalid ciphertext length');
+          AppLog.warning('GoogleDriveService._decryptString: Invalid ciphertext length');
           return null;
         }
 
@@ -97,7 +97,7 @@ class GoogleDriveService {
           diff |= tag[i] ^ computedDigest.bytes[i];
         }
         if (diff != 0) {
-          debugPrint('HMAC authentication failure in GoogleDriveService._decryptString: Data tampering detected');
+          AppLog.warning('HMAC authentication failure in GoogleDriveService._decryptString: Data tampering detected');
           return null;
         }
 
@@ -125,7 +125,7 @@ class GoogleDriveService {
 
       // Check if unreadable legacy 0xA5 or XOR data is encountered
       if (input.startsWith('enc:') || input.startsWith('legacy_')) {
-        debugPrint('Warning: Encountered unreadable legacy 0xA5 XOR credentials in Google Drive vault. Re-authentication required.');
+        AppLog.warning('Warning: Encountered unreadable legacy 0xA5 XOR credentials in Google Drive vault. Re-authentication required.');
         AuditService().logAction(
           action: 'تحذير: تم اكتشاف بيانات اعتماد مشفرة بالصيغة القديمة (Legacy XOR) في Google Drive وتتطلب إعادة تهيئة',
           dataType: 'SecurityAudit',
@@ -136,7 +136,7 @@ class GoogleDriveService {
       }
 
       // Unrecognized format
-      debugPrint('Warning: Unrecognized credential encryption format in Google Drive vault.');
+      AppLog.warning('Warning: Unrecognized credential encryption format in Google Drive vault.');
       AuditService().logAction(
         action: 'تحذير أمني: صيغة تشفير غير معروفة في مخزن بيانات Google Drive',
         dataType: 'SecurityAudit',
@@ -146,7 +146,7 @@ class GoogleDriveService {
       );
     } catch (e) {
       if (e is FormatException) rethrow;
-      debugPrint('Error in GoogleDriveService._decryptString: $e');
+      AppLog.error('Error in GoogleDriveService._decryptString: $e');
       AuditService().logAction(
         action: 'فشل فك تشفير بيانات اعتماد Google Drive: $e',
         dataType: 'SecurityAudit',
@@ -189,7 +189,7 @@ class GoogleDriveService {
       }
       return legacyVal;
     } catch (e) {
-      debugPrint('Error in GoogleDriveService._getSecureValue: $e');
+      AppLog.error('Error in GoogleDriveService._getSecureValue: $e');
       return await _settingsService.getSetting(key);
     }
   }
@@ -202,7 +202,7 @@ class GoogleDriveService {
         try {
           data = jsonDecode(await file.readAsString());
         } catch (e) {
-          debugPrint('Error reading secure storage file JSON: $e');
+          AppLog.warning('Error reading secure storage file JSON: $e');
         }
       }
       data[key] = _encryptString(value);
@@ -228,7 +228,7 @@ class GoogleDriveService {
         }
       }
     } catch (e) {
-      debugPrint('Error in GoogleDriveService._saveSecureValue: $e');
+      AppLog.error('Error in GoogleDriveService._saveSecureValue: $e');
     }
   }
 
@@ -257,7 +257,7 @@ class GoogleDriveService {
         final client = autoRefreshingClient(id, credentials, http.Client());
         return drive.DriveApi(client);
       } catch (e) {
-        debugPrint('Error refreshing Drive token: $e');
+        AppLog.error('Error refreshing Drive token: $e');
       }
     }
     return null;
@@ -291,7 +291,7 @@ class GoogleDriveService {
       client.close();
       return true;
     } catch (e) {
-      debugPrint('Error in GoogleDriveService.authenticate: $e');
+      AppLog.error('Error in GoogleDriveService.authenticate: $e');
       return false;
     }
   }
@@ -307,7 +307,7 @@ class GoogleDriveService {
       await api.files.get(folderId);
       return folderId;
     } catch (e) {
-      debugPrint('Error getting backup folder $folderId: $e');
+      AppLog.error('Error getting backup folder $folderId: $e');
       return null;
     }
   }

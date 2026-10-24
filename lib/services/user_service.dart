@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/user_model.dart';
 import 'database_service.dart';
 import 'audit_service.dart';
+import 'app_log.dart';
 
 /// Top-level parameter container for PBKDF2 compute isolate offloading
 class _Pbkdf2HashParams {
@@ -537,7 +538,7 @@ class UserService {
           'value': record.lockoutMultiplier.toString(),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       } catch (e) {
-        debugPrint('Lockout persistence error: $e');
+        AppLog.error('Lockout persistence error: $e');
       }
     } else {
       await AuditService().logAction(
@@ -607,13 +608,24 @@ class UserService {
     );
   }
 
-  Future<void> updateRequestStatus(int requestId, String status) async {
+  Future<void> updateRequestStatus(int requestId, String status, {String? userName}) async {
     final db = await _dbService.database;
+    final requestRows = await db.query('admin_requests', where: 'id = ?', whereArgs: [requestId]);
+    final requestInfo = requestRows.isNotEmpty ? requestRows.first : null;
+    final reqType = requestInfo?['request_type'] ?? 'Request';
+    final targetUser = requestInfo?['username'] ?? '';
+
     await db.update(
       'admin_requests',
       {'status': status},
       where: 'id = ?',
       whereArgs: [requestId],
+    );
+
+    await AuditService().logAction(
+      action: 'تحديث حالة الطلب #$requestId ($reqType للمستخدم "$targetUser") إلى: $status',
+      dataType: 'AdminRequests',
+      userName: userName ?? 'Admin',
     );
   }
 

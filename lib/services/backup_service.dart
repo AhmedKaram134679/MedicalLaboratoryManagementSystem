@@ -1,12 +1,11 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
 import 'database_service.dart';
 import 'google_drive_service.dart';
 import 'settings_service.dart';
+import 'app_log.dart';
 
 class BackupService {
   final DatabaseService _dbService = DatabaseService();
@@ -208,7 +207,7 @@ class BackupService {
         )
       ''');
     } catch (e) {
-      debugPrint('Backup log pruning error: $e');
+      AppLog.error('Backup log pruning error: $e');
     }
   }
 
@@ -304,7 +303,7 @@ class BackupService {
           try {
             await performFullBackup(triggerType: 'scheduled');
           } catch (e) {
-            debugPrint('Scheduled backup failed: $e');
+            AppLog.error('Scheduled backup failed: $e');
           }
         } else {
           final nowIso = now.toIso8601String();

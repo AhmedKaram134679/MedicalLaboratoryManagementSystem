@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:lab_managment_system/utils/clinical_utils.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
 import '../../../utils/arabic_utils.dart';
+import '../../../services/app_log.dart';
 
 class VitaminDTemplate {
   final PatientModel patient;
@@ -411,7 +413,7 @@ class VitaminDTemplate {
           child: pw.Image(logoImage, fit: pw.BoxFit.contain),
         );
       } catch (e) {
-        debugPrint('Error loading lab logo in VitaminDTemplate: $e');
+        AppLog.warning('Error loading lab logo in VitaminDTemplate: $e');
       }
     }
 
@@ -525,6 +527,7 @@ class VitaminDTemplate {
     pw.Font regular, {
     int flex = 1,
   }) {
+    final sanitizedValue = ClinicalUtils.sanitizePdfText(value);
     return pw.Expanded(
       flex: flex,
       child: pw.Row(
@@ -533,7 +536,7 @@ class VitaminDTemplate {
           pw.SizedBox(width: 4),
           pw.Expanded(
             child: pw.Text(
-              ArabicUtils.fix(value),
+              ArabicUtils.fix(sanitizedValue),
               style: pw.TextStyle(font: regular, fontSize: 9),
               textDirection: pw.TextDirection.rtl,
             ),
@@ -609,11 +612,14 @@ class VitaminDTemplate {
     pw.Font regular,
     pw.Font bold,
   ) {
-    final String fieldName = r['field_name'] ?? 'Vit.D3 ( 25-OH Vit.D Total )';
-    final String bufferKey = '${patientTestId}_$fieldName';
-    final String value = resultsBuffer != null
+    final String rawFieldName = r['field_name'] ?? 'Vit.D3 ( 25-OH Vit.D Total )';
+    final String bufferKey = '${patientTestId}_$rawFieldName';
+    final String rawValue = resultsBuffer != null
         ? (resultsBuffer![bufferKey] ?? '')
         : (r['result_value'] ?? '');
+
+    final String fieldName = ClinicalUtils.sanitizePdfText(rawFieldName);
+    final String value = ClinicalUtils.sanitizePdfText(rawValue);
 
     final style = _getPdfResultStyle(
       value,

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../services/inventory_service.dart';
 import '../../providers/app_provider.dart';
 import '../../models/report_model.dart';
+import '../../services/app_log.dart';
 import 'report_preview_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -633,7 +634,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                         try {
                           initialDate = DateTime.parse(expiryController.text);
                         } catch (e) {
-                          debugPrint('Error parsing initial date in InventoryScreen: $e');
+                          AppLog.warning('Error parsing initial date in InventoryScreen: $e');
                         }
                       }
                       final picked = await showDatePicker(

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
+import '../../services/app_log.dart';
 import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -66,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      debugPrint('LoginScreen Authentication Exception: $e');
+      AppLog.error('LoginScreen Authentication Exception: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('تعذر تسجيل الدخول في الوقت الحالي. يرجى التحقق من الاتصال بالخادم والمحاولة مجدداً.'),

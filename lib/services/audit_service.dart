@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'app_log.dart';
 
 import '../models/audit_log_model.dart';
 import 'database_service.dart';
@@ -28,7 +28,7 @@ class AuditService {
         )
       ''');
     } catch (e) {
-      debugPrint('[AuditService.logAction Warning] Failed to persist audit log: $e');
+      AppLog.warning('[AuditService.logAction Warning] Failed to persist audit log: $e');
     }
   }
 
@@ -43,7 +43,7 @@ class AuditService {
       );
       return List.generate(maps.length, (i) => AuditLogModel.fromMap(maps[i]));
     } catch (e) {
-      debugPrint('[AuditService.getAllLogs Error] Failed to retrieve logs: $e');
+      AppLog.error('[AuditService.getAllLogs Error] Failed to retrieve logs: $e');
       rethrow;
     }
   }

@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/patient_model.dart';
 import '../utils/clinical_utils.dart';
+import 'audit_service.dart';
 import 'database_service.dart';
 import 'inventory_service.dart';
+import 'app_log.dart';
 
 class PatientService {
   final DatabaseService _dbService = DatabaseService();
@@ -454,7 +455,7 @@ class PatientService {
       }
       return {'available': true};
     } catch (e) {
-      debugPrint('Error in checkStockAvailability: $e');
+      AppLog.error('Error in checkStockAvailability: $e');
       return {'available': false, 'message': 'خطأ في التحقق من المخزون: $e'};
     }
   }
@@ -470,13 +471,14 @@ class PatientService {
     );
   }
 
-  Future<void> deletePatient(int patientId) async {
+  Future<void> deletePatient(int patientId, {String? userName}) async {
     final db = await _dbService.database;
+    String patientName = '';
     await db.transaction((txn) async {
-      // 0. Get the patient details (daily_id and created_at date)
+      // 0. Get the patient details (daily_id, name, and created_at date)
       final patientRows = await txn.query(
         'patients',
-        columns: ['daily_id', 'created_at'],
+        columns: ['daily_id', 'name', 'created_at'],
         where: 'id = ?',
         whereArgs: [patientId],
       );
@@ -484,6 +486,7 @@ class PatientService {
       if (patientRows.isEmpty) return;
 
       final deletedDailyId = patientRows.first['daily_id'] as int;
+      patientName = (patientRows.first['name'] as String?) ?? '';
       final createdAt = patientRows.first['created_at'] as String;
       final createdDate = createdAt.split('T')[0];
 
@@ -524,5 +527,13 @@ class PatientService {
         ['$createdDate%', deletedDailyId],
       );
     });
+
+    if (patientName.isNotEmpty) {
+      await AuditService().logAction(
+        action: 'حذف المريض "$patientName" (رقم المعرف: $patientId) وجميع تحاليله ونتائجه',
+        dataType: 'Patients',
+        userName: userName ?? 'System',
+      );
+    }
   }
 }

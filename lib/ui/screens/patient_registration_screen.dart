@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import '../../services/pdf_service.dart';
 import '../../models/doctor_model.dart';
 import '../../services/doctor_service.dart';
+import '../../services/app_log.dart';
 
 class PatientRegistrationScreen extends StatefulWidget {
   final int? editPatientId;
@@ -802,7 +803,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                     .firstWhere((d) => d.id == _selectedDoctorId)
                     .name;
               } catch (e) {
-                debugPrint('Referred doctor lookup fallback: $e');
+                AppLog.warning('Referred doctor lookup fallback: $e');
               }
             }
 
@@ -827,7 +828,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
               const SnackBar(content: Text('تم الحفظ وجاري الطباعة...')),
             );
           } catch (e) {
-            debugPrint('Printing error: $e');
+            AppLog.error('Printing error: $e');
             if (mounted) {
               ScaffoldMessenger.of(
                 context,

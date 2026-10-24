@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_provider.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
 import '../../services/user_service.dart';
 import '../../services/patient_service.dart';
@@ -42,6 +44,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   }
 
   Future<void> _handleApprove(Map<String, dynamic> request) async {
+    final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'Admin';
     if (request['request_type'] == 'Password Recovery') {
       _showResetPasswordDialog(request);
     } else if (request['request_type'] == 'Unapprove Test') {
@@ -49,20 +52,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       final match = RegExp(r'patient_test_id:(\d+)').firstMatch(details);
       if (match != null) {
         int ptId = int.parse(match.group(1)!);
-        await PatientService().updateTestStatus(ptId, 'Completed');
+        await PatientService().updateTestStatus(ptId, 'Completed', userName: activeUser);
       }
-      await _userService.updateRequestStatus(request['id'], 'Approved');
+      await _userService.updateRequestStatus(request['id'], 'Approved', userName: activeUser);
       if (!mounted) return;
       _loadRequests();
     } else {
-      await _userService.updateRequestStatus(request['id'], 'Approved');
+      await _userService.updateRequestStatus(request['id'], 'Approved', userName: activeUser);
       if (!mounted) return;
       _loadRequests();
     }
   }
 
   Future<void> _handleReject(int requestId) async {
-    await _userService.updateRequestStatus(requestId, 'Rejected');
+    final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'Admin';
+    await _userService.updateRequestStatus(requestId, 'Rejected', userName: activeUser);
     if (!mounted) return;
     _loadRequests();
   }
@@ -102,14 +106,16 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   }
 
                   try {
+                    final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'Admin';
                     await _userService.resetUserPassword(
                       request['username'],
                       newPass,
-                      performedByUsername: 'Admin',
+                      performedByUsername: activeUser,
                     );
                     await _userService.updateRequestStatus(
                       request['id'],
                       'Approved',
+                      userName: activeUser,
                     );
                     if (dialogCtx.mounted) {
                       Navigator.of(dialogCtx).pop();

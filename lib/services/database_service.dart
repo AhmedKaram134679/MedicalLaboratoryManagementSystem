@@ -5,6 +5,7 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'user_service.dart';
+import 'app_log.dart';
 
 class DatabaseService {
   static const int _databaseVersion = 21;
@@ -44,7 +45,7 @@ class DatabaseService {
     try {
       await database;
     } catch (e) {
-      debugPrint('DB Pre-warm error: $e');
+      AppLog.error('DB Pre-warm error: $e');
     }
   }
 
@@ -83,9 +84,9 @@ class DatabaseService {
   }) async {
     try {
       await action();
-      debugPrint('[DatabaseMigration] Successfully executed: $stepName');
+      AppLog.info('[DatabaseMigration] Successfully executed: $stepName');
     } catch (e, stack) {
-      debugPrint('[DatabaseMigration ERROR] Failure during $stepName: $e\n$stack');
+      AppLog.error('[DatabaseMigration ERROR] Failure during $stepName: $e', e, stack);
       if (isCritical) {
         throw Exception('Critical migration failure at $stepName: $e');
       }
@@ -431,50 +432,61 @@ class DatabaseService {
           final patientCols = await db.rawQuery("PRAGMA table_info(patients)");
           final colNames = patientCols.map((c) => c['name'] as String).toSet();
 
-          // If age is already nullable or if patients table is in early intermediate migration state without file_no, handle dynamically
-          final hasAge = colNames.contains('age');
-          final hasFileNo = colNames.contains('file_no');
-          final hasAddress = colNames.contains('address');
-          final hasNotes = colNames.contains('notes');
-          final hasGender = colNames.contains('gender');
-          final hasPhone = colNames.contains('phone');
+          // Safely disable foreign key checks during table drop and replacement
+          await db.execute('PRAGMA foreign_keys = OFF;');
+          try {
+            // If age is already nullable or if patients table is in early intermediate migration state without file_no, handle dynamically
+            final hasAge = colNames.contains('age');
+            final hasFileNo = colNames.contains('file_no');
+            final hasAddress = colNames.contains('address');
+            final hasNotes = colNames.contains('notes');
+            final hasGender = colNames.contains('gender');
+            final hasPhone = colNames.contains('phone');
 
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS patients_new (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              daily_id INTEGER NOT NULL,
-              file_no TEXT,
-              name TEXT NOT NULL,
-              age INTEGER,
-              gender TEXT NOT NULL,
-              phone TEXT,
-              address TEXT,
-              whatsapp INTEGER DEFAULT 0,
-              doctor_id INTEGER,
-              notes TEXT,
-              created_at TEXT NOT NULL,
-              updated_at TEXT
-            )
-          ''');
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS patients_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                daily_id INTEGER NOT NULL,
+                file_no TEXT,
+                name TEXT NOT NULL,
+                age INTEGER,
+                gender TEXT NOT NULL,
+                phone TEXT,
+                address TEXT,
+                whatsapp INTEGER DEFAULT 0,
+                doctor_id INTEGER,
+                notes TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT
+              )
+            ''');
 
-          final ageExpr = hasAge ? 'CASE WHEN age = 0 THEN NULL ELSE age END' : 'NULL';
-          final fileNoExpr = hasFileNo ? 'file_no' : 'NULL';
-          final addressExpr = hasAddress ? 'address' : 'NULL';
-          final notesExpr = hasNotes ? 'notes' : 'NULL';
-          final genderExpr = hasGender ? 'gender' : "'Male'";
-          final phoneExpr = hasPhone ? 'phone' : 'NULL';
-          final whatsappExpr = colNames.contains('whatsapp') ? 'whatsapp' : '0';
-          final doctorIdExpr = colNames.contains('doctor_id') ? 'doctor_id' : 'NULL';
-          final updatedAtExpr = colNames.contains('updated_at') ? 'updated_at' : 'NULL';
+            final ageExpr = hasAge ? 'CASE WHEN age = 0 THEN NULL ELSE age END' : 'NULL';
+            final fileNoExpr = hasFileNo ? 'file_no' : 'NULL';
+            final addressExpr = hasAddress ? 'address' : 'NULL';
+            final notesExpr = hasNotes ? 'notes' : 'NULL';
+            final genderExpr = hasGender ? 'gender' : "'Male'";
+            final phoneExpr = hasPhone ? 'phone' : 'NULL';
+            final whatsappExpr = colNames.contains('whatsapp') ? 'whatsapp' : '0';
+            final doctorIdExpr = colNames.contains('doctor_id') ? 'doctor_id' : 'NULL';
+            final updatedAtExpr = colNames.contains('updated_at') ? 'updated_at' : 'NULL';
 
-          await db.execute('''
-            INSERT INTO patients_new (id, daily_id, file_no, name, age, gender, phone, address, whatsapp, doctor_id, notes, created_at, updated_at)
-            SELECT id, daily_id, $fileNoExpr, name, $ageExpr, $genderExpr, $phoneExpr, $addressExpr, $whatsappExpr, $doctorIdExpr, $notesExpr, created_at, $updatedAtExpr
-            FROM patients
-          ''');
-          await db.execute('DROP TABLE patients');
-          await db.execute('ALTER TABLE patients_new RENAME TO patients');
-          await db.execute('CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients (created_at);');
+            await db.execute('''
+              INSERT INTO patients_new (id, daily_id, file_no, name, age, gender, phone, address, whatsapp, doctor_id, notes, created_at, updated_at)
+              SELECT id, daily_id, $fileNoExpr, name, $ageExpr, $genderExpr, $phoneExpr, $addressExpr, $whatsappExpr, $doctorIdExpr, $notesExpr, created_at, $updatedAtExpr
+              FROM patients
+            ''');
+            await db.execute('DROP TABLE patients');
+            await db.execute('ALTER TABLE patients_new RENAME TO patients');
+            await db.execute('CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients (created_at);');
+          } finally {
+            // Always restore foreign key constraints and verify integrity
+            await db.execute('PRAGMA foreign_keys = ON;');
+            final fkViolations = await db.rawQuery('PRAGMA foreign_key_check;');
+            if (fkViolations.isNotEmpty) {
+              AppLog.warning('[DatabaseMigration WARNING] Foreign key constraint violations detected after v21 migration: $fkViolations');
+            }
+          }
         }
       }, isCritical: false);
     }

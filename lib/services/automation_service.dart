@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'backup_service.dart';
+import 'app_log.dart';
 
 class AutomationService {
   static final AutomationService _instance = AutomationService._internal();
@@ -34,7 +34,7 @@ class AutomationService {
     try {
       await _backupService.checkAndRunScheduledBackup();
     } catch (e) {
-      debugPrint('AutomationService Error: $e');
+      AppLog.error('AutomationService Error: $e');
     }
   }
 }

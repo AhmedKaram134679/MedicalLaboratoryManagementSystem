@@ -36,7 +36,7 @@ class PatientModel {
       'daily_id': dailyId,
       'file_no': fileNo,
       'name': name,
-      'age': age,
+      'age': (age != null && age! > 0) ? age : null,
       'gender': gender,
       'phone': phone,
       'address': address,
@@ -49,12 +49,13 @@ class PatientModel {
   }
 
   factory PatientModel.fromMap(Map<String, dynamic> map) {
+    final rawAge = map['age'] != null ? (map['age'] as num).toInt() : null;
     return PatientModel(
       id: map['id'],
       dailyId: map['daily_id'],
       fileNo: map['file_no'],
       name: map['name'],
-      age: map['age'] != null ? (map['age'] as num).toInt() : null,
+      age: (rawAge != null && rawAge > 0) ? rawAge : null,
       gender: map['gender'],
       phone: map['phone'],
       address: map['address'],

@@ -29,10 +29,49 @@ class _SettingsScreenState extends State<SettingsScreen>
   final _labPhoneController = TextEditingController();
   final _labAddressController = TextEditingController();
 
+  late Future<List<TestMetadataModel>> _testsFuture;
+  late Future<List<DoctorModel>> _doctorsFuture;
+  late Future<List<UserModel>> _usersFuture;
+  late Future<Map<String, dynamic>> _labInfoFuture;
+  late Future<List<AuditLogModel>> _auditLogsFuture;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    _refreshFutures();
+  }
+
+  void _refreshFutures() {
+    _testsFuture = TestService().getAllTestsIncludingInactive();
+    _doctorsFuture = DoctorService().getAllDoctors();
+    _usersFuture = UserService().getAllUsers();
+    _labInfoFuture = Future.wait([
+      SettingsService().getLabName(),
+      SettingsService().getLabPhone(),
+      SettingsService().getLabAddress(),
+      SettingsService().getLabLogoPath(),
+      SettingsService().getReportIncludeInfo(),
+      SettingsService().getReportPosLabName(),
+      SettingsService().getReportPosLabAddress(),
+      SettingsService().getReportPosLabPhone(),
+      SettingsService().getReportPosLabLogo(),
+      SettingsService().getUsePreprintedLetterhead(),
+    ]).then(
+      (values) => {
+        'lab_name': values[0],
+        'lab_phone': values[1],
+        'lab_address': values[2],
+        'lab_logo_path': values[3],
+        'report_include_info': values[4],
+        'report_pos_lab_name': values[5],
+        'report_pos_lab_address': values[6],
+        'report_pos_lab_phone': values[7],
+        'report_pos_lab_logo': values[8],
+        'use_preprinted_letterhead': values[9],
+      },
+    );
+    _auditLogsFuture = AuditService().getAllLogs();
   }
 
   @override
@@ -108,7 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<List<TestMetadataModel>>(
-              future: TestService().getAllTestsIncludingInactive(),
+              future: _testsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -195,7 +234,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<List<DoctorModel>>(
-              future: DoctorService().getAllDoctors(),
+              future: _doctorsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -263,7 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<List<UserModel>>(
-              future: UserService().getAllUsers(),
+              future: _usersFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -329,32 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     return Padding(
       padding: const EdgeInsets.all(24.0),
       child: FutureBuilder<Map<String, dynamic>>(
-        future:
-            Future.wait([
-              SettingsService().getLabName(),
-              SettingsService().getLabPhone(),
-              SettingsService().getLabAddress(),
-              SettingsService().getLabLogoPath(),
-              SettingsService().getReportIncludeInfo(),
-              SettingsService().getReportPosLabName(),
-              SettingsService().getReportPosLabAddress(),
-              SettingsService().getReportPosLabPhone(),
-              SettingsService().getReportPosLabLogo(),
-              SettingsService().getUsePreprintedLetterhead(),
-            ]).then(
-              (values) => {
-                'name': values[0] as String?,
-                'phone': values[1] as String?,
-                'address': values[2] as String?,
-                'logo': values[3] as String?,
-                'include_info': values[4] as bool,
-                'pos_name': values[5] as String,
-                'pos_address': values[6] as String,
-                'pos_phone': values[7] as String,
-                'pos_logo': values[8] as String,
-                'use_preprinted_letterhead': values[9] as bool,
-              },
-            ),
+        future: _labInfoFuture,
         builder: (snapshotContext, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -583,7 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   // --- 5. Audit Log Tab ---
   Widget _buildAuditLogTab() {
     return FutureBuilder<List<AuditLogModel>>(
-      future: AuditService().getAllLogs(),
+      future: _auditLogsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());

@@ -641,6 +641,7 @@ class UrinalysisTemplate {
     pw.Font bold,
     pw.Font regular,
   ) {
+    final sanitizedValue = ClinicalUtils.sanitizePdfText(value);
     return pw.Expanded(
       child: pw.Row(
         children: [
@@ -648,7 +649,7 @@ class UrinalysisTemplate {
           pw.SizedBox(width: 3),
           pw.Expanded(
             child: pw.Text(
-              ArabicUtils.fix(value),
+              ArabicUtils.fix(sanitizedValue),
               style: pw.TextStyle(font: regular, fontSize: 8.5),
               textDirection: pw.TextDirection.rtl,
             ),
@@ -798,12 +799,16 @@ class UrinalysisTemplate {
     );
 
     for (var r in customResults) {
-      final String fieldName = r['field_name'] ?? '';
-      final String bufferKey = '${patientTestId}_$fieldName';
-      final String val = (resultsBuffer != null && resultsBuffer!.containsKey(bufferKey))
+      final String rawFieldName = r['field_name'] ?? '';
+      final String bufferKey = '${patientTestId}_$rawFieldName';
+      final String rawVal = (resultsBuffer != null && resultsBuffer!.containsKey(bufferKey))
           ? resultsBuffer![bufferKey]!
           : (r['result_value']?.toString() ?? '');
-      final String refRange = r['normal_range']?.toString() ?? r['default_range']?.toString() ?? '-';
+      final String rawRefRange = r['normal_range']?.toString() ?? r['default_range']?.toString() ?? '-';
+
+      final String fieldName = ClinicalUtils.sanitizePdfText(rawFieldName);
+      final String val = ClinicalUtils.sanitizePdfText(rawVal);
+      final String refRange = ClinicalUtils.sanitizePdfText(rawRefRange);
       final style = _getPdfSmartStyle(val, refRange, regular, bold);
 
       rows.add(
@@ -861,20 +866,21 @@ class UrinalysisTemplate {
       final String bufferKey = '${patientTestId}_$f';
 
       // Single source of truth: check buffer, fallback to DB results
-      String value = '';
+      String rawValue = '';
       if (resultsBuffer != null &&
           resultsBuffer!.containsKey(bufferKey) &&
           resultsBuffer![bufferKey]!.isNotEmpty) {
-        value = resultsBuffer![bufferKey]!;
+        rawValue = resultsBuffer![bufferKey]!;
       } else {
         final match = results.firstWhere(
           (r) => r['field_name'].toString().toLowerCase() == f.toLowerCase(),
           orElse: () => <String, dynamic>{},
         );
-        value = match['result_value']?.toString() ?? '';
+        rawValue = match['result_value']?.toString() ?? '';
       }
 
-      final String refRange = getDefaultRange(f);
+      final String value = ClinicalUtils.sanitizePdfText(rawValue);
+      final String refRange = ClinicalUtils.sanitizePdfText(getDefaultRange(f));
       final style = _getPdfSmartStyle(value, refRange, regular, bold);
 
       rows.add(
@@ -908,6 +914,7 @@ class UrinalysisTemplate {
   }
 
   pw.Widget _buildPdfComment(pw.Font regular, pw.Font bold) {
+    final sanitizedComment = ClinicalUtils.sanitizePdfText(comment!);
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -920,7 +927,7 @@ class UrinalysisTemplate {
             border: pw.Border.all(color: PdfColors.black, width: 0.5),
           ),
           child: pw.Text(
-            ArabicUtils.fix(comment!),
+            ArabicUtils.fix(sanitizedComment),
             style: pw.TextStyle(font: regular, fontSize: 8),
             textDirection: pw.TextDirection.rtl,
           ),

@@ -1,5 +1,6 @@
 import '../models/report_model.dart';
 import '../utils/clinical_utils.dart';
+import 'audit_service.dart';
 import 'database_service.dart';
 
 class ReportService {
@@ -50,12 +51,14 @@ class ReportService {
       whereArgs.add(adjustedEndDate.toIso8601String());
     }
     if (doctorId != null) {
-      whereClauses.add("(metadata LIKE ? OR data LIKE ?)");
-      whereArgs.addAll(['%"doctor_id":$doctorId%', '%"doctor_id":$doctorId%']);
+      whereClauses.add("(metadata LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')");
+      final escapedDoc = ClinicalUtils.escapeLikePattern('"doctor_id":$doctorId');
+      whereArgs.addAll(['%$escapedDoc%', '%$escapedDoc%']);
     }
     if (testId != null) {
-      whereClauses.add("(metadata LIKE ? OR data LIKE ?)");
-      whereArgs.addAll(['%"test_id":$testId%', '%"test_id":$testId%']);
+      whereClauses.add("(metadata LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')");
+      final escapedTest = ClinicalUtils.escapeLikePattern('"test_id":$testId');
+      whereArgs.addAll(['%$escapedTest%', '%$escapedTest%']);
     }
     if (searchQuery != null && searchQuery.isNotEmpty) {
       whereClauses.add("(title LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR generated_by LIKE ? ESCAPE '\\')");
@@ -82,14 +85,34 @@ class ReportService {
     return report;
   }
 
-  Future<void> updateReportStatus(String id, ReportStatus status) async {
+  Future<void> updateReportStatus(String id, ReportStatus status, {String? userName}) async {
     final db = await _dbService.database;
+    final existingRows = await db.query('reports', where: 'id = ?', whereArgs: [id]);
+    final oldStatusStr = existingRows.isNotEmpty ? (existingRows.first['status'] as String?) : null;
+    final reportTitle = existingRows.isNotEmpty ? (existingRows.first['title'] as String?) : id;
+
     await db.update(
       'reports',
       {'status': status.name},
       where: 'id = ?',
       whereArgs: [id],
     );
+
+    if (oldStatusStr != null && oldStatusStr != status.name) {
+      if (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft) {
+        await AuditService().logAction(
+          action: 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة',
+          dataType: 'Reports',
+          userName: userName ?? 'System',
+        );
+      } else {
+        await AuditService().logAction(
+          action: 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}',
+          dataType: 'Reports',
+          userName: userName ?? 'System',
+        );
+      }
+    }
   }
 
   Future<void> updateReport(ReportModel report) async {

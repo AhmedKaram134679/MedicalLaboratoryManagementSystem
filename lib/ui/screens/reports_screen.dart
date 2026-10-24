@@ -41,15 +41,43 @@ class ReportsScreenState extends State<ReportsScreen> {
   DateTime _anaStartDate = DateTime.now().subtract(const Duration(days: 30));
   DateTime _anaEndDate = DateTime.now();
 
+  late Future<Map<String, dynamic>> _analyticsDataFuture;
+  late Future<List<Map<String, dynamic>>> _revenueHistoryFuture;
+  late Future<List<Map<String, dynamic>>> _testsFrequencyFuture;
+  late Future<List<Map<String, dynamic>>> _patientsPerDoctorFuture;
+
   Timer? _debounceTimer;
 
   @override
   void initState() {
     super.initState();
+    _refreshAnalyticsFutures();
     _loadInitialData();
   }
 
+  void _refreshAnalyticsFutures() {
+    _analyticsDataFuture = _statsService.getAnalyticsData(
+      start: _anaStartDate,
+      end: _anaEndDate,
+      doctorId: _filterDoctorId,
+      testId: _filterTestId,
+    );
+    _revenueHistoryFuture = _statsService.getRevenueHistory(
+      start: _anaStartDate,
+      end: _anaEndDate,
+    );
+    _testsFrequencyFuture = _statsService.getTestsFrequency(
+      start: _anaStartDate,
+      end: _anaEndDate,
+    );
+    _patientsPerDoctorFuture = _statsService.getPatientsPerDoctor(
+      start: _anaStartDate,
+      end: _anaEndDate,
+    );
+  }
+
   void refreshData() {
+    _refreshAnalyticsFutures();
     _loadReports();
     _loadFilterData();
   }
@@ -179,6 +207,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 _filterEndDate = end;
                 _filterDoctorId = docId;
                 _filterTestId = testId;
+                _refreshAnalyticsFutures();
               });
               _loadReports();
             },
@@ -266,12 +295,7 @@ class ReportsScreenState extends State<ReportsScreen> {
           _buildAnalyticsHeader(),
           const SizedBox(height: 24),
           FutureBuilder<Map<String, dynamic>>(
-            future: _statsService.getAnalyticsData(
-              start: _anaStartDate,
-              end: _anaEndDate,
-              doctorId: _filterDoctorId,
-              testId: _filterTestId,
-            ),
+            future: _analyticsDataFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -327,6 +351,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                   setState(() {
                     _anaStartDate = range.start;
                     _anaEndDate = range.end;
+                    _refreshAnalyticsFutures();
                   });
                 }
               },
@@ -565,10 +590,7 @@ class ReportsScreenState extends State<ReportsScreen> {
           const SizedBox(height: 24),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _statsService.getRevenueHistory(
-                start: _anaStartDate,
-                end: _anaEndDate,
-              ),
+              future: _revenueHistoryFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -693,10 +715,7 @@ class ReportsScreenState extends State<ReportsScreen> {
           const SizedBox(height: 24),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _statsService.getTestsFrequency(
-                start: _anaStartDate,
-                end: _anaEndDate,
-              ),
+              future: _testsFrequencyFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -784,10 +803,7 @@ class ReportsScreenState extends State<ReportsScreen> {
           const SizedBox(height: 24),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _statsService.getPatientsPerDoctor(
-                start: _anaStartDate,
-                end: _anaEndDate,
-              ),
+              future: _patientsPerDoctorFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_provider.dart';
 import '../../services/patient_service.dart';
 
 class PatientsManagementScreen extends StatefulWidget {
@@ -55,6 +57,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
   }
 
   Future<void> _deletePatient(Map<String, dynamic> patient) async {
+    final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'System';
     int testCount = patient['test_count'] as int;
     int id = patient['id'] as int;
     String name = patient['name'] as String;
@@ -88,7 +91,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
       if (confirm != true) return;
     }
 
-    await _patientService.deletePatient(id);
+    await _patientService.deletePatient(id, userName: activeUser);
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
