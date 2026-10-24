@@ -130,9 +130,7 @@ class GoogleDriveService {
           action: 'تحذير: تم اكتشاف بيانات اعتماد مشفرة بالصيغة القديمة (Legacy XOR) في Google Drive وتتطلب إعادة تهيئة',
           dataType: 'SecurityAudit',
         );
-        throw const FormatException(
-          'تم اكتشاف بيانات اعتماد مخزنة بالصيغة القديمة غير المتوافقة. يرجى إعادة تسجيل الدخول وربط حساب Google Drive من جديد لتحديث التشفير الآمن.',
-        );
+        throw const LegacyVaultTokenException();
       }
 
       // Unrecognized format
@@ -141,11 +139,9 @@ class GoogleDriveService {
         action: 'تحذير أمني: صيغة تشفير غير معروفة في مخزن بيانات Google Drive',
         dataType: 'SecurityAudit',
       );
-      throw const FormatException(
-        'صيغة تشفير بيانات Google Drive غير معروفة أو تالفة. يرجى إعادة ضبط المصادقة في شاشة النسخ الاحتياطي.',
-      );
+      throw const InvalidVaultFormatException();
     } catch (e) {
-      if (e is FormatException) rethrow;
+      if (e is GDriveVaultException || e is FormatException) rethrow;
       AppLog.error('Error in GoogleDriveService._decryptString: $e');
       AuditService().logAction(
         action: 'فشل فك تشفير بيانات اعتماد Google Drive: $e',
@@ -423,3 +419,27 @@ class GoogleDriveService {
     return api != null;
   }
 }
+
+/// Base exception class for Google Drive secure vault failures
+abstract class GDriveVaultException implements Exception {
+  final String message;
+  const GDriveVaultException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Thrown when legacy unencrypted or insecure XOR tokens are detected and require re-authentication
+class LegacyVaultTokenException extends GDriveVaultException {
+  const LegacyVaultTokenException([
+    super.message = 'تم اكتشاف بيانات اعتماد مخزنة بالصيغة القديمة غير المتوافقة. يرجى إعادة تسجيل الدخول وربط حساب Google Drive من جديد لتحديث التشفير الآمن.',
+  ]);
+}
+
+/// Thrown when vault credentials cannot be decrypted or are unrecognized
+class InvalidVaultFormatException extends GDriveVaultException {
+  const InvalidVaultFormatException([
+    super.message = 'صيغة تشفير بيانات Google Drive غير معروفة أو تالفة. يرجى إعادة ضبط المصادقة في شاشة النسخ الاحتياطي.',
+  ]);
+}
+

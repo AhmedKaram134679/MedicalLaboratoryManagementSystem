@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'providers/app_provider.dart';
 import 'services/automation_service.dart';
 import 'services/database_service.dart';
+import 'services/app_log.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/main_layout.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -21,11 +22,11 @@ void main() async {
     final exceptionStr = details.exception.toString();
     if (exceptionStr.contains('editable.dart') && exceptionStr.contains('isValid')) {
       // Suppress UI crash for framework internal caret navigation assertion on desktop, but log diagnostic trace
-      debugPrint('[Suppressed Framework Caret Assertion]: ${details.summary}');
+      AppLog.warning('[Suppressed Framework Caret Assertion]: ${details.summary}');
       return;
     }
     // Forward all application errors cleanly to standard error presentation/logging
-    debugPrint('[FlutterError]: ${details.exceptionAsString()}\nStack: ${details.stack}');
+    AppLog.error('[FlutterError]: ${details.exceptionAsString()}', details.exception, details.stack);
     if (originalOnError != null) {
       originalOnError(details);
     } else {

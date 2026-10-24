@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:lab_managment_system/utils/report_date_formatter.dart';
 import '../../models/report_model.dart';
@@ -1044,7 +1046,8 @@ class ReportsScreenState extends State<ReportsScreen> {
   }
 
   void _deleteReport(ReportModel report) async {
-    await _reportService.deleteReport(report.id);
+    final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+    await _reportService.deleteReport(report.id, userName: currentUser?.fullName ?? currentUser?.username);
     _loadReports();
     if (!mounted) return;
     ScaffoldMessenger.of(

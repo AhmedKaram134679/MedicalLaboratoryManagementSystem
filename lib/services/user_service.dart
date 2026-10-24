@@ -300,6 +300,10 @@ class UserService {
       // Root default admin immutability guard
       final isDefaultAdmin = existingUsername.toLowerCase() == 'admin';
       if (isDefaultAdmin) {
+        // Prevent renaming the root admin account
+        if (user.username.toLowerCase().trim() != 'admin') {
+          throw StateError('لا يمكن تعديل اسم المستخدم الخاص بالمشرف الرئيسي (admin)');
+        }
         // Prevent role downgrade of root admin
         if (user.role != 'admin') {
           throw StateError('لا يمكن تعديل أو تخفيض صلاحيات المشرف الرئيسي (admin)');
@@ -449,8 +453,9 @@ class UserService {
       whereArgs: [lowerUsername],
     );
 
-    // If username doesn't exist, do NOT lock out existing user accounts.
+    // If username doesn't exist, execute dummy cryptographic derivation to eliminate timing enumeration side-channels
     if (users.isEmpty) {
+      await hashPasswordAsync(password, salt: cleanUsername);
       return null;
     }
 

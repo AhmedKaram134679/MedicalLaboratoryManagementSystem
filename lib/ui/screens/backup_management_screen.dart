@@ -270,8 +270,20 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
   }
 
   Widget _buildConnectionStatus() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _isConnected
+        ? (isDark ? Colors.green.withValues(alpha: 0.15) : Colors.green.shade50)
+        : (isDark ? Colors.orange.withValues(alpha: 0.15) : Colors.orange.shade50);
+    final cardBorder = _isConnected
+        ? (isDark ? Colors.green.withValues(alpha: 0.4) : Colors.green.shade200)
+        : (isDark ? Colors.orange.withValues(alpha: 0.4) : Colors.orange.shade200);
+
     return Card(
-      color: _isConnected ? Colors.green.shade50 : Colors.orange.shade50,
+      color: cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: cardBorder),
+      ),
       child: ListTile(
         leading: Icon(
           _isConnected ? Icons.cloud_done : Icons.cloud_off,

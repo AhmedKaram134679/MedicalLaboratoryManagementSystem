@@ -682,7 +682,7 @@ class VitaminDTemplate {
                   ],
                 )
               : pw.Text(
-                  r['normal_range']?.toString() ?? r['default_range']?.toString() ?? '-',
+                  ClinicalUtils.sanitizePdfText(r['normal_range']?.toString() ?? r['default_range']?.toString() ?? '-'),
                   style: pw.TextStyle(font: regular, fontSize: 10),
                 ),
         ),

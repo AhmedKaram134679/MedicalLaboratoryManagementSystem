@@ -159,19 +159,28 @@ class BackupService {
         await shmFile.delete();
       }
       await src.copy(dbPath);
-      if (await backupCopy.exists()) {
-        await backupCopy.delete();
-      }
     } catch (e) {
       // Rollback if failure occurred during overwrite
       if (await backupCopy.exists()) {
         await backupCopy.copy(dbPath);
-        await backupCopy.delete();
       }
       rethrow;
     } finally {
-      // Re-open database
-      await _dbService.database;
+      // Re-open database and verify integrity before deleting backupCopy
+      try {
+        final restoredDb = await _dbService.database;
+        final integrityCheck = await restoredDb.rawQuery('PRAGMA integrity_check');
+        if (integrityCheck.isNotEmpty &&
+            integrityCheck.first.values.first.toString().toLowerCase() == 'ok') {
+          if (await backupCopy.exists()) {
+            await backupCopy.delete();
+          }
+        } else {
+          AppLog.warning('Database restored with integrity warnings: $integrityCheck. Retaining $backupCopy');
+        }
+      } catch (e) {
+        AppLog.error('Failed to verify restored database: $e. Retaining $backupCopy');
+      }
     }
   }
 
@@ -260,18 +269,21 @@ class BackupService {
           await _settingsService.getSetting('backup_frequency') ?? 'Daily';
       final timeStr =
           await _settingsService.getSetting('backup_time') ?? '00:00';
-      final dayOfWeek = int.parse(
-        await _settingsService.getSetting('backup_day_of_week') ?? '1',
-      );
-      final dayOfMonth = int.parse(
-        await _settingsService.getSetting('backup_day_of_month') ?? '1',
-      );
-      final month = int.parse(
-        await _settingsService.getSetting('backup_month') ?? '0',
-      );
+      final dayOfWeek = int.tryParse(
+            await _settingsService.getSetting('backup_day_of_week') ?? '1',
+          ) ??
+          1;
+      final dayOfMonth = int.tryParse(
+            await _settingsService.getSetting('backup_day_of_month') ?? '1',
+          ) ??
+          1;
+      final month = int.tryParse(
+            await _settingsService.getSetting('backup_month') ?? '0',
+          ) ??
+          0;
 
       final lastBackup = lastBackupStr != null
-          ? DateTime.parse(lastBackupStr)
+          ? DateTime.tryParse(lastBackupStr)
           : null;
 
       DateTime lastScheduledOccurrence = _calculateLastScheduledOccurrence(
@@ -346,8 +358,8 @@ class BackupService {
     int month,
   ) {
     final timeParts = timeStr.split(':');
-    final hour = int.parse(timeParts[0]);
-    final minute = int.parse(timeParts[1]);
+    final hour = timeParts.isNotEmpty ? (int.tryParse(timeParts[0]) ?? 0) : 0;
+    final minute = timeParts.length > 1 ? (int.tryParse(timeParts[1]) ?? 0) : 0;
 
     DateTime scheduledToday = DateTime(
       now.year,

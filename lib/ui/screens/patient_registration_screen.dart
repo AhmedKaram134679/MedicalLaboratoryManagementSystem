@@ -582,7 +582,19 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 labelText: 'الخصم',
                 border: OutlineInputBorder(),
               ),
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) {
+                if (v != null && v.trim().isNotEmpty) {
+                  final parsed = double.tryParse(v.trim());
+                  if (parsed == null || parsed < 0) {
+                    return 'يجب أن تكون قيمة الخصم رقماً موجباً أو صفراً';
+                  }
+                  if (parsed > _total) {
+                    return 'لا يمكن أن يتجاوز الخصم إجمالي التحاليل (${_total.toStringAsFixed(2)})';
+                  }
+                }
+                return null;
+              },
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
@@ -598,7 +610,16 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 labelText: 'المدفوع',
                 border: OutlineInputBorder(),
               ),
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) {
+                if (v != null && v.trim().isNotEmpty) {
+                  final parsed = double.tryParse(v.trim());
+                  if (parsed == null || parsed < 0) {
+                    return 'يجب أن يكون المبلغ المدفوع رقماً موجباً أو صفراً';
+                  }
+                }
+                return null;
+              },
               onChanged: (_) => setState(() {}),
             ),
             const Divider(height: 32),

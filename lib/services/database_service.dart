@@ -8,7 +8,7 @@ import 'user_service.dart';
 import 'app_log.dart';
 
 class DatabaseService {
-  static const int _databaseVersion = 21;
+  static const int _databaseVersion = 22;
   static final DatabaseService _instance = DatabaseService._internal();
   static Database? _database;
 
@@ -490,6 +490,19 @@ class DatabaseService {
         }
       }, isCritical: false);
     }
+
+    if (oldVersion < 22 && newVersion >= 22) {
+      await _runMigrationStep('v22 uniqueness constraints on doctors and file_no', () async {
+        // Unique index on doctor names
+        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_doctor_name ON doctors(name);');
+        // Partial unique index on patient file_no (ignoring null or empty strings)
+        await db.execute('''
+          CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_patient_file_no 
+          ON patients(file_no) 
+          WHERE file_no IS NOT NULL AND TRIM(file_no) != '';
+        ''');
+      }, isCritical: false);
+    }
   }
 
   Future onCreate(Database db, int version) async {
@@ -709,6 +722,14 @@ class DatabaseService {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_inv_qty_expiry ON inventory (quantity, expiry_date)',
     );
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_doctor_name ON doctors (name)',
+    );
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_patient_file_no 
+      ON patients (file_no) 
+      WHERE file_no IS NOT NULL AND TRIM(file_no) != ''
+    ''');
   }
 
   Future<void> _insertSampleData(Database db) async {

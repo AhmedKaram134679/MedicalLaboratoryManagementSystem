@@ -637,12 +637,20 @@ class InventoryScreenState extends State<InventoryScreen> {
                           AppLog.warning('Error parsing initial date in InventoryScreen: $e');
                         }
                       }
+                      final now = DateTime.now();
+                      final effectiveInitial = (initialDate != null && initialDate.isAfter(DateTime(2000)) && initialDate.isBefore(DateTime(2100)))
+                          ? initialDate
+                          : now;
+                      final effectiveFirstDate = effectiveInitial.isBefore(DateTime(2000))
+                          ? effectiveInitial
+                          : DateTime(2000);
                       final picked = await showDatePicker(
                         context: context,
-                        initialDate: initialDate ?? DateTime.now(),
-                        firstDate: DateTime(2000),
+                        initialDate: effectiveInitial,
+                        firstDate: effectiveFirstDate,
                         lastDate: DateTime(2100),
                       );
+                      if (!dialogContext.mounted) return;
                       if (picked != null) {
                         expiryController.text = picked.toIso8601String().split(
                           'T',

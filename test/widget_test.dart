@@ -446,6 +446,11 @@ void main() {
           created_at TEXT NOT NULL
         )
       ''');
+      await db.insert('patients', {
+        'daily_id': 101,
+        'name': 'Initial Patient',
+        'created_at': DateTime.now().toIso8601String(),
+      });
       // Create test_results for normalization migration in v18
       await db.execute('''
         CREATE TABLE test_results (
@@ -471,8 +476,17 @@ void main() {
         'result_value': '5-7',
       });
 
-      // Invoke real DatabaseService.onUpgrade from v17 to v19
-      await DatabaseService().onUpgrade(db, 17, 19);
+      // Create doctors table for v22 uniqueness test
+      await db.execute('''
+        CREATE TABLE doctors (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          specialization TEXT
+        )
+      ''');
+
+      // Invoke real DatabaseService.onUpgrade from v17 to v22
+      await DatabaseService().onUpgrade(db, 17, 22);
 
       // Verify users table now has force_password_change column and upgraded hash
       final userColumns = await db.rawQuery("PRAGMA table_info(users)");
@@ -488,20 +502,47 @@ void main() {
       final normalizedResult = (await db.query('test_results', where: 'patient_test_id = ?', whereArgs: [1])).first;
       expect(normalizedResult['field_name'], 'Pus cells');
 
-      // Verify patients table now has address column from v19
+      // Verify patients table now has address column from v19 and nullable age from v21
       final patientColumns = await db.rawQuery("PRAGMA table_info(patients)");
       final patientColNames = patientColumns.map((c) => c['name']).toList();
       expect(patientColNames.contains('address'), isTrue);
 
-      // Verify insertion with address into migrated schema
+      // Verify insertion with address and null age into migrated v21 schema
       await db.insert('patients', {
         'daily_id': 202,
         'name': 'Migrated Patient',
+        'file_no': 'FN-100',
         'address': 'Baghdad Medical District',
+        'age': null,
+        'gender': 'Female',
         'created_at': DateTime.now().toIso8601String(),
       });
       final insertedPatient = (await db.query('patients', where: 'daily_id = ?', whereArgs: [202])).first;
       expect(insertedPatient['address'], 'Baghdad Medical District');
+      expect(insertedPatient['age'], isNull);
+
+      // Verify partial unique index on file_no rejects duplicate non-empty file numbers
+      expect(
+        () async => await db.insert('patients', {
+          'daily_id': 203,
+          'name': 'Duplicate File No Patient',
+          'file_no': 'FN-100',
+          'gender': 'Male',
+          'created_at': DateTime.now().toIso8601String(),
+        }),
+        throwsA(isA<DatabaseException>()),
+      );
+
+      // Verify uniqueness on doctor names rejects duplicates in v22
+      await db.insert('doctors', {'name': 'Dr. Tariq', 'specialization': 'Hematology'});
+      expect(
+        () async => await db.insert('doctors', {'name': 'Dr. Tariq', 'specialization': 'Pathology'}),
+        throwsA(isA<DatabaseException>()),
+      );
+
+      // Verify that zero age was converted to NULL during v21 migration
+      final initialPatientMigrated = (await db.query('patients', where: 'daily_id = ?', whereArgs: [101])).first;
+      expect(initialPatientMigrated['age'], isNull);
     });
 
     test('4. resetUserPassword retains correct salted PBKDF2 hash and sets force_password_change = 1', () async {
@@ -780,6 +821,20 @@ void main() {
             role: 'user',
           ),
           currentUsername: 'other_admin',
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      // 3. Renaming of root admin must throw StateError
+      expect(
+        () async => await UserService().updateUser(
+          UserModel(
+            id: rootAdminId,
+            username: 'renamed_admin',
+            password: '',
+            role: 'admin',
+          ),
+          currentUsername: 'admin',
         ),
         throwsA(isA<StateError>()),
       );

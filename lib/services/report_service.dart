@@ -135,9 +135,18 @@ class ReportService {
     );
   }
 
-  Future<void> deleteReport(String id) async {
+  Future<void> deleteReport(String id, {String? userName}) async {
     final db = await _dbService.database;
+    final existing = await db.query('reports', columns: ['title'], where: 'id = ?', whereArgs: [id]);
+    final reportTitle = existing.isNotEmpty ? (existing.first['title'] as String? ?? id) : id;
+
     await db.delete('reports', where: 'id = ?', whereArgs: [id]);
+
+    await AuditService().logAction(
+      action: 'حذف التقرير "$reportTitle" (معرف: $id)',
+      dataType: 'Reports',
+      userName: userName ?? 'System',
+    );
   }
 
   Future<Map<String, int>> getReportStats() async {

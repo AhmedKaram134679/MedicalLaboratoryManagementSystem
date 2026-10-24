@@ -235,9 +235,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
 
                     try {
                       final notes = _notesController.text;
+                      final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
                       await ReportService().updateReportStatus(
                         _report.id,
                         ReportStatus.draft,
+                        userName: activeUser,
                       );
                       await ReportService().updateReportNotes(
                         _report.id,
@@ -279,9 +281,12 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                       : () async {
                           try {
                             final notes = _notesController.text;
+                            final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+                            final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
                             await ReportService().updateReportStatus(
                               _report.id,
                               ReportStatus.approved,
+                              userName: activeUser,
                             );
                             await ReportService().updateReportNotes(
                               _report.id,

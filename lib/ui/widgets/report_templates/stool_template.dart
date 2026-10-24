@@ -858,7 +858,7 @@ class StoolTemplate {
             border: pw.Border.all(color: PdfColors.black, width: 0.5),
           ),
           child: pw.Text(
-            ArabicUtils.fix(comment!),
+            ArabicUtils.fix(ClinicalUtils.sanitizePdfText(comment!)),
             style: pw.TextStyle(font: regular, fontSize: 8),
             textDirection: pw.TextDirection.rtl,
           ),

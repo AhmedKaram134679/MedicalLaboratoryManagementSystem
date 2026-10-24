@@ -463,54 +463,83 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   ),
                 );
               }
-              return ListView.separated(
-                itemCount: alerts.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final alert = alerts[index];
-                  final isWarning = alert['severity'] == 'warning';
-                  final cardBg = isWarning
-                      ? Colors.red.withValues(alpha: 0.1)
-                      : Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4);
-                  final cardBorder = isWarning
-                      ? Colors.red.withValues(alpha: 0.3)
-                      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.3);
-                  final iconColor = isWarning
-                      ? Colors.red
-                      : Theme.of(context).colorScheme.primary;
+              final totalAlerts = alerts.length;
+              final displayAlerts = alerts.take(10).toList();
+              final hasMore = totalAlerts > 10;
 
-                  return InkWell(
-                    onTap: () {
-                      if (alert['data'] != null) {
-                        widget.onNavigate?.call(3, data: alert['data']);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: cardBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isWarning ? Icons.report : Icons.info,
-                            color: iconColor,
+              return Column(
+                children: [
+                  if (hasMore)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'عرض 10 من أصل $totalAlerts تنبيهاً',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              alert['message'],
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  );
-                },
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: displayAlerts.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final alert = displayAlerts[index];
+                        final isWarning = alert['severity'] == 'warning';
+                        final cardBg = isWarning
+                            ? Colors.red.withValues(alpha: 0.1)
+                            : Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4);
+                        final cardBorder = isWarning
+                            ? Colors.red.withValues(alpha: 0.3)
+                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.3);
+                        final iconColor = isWarning
+                            ? Colors.red
+                            : Theme.of(context).colorScheme.primary;
+
+                        return InkWell(
+                          onTap: () {
+                            if (alert['data'] != null) {
+                              widget.onNavigate?.call(3, data: alert['data']);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: cardBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isWarning ? Icons.report : Icons.info,
+                                  color: iconColor,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    alert['message'],
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               );
             },
           ),
@@ -532,12 +561,12 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
 
         return Container(
           height: 40,
-          color: Theme.of(context).primaryColor,
+          color: Theme.of(context).colorScheme.primary,
           child: _Marquee(
             child: Text(
               tickerText,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),
