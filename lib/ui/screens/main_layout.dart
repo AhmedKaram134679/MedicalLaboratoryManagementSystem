@@ -555,13 +555,24 @@ class _MainLayoutState extends State<MainLayout> {
                         padding: const EdgeInsets.all(8),
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade50,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.red.withValues(alpha: 0.18)
+                              : Colors.red.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.red.shade200),
+                          border: Border.all(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.red.withValues(alpha: 0.4)
+                                : Colors.red.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Text(
                           errorMessage!,
-                          style: const TextStyle(color: Colors.red, fontSize: 13),
+                          style: TextStyle(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.red.shade200
+                                : Colors.red.shade900,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     TextFormField(

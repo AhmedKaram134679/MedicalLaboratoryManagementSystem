@@ -189,7 +189,7 @@ class UrinalysisTemplate {
           const SizedBox(height: 4),
           Row(
             children: [
-              _uiInfoItem('Referred by:', doctorName ?? '', flex: 3),
+              _uiInfoItem('Referred by:', ArabicUtils.formatDoctorName(doctorName ?? ''), flex: 3),
               const SizedBox(width: 8),
               _uiInfoItem(
                 'Registered:',
@@ -480,21 +480,21 @@ class UrinalysisTemplate {
     final logoPath = labSettings['labLogo'] as String?;
 
     final nameWidget = pw.Text(
-      ArabicUtils.fix(labName),
+      ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labName)),
       style: pw.TextStyle(
         fontSize: 16,
         fontWeight: pw.FontWeight.bold,
-        color: PdfColors.blue,
+        color: PdfColors.black,
       ),
       textDirection: pw.TextDirection.rtl,
     );
     final addressWidget = pw.Text(
-      ArabicUtils.fix(labAddress),
+      ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labAddress)),
       style: const pw.TextStyle(fontSize: 8.5),
       textDirection: pw.TextDirection.rtl,
     );
     final phoneWidget = pw.Text(
-      ArabicUtils.fix('Tel: $labPhone'),
+      ArabicUtils.fix(ClinicalUtils.sanitizePdfText('Tel: $labPhone')),
       style: const pw.TextStyle(fontSize: 8.5),
       textDirection: pw.TextDirection.rtl,
     );
@@ -618,7 +618,7 @@ class UrinalysisTemplate {
           pw.SizedBox(height: 3),
           pw.Row(
             children: [
-              _pdfInfoItem('Referred by:', doctorName ?? '', bold, regular),
+              _pdfInfoItem('Referred by:', ArabicUtils.formatDoctorName(doctorName ?? ''), bold, regular),
               pw.SizedBox(width: 8),
               _pdfInfoItem(
                 'Registered:',
@@ -990,15 +990,16 @@ class UrinalysisTemplate {
     pw.Font bold,
   ) {
     final style = getSmartColor(value, ref);
-    if (style.color == Colors.red) {
-      return pw.TextStyle(color: PdfColors.red, font: bold);
-    }
-    if (style.color == Colors.yellow.shade700 || style.color == Colors.yellow) {
-      return pw.TextStyle(color: PdfColors.amber800, font: bold);
-    }
-    if (style.fontWeight == FontWeight.bold) {
-      return pw.TextStyle(color: PdfColors.black, font: bold);
-    }
-    return pw.TextStyle(color: PdfColors.black, font: regular);
+    final isAbnormal = style.fontWeight == FontWeight.bold ||
+        style.color == Colors.red ||
+        style.color == const Color(0xFFD32F2F) ||
+        style.color == Colors.yellow.shade700 ||
+        style.color == const Color(0xFFFBC02D);
+
+    return pw.TextStyle(
+      color: PdfColors.black,
+      font: isAbnormal ? bold : regular,
+      fontWeight: isAbnormal ? pw.FontWeight.bold : pw.FontWeight.normal,
+    );
   }
 }

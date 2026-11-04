@@ -1,4 +1,35 @@
 class ArabicUtils {
+  /// Right-to-Left Mark (RLM) U+200F
+  static const String rlm = '\u200F';
+
+  /// Left-to-Right Mark (LRM) U+200E
+  static const String lrm = '\u200E';
+
+  /// Normalizes and wraps doctor prefixes (e.g. converting reversed '.د' to 'د.')
+  /// and applies RLM boundary wrappers to prevent bidirectional inversion.
+  static String formatDoctorName(String? name) {
+    if (name == null || name.trim().isEmpty) return '';
+    String trimmed = name.trim();
+    // Normalize reversed '.د' or '. د' to 'د.'
+    if (trimmed.startsWith('.د') || trimmed.startsWith('. د')) {
+      trimmed = 'د.${trimmed.replaceFirst(RegExp(r'^\.\s*د\s*'), ' ')}';
+    } else if (trimmed.startsWith('د /') || trimmed.startsWith('د/')) {
+      trimmed = 'د. ${trimmed.replaceFirst(RegExp(r'^د\s*/\s*'), '')}';
+    }
+    // Isolate with RLM if it contains Arabic doctor prefix
+    if (trimmed.startsWith('د.')) {
+      return '$rlm$trimmed$rlm';
+    }
+    return trimmed;
+  }
+
+  /// Formats summary report titles to prevent bidirectional hyphen/slash/number inversion.
+  static String formatReportTitle(String title) {
+    if (title.isEmpty) return title;
+    String fixed = title.replaceAll('.د', 'د.');
+    return '$rlm$fixed$rlm';
+  }
+
   /// Map of Arabic characters to their directional variants:
   /// [Isolated, End, Middle, Beginning]
   static const Map<int, List<int>> _arabicMapping = {
@@ -110,10 +141,14 @@ class ArabicUtils {
     return String.fromCharCodes(reshaped);
   }
 
-  /// Fixes Arabic text for PDF.
+  /// Fixes Arabic text for PDF, correcting inverted doctor prefixes and shaping characters.
   /// Reordering is NOT done here because we expect the engine to use RTL direction.
   static String fix(String text) {
     if (text.isEmpty) return text;
-    return reshape(text);
+    String normalized = text;
+    if (normalized.contains('.د')) {
+      normalized = normalized.replaceAll('.د', 'د.');
+    }
+    return reshape(normalized);
   }
 }

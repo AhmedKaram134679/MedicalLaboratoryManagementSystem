@@ -198,6 +198,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get exportExcel => 'تصدير Excel';
 
   @override
+  String get exportCsv => 'تصدير CSV';
+
+  @override
   String get startDate => 'من تاريخ';
 
   @override
@@ -237,17 +240,38 @@ class AppLocalizationsAr extends AppLocalizations {
   String get error => 'خطأ';
 
   @override
-  String get weakDeficiency => 'نقص خفيف';
+  String get todayPatients => 'مرضى اليوم';
 
   @override
-  String get moderateDeficiency => 'نقص متوسط';
+  String get todayTests => 'تحاليل اليوم';
 
   @override
-  String get preferredLevel => 'المستوى المفضل';
+  String get pendingResults => 'نتائج معلقة';
 
   @override
-  String get toxicity => 'سمية';
+  String get todayRevenue => 'إيراد اليوم';
 
   @override
-  String get casts => 'أسطوانات';
+  String get todayDebts => 'ديون اليوم';
+
+  @override
+  String get doctorName => 'اسم الطبيب';
+
+  @override
+  String get referredDoctor => 'الطبيب المحول';
+
+  @override
+  String get financialSummary => 'الملخص المالي';
+
+  @override
+  String get summaryReport => 'تقرير موجز';
+
+  @override
+  String get addNewDoctor => 'إضافة طبيب جديد';
+
+  @override
+  String get editDoctor => 'تعديل اسم الطبيب';
+
+  @override
+  String get allDoctors => 'كل الأطباء';
 }

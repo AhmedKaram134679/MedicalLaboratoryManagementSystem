@@ -14,6 +14,7 @@ import '../../models/test_metadata_model.dart';
 import '../../models/audit_log_model.dart';
 import '../../models/user_model.dart';
 import '../../utils/clinical_utils.dart';
+import '../../utils/arabic_utils.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -34,6 +35,10 @@ class _SettingsScreenState extends State<SettingsScreen>
   late Future<List<UserModel>> _usersFuture;
   late Future<Map<String, dynamic>> _labInfoFuture;
   late Future<List<AuditLogModel>> _auditLogsFuture;
+  int _auditCurrentPage = 0;
+  static const int _auditPageSize = 25;
+  int _auditTotalCount = 0;
+  bool _isExportingAudit = false;
 
   @override
   void initState() {
@@ -46,32 +51,18 @@ class _SettingsScreenState extends State<SettingsScreen>
     _testsFuture = TestService().getAllTestsIncludingInactive();
     _doctorsFuture = DoctorService().getAllDoctors();
     _usersFuture = UserService().getAllUsers();
-    _labInfoFuture = Future.wait([
-      SettingsService().getLabName(),
-      SettingsService().getLabPhone(),
-      SettingsService().getLabAddress(),
-      SettingsService().getLabLogoPath(),
-      SettingsService().getReportIncludeInfo(),
-      SettingsService().getReportPosLabName(),
-      SettingsService().getReportPosLabAddress(),
-      SettingsService().getReportPosLabPhone(),
-      SettingsService().getReportPosLabLogo(),
-      SettingsService().getUsePreprintedLetterhead(),
-    ]).then(
-      (values) => {
-        'lab_name': values[0],
-        'lab_phone': values[1],
-        'lab_address': values[2],
-        'lab_logo_path': values[3],
-        'report_include_info': values[4],
-        'report_pos_lab_name': values[5],
-        'report_pos_lab_address': values[6],
-        'report_pos_lab_phone': values[7],
-        'report_pos_lab_logo': values[8],
-        'use_preprinted_letterhead': values[9],
-      },
+    _labInfoFuture = SettingsService().getLabProfile();
+    _refreshAuditLogs();
+  }
+
+  void _refreshAuditLogs() {
+    _auditLogsFuture = AuditService().getAllLogs(
+      limit: _auditPageSize,
+      offset: _auditCurrentPage * _auditPageSize,
     );
-    _auditLogsFuture = AuditService().getAllLogs();
+    AuditService().getLogsCount().then((count) {
+      if (mounted) setState(() => _auditTotalCount = count);
+    });
   }
 
   @override
@@ -253,7 +244,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   itemBuilder: (context, index) {
                     final doctor = doctors[index];
                     return ListTile(
-                      title: Text(doctor.name),
+                      title: Text(ArabicUtils.formatDoctorName(doctor.name)),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -382,20 +373,21 @@ class _SettingsScreenState extends State<SettingsScreen>
             );
           }
           if (snapshot.connectionState == ConnectionState.done) {
-            if (_labNameController.text.isEmpty) {
-              _labNameController.text = snapshot.data?['name'] ?? '';
-              _labPhoneController.text = snapshot.data?['phone'] ?? '';
-              _labAddressController.text = snapshot.data?['address'] ?? '';
+            final data = snapshot.data;
+            if (_labNameController.text.isEmpty && data != null) {
+              _labNameController.text = (data[SettingsService.keyLabName] ?? data['name'] ?? '').toString();
+              _labPhoneController.text = (data[SettingsService.keyLabPhone] ?? data['phone'] ?? '').toString();
+              _labAddressController.text = (data[SettingsService.keyLabAddress] ?? data['address'] ?? '').toString();
             }
           }
-          final logoPath = snapshot.data?['logo'];
+          final logoPath = snapshot.data?[SettingsService.keyLabLogoPath] ?? snapshot.data?['logo'];
 
-          bool includeInfo = snapshot.data?['include_info'] ?? true;
-          bool usePreprintedLetterhead = snapshot.data?['use_preprinted_letterhead'] ?? false;
-          String posName = snapshot.data?['pos_name'] ?? 'top_right';
-          String posAddress = snapshot.data?['pos_address'] ?? 'top_center';
-          String posPhone = snapshot.data?['pos_phone'] ?? 'top_left';
-          String posLogo = snapshot.data?['pos_logo'] ?? 'top_left';
+          bool includeInfo = snapshot.data?[SettingsService.keyReportIncludeInfo] ?? snapshot.data?['include_info'] ?? true;
+          bool usePreprintedLetterhead = snapshot.data?[SettingsService.keyUsePreprintedLetterhead] ?? false;
+          String posName = snapshot.data?[SettingsService.keyReportPosLabName] ?? snapshot.data?['pos_name'] ?? 'top_right';
+          String posAddress = snapshot.data?[SettingsService.keyReportPosLabAddress] ?? snapshot.data?['pos_address'] ?? 'top_center';
+          String posPhone = snapshot.data?[SettingsService.keyReportPosLabPhone] ?? snapshot.data?['pos_phone'] ?? 'top_left';
+          String posLogo = snapshot.data?[SettingsService.keyReportPosLabLogo] ?? snapshot.data?['pos_logo'] ?? 'top_left';
 
           return StatefulBuilder(
             builder: (context, setInternalState) {
@@ -530,42 +522,16 @@ class _SettingsScreenState extends State<SettingsScreen>
                     const SizedBox(height: 32),
                     ElevatedButton(
                       onPressed: () async {
-                        await SettingsService().saveSetting(
-                          'lab_name',
-                          _labNameController.text,
-                        );
-                        await SettingsService().saveSetting(
-                          'lab_phone',
-                          _labPhoneController.text,
-                        );
-                        await SettingsService().saveSetting(
-                          'lab_address',
-                          _labAddressController.text,
-                        );
-                        // Save Customization
-                        await SettingsService().saveSetting(
-                          'report_include_info',
-                          includeInfo.toString(),
-                        );
-                        await SettingsService().saveSetting(
-                          'use_preprinted_letterhead',
-                          usePreprintedLetterhead.toString(),
-                        );
-                        await SettingsService().saveSetting(
-                          'report_pos_lab_name',
-                          posName,
-                        );
-                        await SettingsService().saveSetting(
-                          'report_pos_lab_address',
-                          posAddress,
-                        );
-                        await SettingsService().saveSetting(
-                          'report_pos_lab_phone',
-                          posPhone,
-                        );
-                        await SettingsService().saveSetting(
-                          'report_pos_lab_logo',
-                          posLogo,
+                        await SettingsService().saveLabProfile(
+                          name: _labNameController.text.trim(),
+                          phone: _labPhoneController.text.trim(),
+                          address: _labAddressController.text.trim(),
+                          includeInfo: includeInfo,
+                          usePreprintedLetterhead: usePreprintedLetterhead,
+                          posName: posName,
+                          posAddress: posAddress,
+                          posPhone: posPhone,
+                          posLogo: posLogo,
                         );
 
                         await AuditService().logAction(
@@ -573,6 +539,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                           dataType: 'Settings',
                         );
                         if (!context.mounted) return;
+                        _refreshFutures();
+                        setState(() {});
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('تم حفظ الإعدادات بنجاح'),
@@ -594,50 +562,183 @@ class _SettingsScreenState extends State<SettingsScreen>
     );
   }
 
+  Future<void> _exportAuditLogs() async {
+    setState(() => _isExportingAudit = true);
+    try {
+      final String? outputPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'تصدير سجل العمليات والتدقيق (CSV)',
+        fileName: 'audit_logs_${DateTime.now().toIso8601String().replaceAll(':', '-')}.csv',
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+      );
+
+      if (outputPath != null) {
+        final csvContent = await AuditService().exportLogsAsCsv(limit: 1000);
+        final file = File(outputPath);
+        await file.writeAsString(csvContent);
+
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('تم تصدير سجل التدقيق بنجاح إلى: $outputPath'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('فشل تصدير سجل التدقيق: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExportingAudit = false);
+      }
+    }
+  }
+
   // --- 5. Audit Log Tab ---
   Widget _buildAuditLogTab() {
-    return FutureBuilder<List<AuditLogModel>>(
-      future: _auditLogsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Text('تعذر تحميل سجل العمليات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          );
-        }
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const Center(child: Text('لا توجد سجلات تدقيق حالياً'));
-        }
-        final logs = snapshot.data!;
-        return ListView.separated(
-          itemCount: logs.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final log = logs[index];
-            return ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Theme.of(
-                  context,
-                ).primaryColor.withValues(alpha: 0.1),
-                child: const Icon(Icons.history, size: 20),
+    final int totalPages = (_auditTotalCount / _auditPageSize).ceil();
+    final int displayTotalPages = totalPages > 0 ? totalPages : 1;
+
+    return Column(
+      children: [
+        // Top Toolbar: Stats, Refresh, and Export
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+          child: Row(
+            children: [
+              Text(
+                'إجمالي السجلات: $_auditTotalCount',
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              title: Text(log.action),
-              subtitle: Text(
-                '${log.userName ?? "User"} • ${log.timestamp.toString().split('.')[0]}',
-              ),
-              trailing: Text(
-                log.dataType ?? '',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+              const Spacer(),
+              ElevatedButton.icon(
+                onPressed: _isExportingAudit ? null : _exportAuditLogs,
+                icon: _isExportingAudit
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download, size: 18),
+                label: const Text('تصدير CSV'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).primaryColor,
+                  foregroundColor: Colors.white,
                 ),
               ),
-            );
-          },
-        );
-      },
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'تحديث السجلات',
+                onPressed: () {
+                  setState(() {
+                    _refreshAuditLogs();
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        // Log List
+        Expanded(
+          child: FutureBuilder<List<AuditLogModel>>(
+            future: _auditLogsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text(
+                    'تعذر تحميل سجل العمليات، يرجى المحاولة لاحقاً',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                );
+              }
+              if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                return const Center(child: Text('لا توجد سجلات تدقيق حالياً'));
+              }
+              final logs = snapshot.data!;
+              return ListView.separated(
+                itemCount: logs.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final log = logs[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(
+                        context,
+                      ).primaryColor.withValues(alpha: 0.1),
+                      child: const Icon(Icons.history, size: 20),
+                    ),
+                    title: Text(log.action),
+                    subtitle: Text(
+                      '${log.userName ?? "User"} • ${log.timestamp.toString().split('.')[0]}',
+                    ),
+                    trailing: Text(
+                      log.dataType ?? '',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const Divider(height: 1),
+        // Pagination Bar
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'صفحة ${_auditCurrentPage + 1} من $displayTotalPages',
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.arrow_forward_ios, size: 14),
+                    label: const Text('السابق'),
+                    onPressed: _auditCurrentPage > 0
+                        ? () {
+                            setState(() {
+                              _auditCurrentPage--;
+                              _refreshAuditLogs();
+                            });
+                          }
+                        : null,
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    label: const Text('التالي'),
+                    icon: const Icon(Icons.arrow_back_ios, size: 14),
+                    onPressed: (_auditCurrentPage + 1) < totalPages
+                        ? () {
+                            setState(() {
+                              _auditCurrentPage++;
+                              _refreshAuditLogs();
+                            });
+                          }
+                        : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -792,7 +893,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
             ElevatedButton(
               onPressed: () async {
-                final name = nameController.text;
+                final name = ArabicUtils.formatDoctorName(nameController.text.trim());
                 final price = double.tryParse(priceController.text) ?? 0;
                 if (name.isNotEmpty) {
                   int testId;
@@ -865,10 +966,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                   action: 'تعطيل تحليل: ${test.name}',
                   dataType: 'Tests',
                 );
-                if (!mounted) return;
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
+                if (!mounted) return;
+                _refreshFutures();
                 setState(() {});
               },
               child: const Text(
@@ -897,10 +999,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                   action: 'حذف تحليل: ${test.name}',
                   dataType: 'Tests',
                 );
-                if (!mounted) return;
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
+                if (!mounted) return;
+                _refreshFutures();
                 setState(() {});
               },
               child: const Text('حذف', style: TextStyle(color: Colors.red)),
@@ -1156,7 +1259,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           ElevatedButton(
             onPressed: () async {
-              final name = nameController.text;
+              final name = ArabicUtils.formatDoctorName(nameController.text.trim());
               if (name.isNotEmpty) {
                 if (doctor == null) {
                   await DoctorService().addDoctor(name);
@@ -1175,6 +1278,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   Navigator.pop(dialogContext);
                 }
                 if (!mounted) return;
+                _refreshFutures();
                 setState(() {});
               }
             },
@@ -1215,10 +1319,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                   action: 'حذف طبيب: ${doctor.name}',
                   dataType: 'Doctors',
                 );
-                if (!mounted) return;
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
+                if (!mounted) return;
+                _refreshFutures();
                 setState(() {});
               },
               child: const Text('حذف', style: TextStyle(color: Colors.red)),
@@ -1243,6 +1348,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         dataType: 'Settings',
       );
       if (!mounted) return;
+      _refreshFutures();
       setState(() {});
     }
   }
@@ -1410,7 +1516,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       await UserService().updateUser(
                         UserModel(
                           id: user.id,
-                          username: user.username,
+                          username: usernameController.text.trim(),
                           password: passwordController.text.isEmpty
                               ? user.password
                               : passwordController.text,
@@ -1427,11 +1533,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                       Navigator.pop(dialogContext);
                     }
                     if (!mounted) return;
+                    _refreshFutures();
                     setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(user == null ? 'تمت إضافة المستخدم بنجاح' : 'تم تعديل المستخدم بنجاح')),
                     );
                   } catch (e) {
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
                     );
@@ -1482,6 +1590,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('تم حذف المستخدم بنجاح')),
                 );
+                _refreshFutures();
                 setState(() {});
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(

@@ -7,6 +7,14 @@ class ClinicalUtils {
   static bool isResultAbnormal(String value, String? range) {
     if (value.isEmpty || range == null) return false;
 
+    // Evaluate via getSmartColor to support numeric ranges, qualitative markers, and keywords
+    final style = getSmartColor(value, range);
+    if (style.fontWeight == FontWeight.bold ||
+        style.color == const Color(0xFFD32F2F) ||
+        style.color == const Color(0xFFFBC02D)) {
+      return true;
+    }
+
     try {
       final cleanRange = range.trim();
       if (!cleanRange.contains('-')) return false;
@@ -107,7 +115,9 @@ class ClinicalUtils {
     if (input == null || input.isEmpty) return '';
     return input
         // Replace non-breaking spaces, zero-width spaces, and other exotic spaces with standard space
-        .replaceAll(RegExp(r'[\u00A0\u2000-\u200B\u202F\u205F\u3000\uFEFF]'), ' ')
+        .replaceAll(RegExp(r'[\u00A0\u2000-\u200A\u202F\u205F\u3000]'), ' ')
+        // Remove zero-width spaces, format marks (LRM/RLM), bidi controls, and BOM
+        .replaceAll(RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'), '')
         // Remove ASCII/Unicode C0 and C1 control characters (except common \n, \r, \t)
         .replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]'), '')
         .trim();
@@ -237,13 +247,24 @@ class ClinicalUtils {
         reference == '+' ||
         reference == 'acidic' ||
         reference.contains('normal trace')) {
+      if (reference.contains('normal trace')) {
+        // For Urobilinogen: 'normal trace' or 'trace' is physiological and normal
+        if (val == 'normal trace' || val == 'trace' || val == 'normal') {
+          return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+        }
+      }
+
       if (val != reference &&
-          val != 'normal trace' &&
-          val != 'trace' &&
           val != '-' &&
           val != 'normal' &&
           val != 'negative' &&
-          val != 'absent') {
+          val != 'absent' &&
+          val != 'nil') {
+        // When reference is 'nil'/'negative' (e.g. Leucocytes, Blood, Albumin),
+        // a finding of 'trace' indicates qualitative marker presence (mild pyuria/hematuria) -> bold
+        if (val == 'trace' && !reference.contains('normal trace')) {
+          return const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold);
+        }
         return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
       }
     }

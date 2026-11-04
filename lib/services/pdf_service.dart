@@ -10,6 +10,7 @@ import '../models/patient_model.dart';
 import '../services/settings_service.dart';
 import '../utils/arabic_utils.dart';
 import '../utils/clinical_utils.dart';
+import 'audit_service.dart';
 import 'app_log.dart';
 
 class PdfService {
@@ -463,6 +464,7 @@ class PdfService {
     required double remaining,
     String? referredDoctor,
     String? updatedAt,
+    String? userName,
   }) async {
     final tempDir = await getTemporaryDirectory();
     final cacheDir = Directory(p.join(tempDir.path, 'pdf_cache'));
@@ -595,7 +597,7 @@ class PdfService {
                     ),
                     _blueprintInfoCellWithLabel(
                       'Referred By: ',
-                      referredDoctor ?? '',
+                      ArabicUtils.formatDoctorName(referredDoctor ?? ''),
                     ),
                   ],
                 ),
@@ -698,6 +700,14 @@ class PdfService {
 
     final pdfBytes = await _safeSavePdf(pdf);
     await file.writeAsBytes(pdfBytes);
+
+    // Audit log receipt generation
+    await AuditService().logAction(
+      action: 'إصدار إيصال مالي للمريض "${patient.name}" (المبلغ: $total، المدفوع: $paid، المتبقي: $remaining)',
+      dataType: 'Receipts',
+      userName: userName ?? 'System',
+    );
+
     return file;
   }
 
@@ -811,7 +821,7 @@ class PdfService {
           fontWeight: (isHeader || isAbnormal)
               ? pw.FontWeight.bold
               : pw.FontWeight.normal,
-          color: isAbnormal ? PdfColors.red : PdfColors.black,
+          color: PdfColors.black,
         ),
         textDirection: pw.TextDirection.rtl,
       ),

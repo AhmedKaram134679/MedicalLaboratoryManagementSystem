@@ -126,7 +126,7 @@ class VitaminDTemplate {
           const SizedBox(height: 6),
           Row(
             children: [
-              _uiInfoItem('Referred by:', doctorName ?? '', flex: 3),
+              _uiInfoItem('Referred by:', ArabicUtils.formatDoctorName(doctorName ?? ''), flex: 3),
               const SizedBox(width: 20),
               _uiInfoItem(
                 'Testing Date:',
@@ -385,7 +385,7 @@ class VitaminDTemplate {
             border: pw.Border.all(color: PdfColors.black, width: 0.5),
           ),
           child: pw.Text(
-            ArabicUtils.fix(comment!),
+            ArabicUtils.fix(ClinicalUtils.sanitizePdfText(comment!)),
             style: pw.TextStyle(font: regular, fontSize: 9),
             textDirection: pw.TextDirection.rtl,
           ),
@@ -424,20 +424,20 @@ class VitaminDTemplate {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              ArabicUtils.fix(labSettings['labName'] ?? 'Laboratory Name'),
+              ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labSettings['labName'] ?? 'Laboratory Name')),
               style: pw.TextStyle(
                 fontSize: 20,
                 fontWeight: pw.FontWeight.bold,
-                color: PdfColors.blue,
+                color: PdfColors.black,
               ),
               textDirection: pw.TextDirection.rtl,
             ),
             pw.Text(
-              ArabicUtils.fix(labSettings['labAddress'] ?? ''),
+              ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labSettings['labAddress'] ?? '')),
               textDirection: pw.TextDirection.rtl,
             ),
             pw.Text(
-              ArabicUtils.fix('Tel: ${labSettings['labPhone'] ?? ''}'),
+              ArabicUtils.fix(ClinicalUtils.sanitizePdfText('Tel: ${labSettings['labPhone'] ?? ''}')),
               textDirection: pw.TextDirection.rtl,
             ),
           ],
@@ -502,7 +502,7 @@ class VitaminDTemplate {
           pw.SizedBox(height: 6),
           pw.Row(
             children: [
-              _pdfInfoItem('Referred by:', doctorName ?? '', bold, regular, flex: 3),
+              _pdfInfoItem('Referred by:', ArabicUtils.formatDoctorName(doctorName ?? ''), bold, regular, flex: 3),
               pw.SizedBox(width: 14),
               _pdfInfoItem(
                 'Registered:',
@@ -707,14 +707,13 @@ class VitaminDTemplate {
     final double min = double.tryParse(minStr?.toString() ?? '30') ?? 30;
     final double max = double.tryParse(maxStr?.toString() ?? '150') ?? 150;
 
-    if (val < min) {
-      return pw.TextStyle(font: bold, color: PdfColors.orange800);
-    }
-    if (val > max) {
-      return pw.TextStyle(font: bold, color: PdfColors.red);
-    }
+    final bool isAbnormal = val < min || val > max;
 
-    return pw.TextStyle(font: regular, color: PdfColors.black);
+    return pw.TextStyle(
+      font: isAbnormal ? bold : regular,
+      fontWeight: isAbnormal ? pw.FontWeight.bold : pw.FontWeight.normal,
+      color: PdfColors.black,
+    );
   }
 
   pw.Widget _buildPdfSignature(pw.Font bold) {

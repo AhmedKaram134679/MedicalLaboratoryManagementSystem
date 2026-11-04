@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:lab_managment_system/utils/report_date_formatter.dart';
+import '../../utils/arabic_utils.dart';
 import '../../models/report_model.dart';
 import '../../services/report_service.dart';
 import '../../services/statistics_service.dart';
@@ -465,9 +466,9 @@ class ReportsScreenState extends State<ReportsScreen> {
             children: [
               const Icon(Icons.monetization_on, color: Colors.green),
               const SizedBox(width: 8),
-              const Text(
-                'الملخص المالي',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              Text(
+                ArabicUtils.formatReportTitle('الملخص المالي'),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               const Spacer(),
               if (data['overpaid'] > 0)
@@ -477,13 +478,17 @@ class ReportsScreenState extends State<ReportsScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.orange.withValues(alpha: 0.18)
+                        : Colors.orange.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     'تموزع زيادة: ${data['overpaid']}',
                     style: TextStyle(
-                      color: Colors.orange.shade800,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.orange.shade200
+                          : Colors.orange.shade800,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -798,9 +803,9 @@ class ReportsScreenState extends State<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'توزيع المرضى حسب الطبيب',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            ArabicUtils.formatReportTitle('توزيع المرضى حسب الطبيب'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 24),
           Expanded(
@@ -893,7 +898,7 @@ class ReportsScreenState extends State<ReportsScreen> {
   void _showCreateReportDialog() {
     // For now, let's allow creating a "Snapshot" report of current analytics
     final titleController = TextEditingController(
-      text: 'تقرير موجز - ${DateTime.now().toLocal().toString().substring(0, 16)}',
+      text: ArabicUtils.formatReportTitle('تقرير موجز - ${DateTime.now().toLocal().toString().substring(0, 16)}'),
     );
     showDialog(
       context: context,

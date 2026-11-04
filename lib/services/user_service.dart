@@ -328,21 +328,45 @@ class UserService {
       }
 
       // Handle password and username salt derivation
+      final bool isRenamed = existingUsername.isNotEmpty &&
+          existingUsername.toLowerCase().trim() != user.username.toLowerCase().trim();
+
       if (user.password.isNotEmpty) {
         if (!isPasswordAlreadyHashed) {
           // New plaintext password provided: hash with the new username using background isolate
           userMap['password'] = await hashPasswordAsync(user.password, salt: user.username);
+          if (isRenamed) {
+            await db.delete('app_settings', where: 'key = ?', whereArgs: ['user_salt_${user.id}']);
+          }
         } else {
           // Password was already hashed
-          if (existingUsername.isNotEmpty && existingUsername.toLowerCase() != user.username.toLowerCase()) {
-            // Username changed with already hashed password: keep existing hash
+          if (isRenamed) {
+            // Username changed with already hashed password: keep existing hash and store dynamic salt override
+            await db.insert(
+              'app_settings',
+              {
+                'key': 'user_salt_${user.id}',
+                'value': existingUsername.toLowerCase().trim(),
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
             userMap['password'] = existingStoredHash;
           } else {
             userMap['password'] = user.password;
           }
         }
       } else {
-        // Password field was omitted: preserve existing hash
+        // Password field was omitted: preserve existing hash and store salt override if renamed
+        if (isRenamed) {
+          await db.insert(
+            'app_settings',
+            {
+              'key': 'user_salt_${user.id}',
+              'value': existingUsername.toLowerCase().trim(),
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
         userMap['password'] = existingStoredHash;
       }
 
@@ -373,7 +397,7 @@ class UserService {
     );
   }
 
-  /// Deletes a user dynamically preventing self-deletion or deletion of root admin or the last admin
+  /// Deletes a user dynamically preventing self-deletion, non-admin deletion of root admin, or deletion of the last admin
   Future<bool> deleteUser(int id, {int? currentUserId, String? currentUsername}) async {
     final db = await _dbService.database;
 
@@ -388,12 +412,21 @@ class UserService {
     final targetUsername = (targetUser.first['username'] as String?) ?? '';
     final targetRole = targetUser.first['role'] as String?;
 
-    // 2. Immutability guard for the default 'admin' account
-    if (targetUsername.toLowerCase() == 'admin') {
-      return false;
+    // Determine caller's role if currentUserId or currentUsername is provided
+    String? callerRole;
+    if (currentUserId != null) {
+      final caller = await db.query('users', where: 'id = ?', whereArgs: [currentUserId]);
+      if (caller.isNotEmpty) {
+        callerRole = caller.first['role'] as String?;
+      }
+    } else if (currentUsername != null) {
+      final caller = await db.query('users', where: 'LOWER(username) = ?', whereArgs: [currentUsername.toLowerCase().trim()]);
+      if (caller.isNotEmpty) {
+        callerRole = caller.first['role'] as String?;
+      }
     }
 
-    // 3. Prevent deleting the last remaining active Administrator
+    // 2. Prevent deleting the last remaining active Administrator
     if (targetRole == 'admin') {
       final adminCountResult = await db.rawQuery(
         "SELECT COUNT(*) as count FROM users WHERE role = 'admin'",
@@ -401,6 +434,14 @@ class UserService {
       final adminCount = (adminCountResult.first['count'] as int?) ?? 0;
       if (adminCount <= 1) {
         return false; // Cannot delete the only remaining administrator
+      }
+    }
+
+    // 3. Immutability guard for the default 'admin' account:
+    // Can only be deleted by another user holding the 'admin' role
+    if (targetUsername.toLowerCase() == 'admin') {
+      if (callerRole != 'admin') {
+        return false;
       }
     }
 
@@ -470,18 +511,42 @@ class UserService {
     if (verifyHash(candidatePbkdf2, storedHash)) {
       isMatch = true;
     } else {
-      // Lazy-evaluation: offload pseudo-PBKDF2 and legacy candidates to background isolate worker
-      final legacyMatch = await compute(
-        _executeLegacyHashCheck,
-        _LegacyCheckParams(
-          password: password,
-          salt: cleanUsername,
-          storedHash: storedHash,
-        ),
+      // Check if user was renamed and has a prior username salt override in app_settings
+      final saltOverrideRows = await db.query(
+        'app_settings',
+        where: 'key = ?',
+        whereArgs: ['user_salt_${userRow['id']}'],
       );
-      if (legacyMatch) {
-        isMatch = true;
-        needsUpgrade = true;
+      if (saltOverrideRows.isNotEmpty) {
+        final oldSalt = saltOverrideRows.first['value'] as String?;
+        if (oldSalt != null && oldSalt.isNotEmpty) {
+          final candidateWithOldSalt = await hashPasswordAsync(password, salt: oldSalt);
+          if (verifyHash(candidateWithOldSalt, storedHash)) {
+            isMatch = true;
+            needsUpgrade = true;
+            await db.delete(
+              'app_settings',
+              where: 'key = ?',
+              whereArgs: ['user_salt_${userRow['id']}'],
+            );
+          }
+        }
+      }
+
+      if (!isMatch) {
+        // Lazy-evaluation: offload pseudo-PBKDF2 and legacy candidates to background isolate worker
+        final legacyMatch = await compute(
+          _executeLegacyHashCheck,
+          _LegacyCheckParams(
+            password: password,
+            salt: cleanUsername,
+            storedHash: storedHash,
+          ),
+        );
+        if (legacyMatch) {
+          isMatch = true;
+          needsUpgrade = true;
+        }
       }
     }
 
@@ -653,7 +718,7 @@ class UserService {
       'users',
       {
         'password': hashed,
-        'force_password_change': 1,
+        'force_password_change': 0,
       },
       where: 'LOWER(username) = ?',
       whereArgs: [username.toLowerCase().trim()],

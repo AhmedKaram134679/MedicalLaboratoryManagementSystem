@@ -40,6 +40,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (user != null) {
         if (!mounted) return;
+        final isDefaultAdmin = _usernameController.text.trim().toLowerCase() == 'admin' &&
+            _passwordController.text == 'admin';
+
+        if (isDefaultAdmin && !user.forcePasswordChange) {
+          final shouldChangeNow = await _showDefaultAdminWarningDialog();
+          if (!mounted) return;
+          if (shouldChangeNow == true) {
+            _showForcePasswordChangeDialog(user);
+            return;
+          }
+        }
+
         if (user.forcePasswordChange) {
           _showForcePasswordChangeDialog(user);
         } else {
@@ -167,6 +179,42 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool?> _showDefaultAdminWarningDialog() {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
+            SizedBox(width: 10),
+            Expanded(child: Text('تنبيه أمني: المشرف الافتراضي')),
+          ],
+        ),
+        content: const Text(
+          'لقد قمت بتسجيل الدخول باستخدام بيانات المشرف الافتراضية (admin / admin).\n\n'
+          'لضمان أمان النظام وحماية بيانات المختبر، يُنصح بشدة بتحديث كلمة المرور أو إنشاء حساب مشرف جديد ببيانات مخصصة.',
+          style: TextStyle(height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('متابعة للدخول'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange.shade700,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('تغيير كلمة المرور الآن'),
           ),
         ],
       ),

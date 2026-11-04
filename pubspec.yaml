@@ -52,6 +52,8 @@ dependencies:
   googleapis: ^13.0.0
   googleapis_auth: ^1.4.1
   http: ^1.2.1
+  flutter_secure_storage: ^10.3.4
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:

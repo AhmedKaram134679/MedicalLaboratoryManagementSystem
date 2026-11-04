@@ -464,6 +464,12 @@ abstract class AppLocalizations {
   /// **'Export Excel'**
   String get exportExcel;
 
+  /// No description provided for @exportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get exportCsv;
+
   /// No description provided for @startDate.
   ///
   /// In en, this message translates to:
@@ -542,35 +548,77 @@ abstract class AppLocalizations {
   /// **'Error'**
   String get error;
 
-  /// No description provided for @weakDeficiency.
+  /// No description provided for @todayPatients.
   ///
   /// In en, this message translates to:
-  /// **'Weak Deficiency'**
-  String get weakDeficiency;
+  /// **'Today\'s Patients'**
+  String get todayPatients;
 
-  /// No description provided for @moderateDeficiency.
+  /// No description provided for @todayTests.
   ///
   /// In en, this message translates to:
-  /// **'Moderate Deficiency'**
-  String get moderateDeficiency;
+  /// **'Today\'s Tests'**
+  String get todayTests;
 
-  /// No description provided for @preferredLevel.
+  /// No description provided for @pendingResults.
   ///
   /// In en, this message translates to:
-  /// **'Preferred Level'**
-  String get preferredLevel;
+  /// **'Pending Results'**
+  String get pendingResults;
 
-  /// No description provided for @toxicity.
+  /// No description provided for @todayRevenue.
   ///
   /// In en, this message translates to:
-  /// **'Toxicity'**
-  String get toxicity;
+  /// **'Today\'s Revenue'**
+  String get todayRevenue;
 
-  /// No description provided for @casts.
+  /// No description provided for @todayDebts.
   ///
   /// In en, this message translates to:
-  /// **'Casts'**
-  String get casts;
+  /// **'Today\'s Debts'**
+  String get todayDebts;
+
+  /// No description provided for @doctorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor Name'**
+  String get doctorName;
+
+  /// No description provided for @referredDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'Referred Doctor'**
+  String get referredDoctor;
+
+  /// No description provided for @financialSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial Summary'**
+  String get financialSummary;
+
+  /// No description provided for @summaryReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary Report'**
+  String get summaryReport;
+
+  /// No description provided for @addNewDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add New Doctor'**
+  String get addNewDoctor;
+
+  /// No description provided for @editDoctor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Doctor'**
+  String get editDoctor;
+
+  /// No description provided for @allDoctors.
+  ///
+  /// In en, this message translates to:
+  /// **'All Doctors'**
+  String get allDoctors;
 }
 
 class _AppLocalizationsDelegate

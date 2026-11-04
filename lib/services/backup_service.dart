@@ -7,6 +7,17 @@ import 'google_drive_service.dart';
 import 'settings_service.dart';
 import 'app_log.dart';
 
+class DatabaseIntegrityException implements Exception {
+  final String backupPath;
+  final String details;
+
+  DatabaseIntegrityException(this.backupPath, this.details);
+
+  @override
+  String toString() =>
+      'DatabaseIntegrityException: Restored database failed integrity check: $details. Preserved rollback copy at: $backupPath';
+}
+
 class BackupService {
   final DatabaseService _dbService = DatabaseService();
   final GoogleDriveService _gDriveService = GoogleDriveService();
@@ -147,6 +158,7 @@ class BackupService {
     final walFile = File('$dbPath-wal');
     final shmFile = File('$dbPath-shm');
 
+    bool overwriteSuccess = false;
     try {
       if (await target.exists()) {
         await target.copy(backupCopy.path);
@@ -159,29 +171,90 @@ class BackupService {
         await shmFile.delete();
       }
       await src.copy(dbPath);
+      overwriteSuccess = true;
     } catch (e) {
       // Rollback if failure occurred during overwrite
       if (await backupCopy.exists()) {
         await backupCopy.copy(dbPath);
       }
       rethrow;
-    } finally {
-      // Re-open database and verify integrity before deleting backupCopy
+    }
+
+    if (overwriteSuccess) {
+      bool integrityOk = false;
+      String integrityDetails = '';
       try {
         final restoredDb = await _dbService.database;
         final integrityCheck = await restoredDb.rawQuery('PRAGMA integrity_check');
         if (integrityCheck.isNotEmpty &&
             integrityCheck.first.values.first.toString().toLowerCase() == 'ok') {
+          integrityOk = true;
           if (await backupCopy.exists()) {
             await backupCopy.delete();
           }
         } else {
-          AppLog.warning('Database restored with integrity warnings: $integrityCheck. Retaining $backupCopy');
+          integrityDetails = integrityCheck.toString();
+          AppLog.warning(
+            'Database restored with integrity warnings: $integrityCheck. Retaining $backupCopy',
+          );
         }
       } catch (e) {
+        integrityDetails = e.toString();
         AppLog.error('Failed to verify restored database: $e. Retaining $backupCopy');
       }
+
+      if (!integrityOk) {
+        throw DatabaseIntegrityException(backupCopy.path, integrityDetails);
+      }
     }
+  }
+
+  /// Checks whether a rollback backup copy (.bak) exists from a previous failed restore.
+  Future<bool> hasRollbackCopy() async {
+    final db = await _dbService.database;
+    final backupCopy = File('${db.path}.bak');
+    return await backupCopy.exists();
+  }
+
+  /// Restores the database from the preserved rollback copy (.bak) and validates integrity.
+  Future<void> revertToRollbackCopy() async {
+    final db = await _dbService.database;
+    final String dbPath = db.path;
+    final backupCopy = File('$dbPath.bak');
+    if (!await backupCopy.exists()) {
+      throw Exception('لا توجد نسخة احتياطية تراجعية سابقة (.bak) للاسترجاع منها');
+    }
+
+    await _dbService.close();
+
+    final target = File(dbPath);
+    final walFile = File('$dbPath-wal');
+    final shmFile = File('$dbPath-shm');
+
+    try {
+      if (await target.exists()) await target.delete();
+      if (await walFile.exists()) await walFile.delete();
+      if (await shmFile.exists()) await shmFile.delete();
+
+      await backupCopy.copy(dbPath);
+      await backupCopy.delete();
+    } catch (e) {
+      AppLog.error('Error during rollback copy restoration: $e');
+      rethrow;
+    }
+
+    // Verify restored DB
+    final revertedDb = await _dbService.database;
+    final integrityCheck = await revertedDb.rawQuery('PRAGMA integrity_check');
+    if (integrityCheck.isEmpty ||
+        integrityCheck.first.values.first.toString().toLowerCase() != 'ok') {
+      AppLog.error('Reverted database failed integrity check: $integrityCheck');
+      throw DatabaseIntegrityException(
+        backupCopy.path,
+        'فشل التحقق من قاعدة البيانات بعد التراجع: $integrityCheck',
+      );
+    }
+    AppLog.info('Successfully reverted database to pre-restore rollback copy.');
   }
 
   Future<void> _logBackupAttempt(

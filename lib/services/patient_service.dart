@@ -344,6 +344,21 @@ class PatientService {
         );
       }
     });
+
+    try {
+      final pt = await (await _dbService.database).rawQuery('''
+        SELECT pt.status, tm.name as test_name
+        FROM patient_tests pt
+        LEFT JOIN tests_metadata tm ON pt.test_id = tm.id
+        WHERE pt.id = ?
+      ''', [patientTestId]);
+      final testName = pt.isNotEmpty ? pt.first['test_name'] as String? : 'Test';
+      await AuditService().logAction(
+        action: 'حفظ وتحديث نتائج التحليل "$testName" (معرف: $patientTestId، حالة: $status)',
+        dataType: 'TestResults',
+        userName: userName ?? 'System',
+      );
+    } catch (_) {}
   }
 
   Future<int> countActiveResultsForRemovedTests(
@@ -379,7 +394,21 @@ class PatientService {
   }) async {
     final db = await _dbService.database;
 
+    String? oldStatus;
+    String? testName;
+
     await db.transaction((txn) async {
+      final pt = await txn.rawQuery('''
+        SELECT pt.status, tm.name as test_name
+        FROM patient_tests pt
+        LEFT JOIN tests_metadata tm ON pt.test_id = tm.id
+        WHERE pt.id = ?
+      ''', [patientTestId]);
+      if (pt.isNotEmpty) {
+        oldStatus = pt.first['status'] as String?;
+        testName = pt.first['test_name'] as String?;
+      }
+
       if (status == 'Approved') {
         // 1. Check stock before approval with explicit txn handle
         final stock = await checkStockAvailability(patientTestId, txn: txn);
@@ -402,6 +431,22 @@ class PatientService {
         whereArgs: [patientTestId],
       );
     });
+
+    if (oldStatus != null && oldStatus != status) {
+      if (oldStatus == 'Approved' && status != 'Approved') {
+        await AuditService().logAction(
+          action: 'تنبيه أمني رقابي: تم إلغاء اعتماد التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) وإعادته إلى: $status',
+          dataType: 'PatientTests',
+          userName: userName ?? 'System',
+        );
+      } else {
+        await AuditService().logAction(
+          action: 'تحديث حالة التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) من $oldStatus إلى $status',
+          dataType: 'PatientTests',
+          userName: userName ?? 'System',
+        );
+      }
+    }
   }
 
   Future<Map<String, dynamic>> checkStockAvailability(

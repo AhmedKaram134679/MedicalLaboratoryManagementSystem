@@ -420,16 +420,21 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
 
   Widget _buildStatusChip(String status) {
     bool isComplete = status == 'مكتمل';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isComplete ? Colors.green.shade50 : Colors.orange.shade50,
+        color: isComplete
+            ? (isDark ? Colors.green.withValues(alpha: 0.18) : Colors.green.withValues(alpha: 0.1))
+            : (isDark ? Colors.orange.withValues(alpha: 0.18) : Colors.orange.withValues(alpha: 0.1)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         status,
         style: TextStyle(
-          color: isComplete ? Colors.green : Colors.orange,
+          color: isComplete
+              ? (isDark ? Colors.green.shade300 : Colors.green.shade800)
+              : (isDark ? Colors.orange.shade300 : Colors.orange.shade800),
           fontSize: 10,
           fontWeight: FontWeight.bold,
         ),
@@ -945,8 +950,12 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
                   isAdmin ? 'إلغاء الاعتماد (Admin)' : 'طلب إلغاء الاعتماد',
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red.shade100,
-                  foregroundColor: Colors.red,
+                  backgroundColor: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.red.withValues(alpha: 0.2)
+                      : Colors.red.withValues(alpha: 0.12),
+                  foregroundColor: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.red.shade200
+                      : Colors.red.shade800,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 14,
@@ -1002,6 +1011,9 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
   }
 
   Future<bool> _saveResults(Map<String, dynamic> test, String status) async {
+    final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+    final activeUsername = activeUser?.username ?? activeUser?.fullName;
+
     // Prepare for saving
     List<Map<String, dynamic>> resultsToSave = [];
     final db = await DatabaseService().database;
@@ -1147,6 +1159,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         resultsToSave,
         status: status,
         comment: _commentBuffer[test['id']],
+        userName: activeUsername,
       );
       if (!mounted) return false;
       _setDirty(false);
@@ -1268,7 +1281,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         await _patientService.updateTestStatus(
           test['id'],
           'Approved',
-          userName: user?.fullName,
+          userName: user?.username ?? user?.fullName,
         );
         if (mounted) {
           _loadPatients();
@@ -1293,7 +1306,11 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     final currentUser = appProvider.currentUser;
 
     if (isAdmin) {
-      await _patientService.updateTestStatus(test['id'], 'Completed');
+      await _patientService.updateTestStatus(
+        test['id'],
+        'Completed',
+        userName: currentUser?.username ?? currentUser?.fullName,
+      );
       if (!mounted) return;
       _loadPatients();
       setState(() {});

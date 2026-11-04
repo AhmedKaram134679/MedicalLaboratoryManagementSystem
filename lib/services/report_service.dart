@@ -51,14 +51,10 @@ class ReportService {
       whereArgs.add(adjustedEndDate.toIso8601String());
     }
     if (doctorId != null) {
-      whereClauses.add("(metadata LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')");
-      final escapedDoc = ClinicalUtils.escapeLikePattern('"doctor_id":$doctorId');
-      whereArgs.addAll(['%$escapedDoc%', '%$escapedDoc%']);
+      _addBoundedIdFilter(whereClauses, whereArgs, ['doctor_id', 'doctorId'], doctorId);
     }
     if (testId != null) {
-      whereClauses.add("(metadata LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')");
-      final escapedTest = ClinicalUtils.escapeLikePattern('"test_id":$testId');
-      whereArgs.addAll(['%$escapedTest%', '%$escapedTest%']);
+      _addBoundedIdFilter(whereClauses, whereArgs, ['test_id', 'testId'], testId);
     }
     if (searchQuery != null && searchQuery.isNotEmpty) {
       whereClauses.add("(title LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR generated_by LIKE ? ESCAPE '\\')");
@@ -77,6 +73,35 @@ class ReportService {
     );
 
     return List.generate(maps.length, (i) => ReportModel.fromMap(maps[i]));
+  }
+
+  void _addBoundedIdFilter(
+    List<String> whereClauses,
+    List<dynamic> whereArgs,
+    List<String> keys,
+    int id,
+  ) {
+    final subClauses = <String>[];
+    final delimiters = [',', '}', ']', ' '];
+
+    for (final key in keys) {
+      // 1. Direct json_extract for valid JSON objects in metadata
+      subClauses.add("(json_valid(metadata) = 1 AND json_extract(metadata, '\$.$key') = ?)");
+      whereArgs.add(id);
+
+      // 2. Bounded LIKE queries matching "key":<id><delim> or "key": <id><delim> across metadata & data
+      for (final col in ['metadata', 'data']) {
+        for (final delim in delimiters) {
+          subClauses.add("$col LIKE ? ESCAPE '\\'");
+          whereArgs.add('%"$key":$id$delim%');
+
+          subClauses.add("$col LIKE ? ESCAPE '\\'");
+          whereArgs.add('%"$key": $id$delim%');
+        }
+      }
+    }
+
+    whereClauses.add('(${subClauses.join(' OR ')})');
   }
 
   Future<ReportModel> createReport(ReportModel report) async {

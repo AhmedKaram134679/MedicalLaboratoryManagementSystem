@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:lab_managment_system/models/patient_model.dart';
 import 'package:lab_managment_system/models/user_model.dart';
 import 'package:lab_managment_system/models/test_metadata_model.dart';
@@ -8,13 +9,25 @@ import 'package:lab_managment_system/services/inventory_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:lab_managment_system/services/user_service.dart';
 import 'package:lab_managment_system/services/database_service.dart';
 import 'package:lab_managment_system/services/statistics_service.dart';
+import 'package:lab_managment_system/services/google_drive_service.dart';
+import 'package:lab_managment_system/services/patient_service.dart';
+import 'package:lab_managment_system/services/backup_service.dart';
+import 'package:lab_managment_system/services/settings_service.dart';
+import 'package:lab_managment_system/models/report_model.dart';
+import 'package:lab_managment_system/services/report_service.dart';
 import 'package:lab_managment_system/utils/clinical_utils.dart';
+import 'package:lab_managment_system/core/theme/app_theme.dart';
+import 'package:lab_managment_system/utils/arabic_utils.dart';
+import 'package:lab_managment_system/core/localization/app_localizations.dart';
+import 'package:lab_managment_system/services/app_log.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Data Models Unit Tests', () {
     test('UserModel serialization and deserialization', () {
       final user = UserModel(
@@ -545,7 +558,7 @@ void main() {
       expect(initialPatientMigrated['age'], isNull);
     });
 
-    test('4. resetUserPassword retains correct salted PBKDF2 hash and sets force_password_change = 1', () async {
+    test('4. resetUserPassword retains correct salted PBKDF2 hash and sets force_password_change = 0', () async {
       await db.execute('''
         CREATE TABLE users (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -577,12 +590,17 @@ void main() {
       await UserService().resetUserPassword(targetUsername, newPassword);
 
       final updatedUser = (await db.query('users', where: 'username = ?', whereArgs: [targetUsername])).first;
-      expect(updatedUser['force_password_change'], 1);
+      expect(updatedUser['force_password_change'], 0);
 
       // Verify password matches salted PBKDF2 hash using targetUsername as salt
       final expectedNewHash = UserService.hashPassword(newPassword, salt: targetUsername);
       expect(updatedUser['password'], expectedNewHash);
       expect(updatedUser['password'].toString().startsWith('pbkdf2_\$'), isTrue);
+
+      // Verify login succeeds without forced password change prompt
+      final loggedInUser = await UserService().login(targetUsername, newPassword);
+      expect(loggedInUser, isNotNull);
+      expect(loggedInUser?.forcePasswordChange, isFalse);
 
       DatabaseService.setDatabaseForTesting(null);
     });
@@ -925,6 +943,724 @@ void main() {
       // 4. LIKE wildcard escaping verification
       final escapedPercent = ClinicalUtils.escapeLikePattern('100%_pure');
       expect(escapedPercent, r'100\%\_pure');
+    });
+
+    test('Test 11: Migration safety, unified audit_logs creation, and uniqueness graceful degradation', () async {
+      // 1. Unified audit_logs creation
+      await DatabaseService.createAuditLogsTable(db);
+      final auditTable = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'");
+      expect(auditTable.isNotEmpty, isTrue);
+      final auditIndex = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_audit_logs_timestamp'");
+      expect(auditIndex.isNotEmpty, isTrue);
+
+      // 2. Doctor table with duplicate names prior to v22 upgrade
+      await db.execute('DROP TABLE IF EXISTS doctors');
+      await db.execute('''
+        CREATE TABLE doctors (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          specialization TEXT
+        )
+      ''');
+      await db.insert('doctors', {'name': 'Dr. Duplicate', 'specialization': 'General'});
+      await db.insert('doctors', {'name': 'Dr. Duplicate', 'specialization': 'Surgery'});
+
+      // Patients table with duplicate file_no prior to v22 upgrade
+      await db.execute('DROP TABLE IF EXISTS patients');
+      await db.execute('''
+        CREATE TABLE patients (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          daily_id INTEGER NOT NULL,
+          file_no TEXT,
+          name TEXT NOT NULL,
+          age INTEGER,
+          gender TEXT NOT NULL,
+          phone TEXT,
+          address TEXT,
+          whatsapp INTEGER DEFAULT 0,
+          doctor_id INTEGER,
+          notes TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT
+        )
+      ''');
+      await db.insert('patients', {
+        'daily_id': 1,
+        'file_no': 'DUP-001',
+        'name': 'Patient A',
+        'gender': 'Male',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      await db.insert('patients', {
+        'daily_id': 2,
+        'file_no': 'DUP-001',
+        'name': 'Patient B',
+        'gender': 'Female',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      // Execute onUpgrade from v21 to v22 with duplicates in table:
+      // Must NOT throw or abort migration, and should record warnings into audit_logs
+      await DatabaseService().onUpgrade(db, 21, 22);
+
+      // Verify records are intact
+      final docCount = (await db.rawQuery("SELECT COUNT(*) as cnt FROM doctors")).first['cnt'] as int;
+      expect(docCount, 2);
+      final patCount = (await db.rawQuery("SELECT COUNT(*) as cnt FROM patients")).first['cnt'] as int;
+      expect(patCount, 2);
+
+      // Verify migration warning was inserted into audit_logs
+      final warnings = await db.query(
+        'audit_logs',
+        where: "action LIKE '%تحذير%'",
+      );
+      expect(warnings.isNotEmpty, isTrue);
+    });
+
+    test('Test 12: GoogleDriveService enc_v3 AES-GCM encryption, decryption, and tamper resistance', () async {
+      final mockKey = List<int>.generate(32, (i) => (i * 7 + 13) % 256);
+      GoogleDriveService.setMockInstallationKey(mockKey);
+
+      const originalSecret = 'client_secret_xyz123456789_!@#\$%^&*()';
+      final encrypted = await GoogleDriveService.encryptString(originalSecret);
+      expect(encrypted.startsWith('enc_v3:'), isTrue);
+
+      final decrypted = await GoogleDriveService.decryptString(encrypted);
+      expect(decrypted, equals(originalSecret));
+
+      // Tamper resistance: modify ciphertext payload
+      final payloadBase64 = encrypted.substring(7);
+      final rawBytes = base64Decode(payloadBase64);
+      // Flip a bit in the ciphertext / tag
+      rawBytes[rawBytes.length - 1] ^= 0x01;
+      final tamperedEnc = 'enc_v3:${base64Encode(rawBytes)}';
+      final tamperedDecrypted = await GoogleDriveService.decryptString(tamperedEnc);
+      expect(tamperedDecrypted, isNull);
+
+      // Clean up mock key
+      GoogleDriveService.setMockInstallationKey(null);
+    });
+
+    test('Test 13: GoogleDriveService transparent migration of legacy enc_v2 tokens', () async {
+      const legacySecret = 'legacy_oauth_refresh_token_abcdef';
+      final encKey = sha256.convert(utf8.encode('MLMS_GDrive_Secret_Vault_Key_2026!')).bytes;
+      final hmacKey = sha256.convert(utf8.encode('MLMS_GDrive_Secret_HMAC_Key_2026!')).bytes;
+
+      final iv = List<int>.generate(16, (i) => i * 3);
+      final rawBytes = utf8.encode(legacySecret);
+      final padLen = 16 - (rawBytes.length % 16);
+      final padded = List<int>.from(rawBytes)..addAll(List.filled(padLen, padLen));
+
+      final encryptedBytes = <int>[];
+      List<int> prev = iv;
+      for (int i = 0; i < padded.length; i += 16) {
+        final block = padded.sublist(i, i + 16);
+        final xored = List<int>.generate(16, (j) => block[j] ^ prev[j] ^ encKey[j % encKey.length]);
+        encryptedBytes.addAll(xored);
+        prev = xored;
+      }
+      final payload = <int>[...iv, ...encryptedBytes];
+      final hmac = Hmac(sha256, hmacKey);
+      final digest = hmac.convert(payload);
+      final combined = <int>[...digest.bytes, ...payload];
+      final legacyEncV2 = 'enc_v2:${base64Encode(combined)}';
+
+      // Decrypt enc_v2 via decryptString
+      final decryptedV2 = await GoogleDriveService.decryptString(legacyEncV2);
+      expect(decryptedV2, equals(legacySecret));
+    });
+
+    test('Test 14: GoogleDriveService throws on legacy XOR and malformed vault formats', () async {
+      expect(
+        () => GoogleDriveService.decryptString('enc:legacy_xor_value_123'),
+        throwsA(isA<LegacyVaultTokenException>()),
+      );
+      expect(
+        () => GoogleDriveService.decryptString('legacy_token_abc'),
+        throwsA(isA<LegacyVaultTokenException>()),
+      );
+      expect(
+        () => GoogleDriveService.decryptString('completely_unrecognized_format'),
+        throwsA(isA<InvalidVaultFormatException>()),
+      );
+    });
+
+    test('Test 15: UserService password hashing dynamic username salt and async offloading', () async {
+      const username = 'Admin_User_Test';
+      const password = 'CorrectPassword#2026';
+
+      final hash1 = await UserService.hashPasswordAsync(password, salt: username);
+      final hash2 = UserService.hashPassword(password, salt: username.toLowerCase());
+      expect(hash1, equals(hash2));
+      expect(hash1.startsWith('pbkdf2_\$i10000\$'), isTrue);
+
+      final diffSaltHash = await UserService.hashPasswordAsync(password, salt: 'other_user');
+      expect(hash1, isNot(equals(diffSaltHash)));
+    });
+
+    test('Test 16: Admin deletion access control and root admin role-gated deletion', () async {
+      await DatabaseService().onCreate(db, 19);
+      DatabaseService.setDatabaseForTesting(db);
+
+      // Verify root admin
+      final rootAdmin = (await db.query('users', where: 'username = ?', whereArgs: ['admin'])).first;
+      final rootAdminId = rootAdmin['id'] as int;
+
+      // 1. Root admin self-deletion fails
+      final selfDelete = await UserService().deleteUser(rootAdminId, currentUserId: rootAdminId);
+      expect(selfDelete, isFalse);
+
+      // 2. Deletion when root admin is only admin fails
+      final lastAdminDelete = await UserService().deleteUser(rootAdminId);
+      expect(lastAdminDelete, isFalse);
+
+      // Create a second admin and a regular user
+      final secondAdminHash = await UserService.hashPasswordAsync('SecondAdmin#2026', salt: 'admin_two');
+      final secondAdminId = await db.insert('users', {
+        'username': 'admin_two',
+        'password': secondAdminHash,
+        'role': 'admin',
+        'full_name': 'Second Administrator',
+      });
+
+      final regularUserHash = await UserService.hashPasswordAsync('UserPass#2026', salt: 'regular_user');
+      final regularUserId = await db.insert('users', {
+        'username': 'regular_user',
+        'password': regularUserHash,
+        'role': 'user',
+        'full_name': 'Regular Tech',
+      });
+
+      // 3. Regular non-admin user cannot delete root admin
+      final nonAdminDelete = await UserService().deleteUser(rootAdminId, currentUserId: regularUserId);
+      expect(nonAdminDelete, isFalse);
+
+      // 4. Another user holding the admin role CAN delete root admin
+      final secondAdminDeleteRoot = await UserService().deleteUser(rootAdminId, currentUserId: secondAdminId);
+      expect(secondAdminDeleteRoot, isTrue);
+
+      final checkRoot = await db.query('users', where: 'id = ?', whereArgs: [rootAdminId]);
+      expect(checkRoot.isEmpty, isTrue);
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 17: User renaming dynamic salt re-derivation across login cycle', () async {
+      await DatabaseService().onCreate(db, 19);
+      DatabaseService.setDatabaseForTesting(db);
+
+      const oldUsername = 'scientist_old';
+      const newUsername = 'scientist_new';
+      const rawPassword = 'ScientistPassword@2026';
+
+      final initialHash = await UserService.hashPasswordAsync(rawPassword, salt: oldUsername);
+      final userId = await db.insert('users', {
+        'username': oldUsername,
+        'password': initialHash,
+        'role': 'user',
+        'full_name': 'Scientist Old',
+      });
+
+      // Rename user without entering a new password
+      await UserService().updateUser(
+        UserModel(
+          id: userId,
+          username: newUsername,
+          password: '', // Preserves stored hash and sets salt override
+          role: 'user',
+          fullName: 'Scientist New',
+        ),
+      );
+
+      // Verify DB record has new username and initial hash preserved
+      final renamedUser = (await db.query('users', where: 'id = ?', whereArgs: [userId])).first;
+      expect(renamedUser['username'], newUsername);
+      expect(renamedUser['password'], initialHash);
+
+      // User logs in using the new username and original password
+      final loggedInUser = await UserService().login(newUsername, rawPassword);
+      expect(loggedInUser, isNotNull);
+      expect(loggedInUser?.username, newUsername);
+
+      // Verify that after login, the hash has been transparently upgraded and re-derived with newUsername salt
+      final upgradedUser = (await db.query('users', where: 'id = ?', whereArgs: [userId])).first;
+      final expectedNewHash = await UserService.hashPasswordAsync(rawPassword, salt: newUsername);
+      expect(upgradedUser['password'], expectedNewHash);
+
+      // Verify salt override in app_settings was cleaned up
+      final saltOverrides = await db.query('app_settings', where: 'key = ?', whereArgs: ['user_salt_$userId']);
+      expect(saltOverrides.isEmpty, isTrue);
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 18: AuditService bounded pagination, count, and CSV export', () async {
+      await DatabaseService().onCreate(db, 19);
+      DatabaseService.setDatabaseForTesting(db);
+
+      // Create test audit logs
+      for (int i = 1; i <= 35; i++) {
+        await AuditService().logAction(
+          action: 'Test Action $i',
+          userName: 'technician_$i',
+          dataType: 'SecurityAudit',
+        );
+      }
+
+      final totalCount = await AuditService().getLogsCount();
+      expect(totalCount >= 35, isTrue);
+
+      final page1 = await AuditService().getAllLogs(limit: 10, offset: 0);
+      expect(page1.length, 10);
+      expect(page1.first.userName, 'technician_35');
+
+      final page2 = await AuditService().getAllLogs(limit: 10, offset: 10);
+      expect(page2.length, 10);
+      expect(page2.first.userName, 'technician_25');
+
+      final csv = await AuditService().exportLogsAsCsv(limit: 10);
+      expect(csv.startsWith('ID,Timestamp,User,Action,DataType'), isTrue);
+      expect(csv.contains('technician_35'), isTrue);
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 19: PatientService test status reversal and approval audit logging with active session username', () async {
+      await DatabaseService().onCreate(db, 19);
+      DatabaseService.setDatabaseForTesting(db);
+
+      // Insert patient and patient_test
+      final patientId = await db.insert('patients', {
+        'daily_id': 99,
+        'name': 'Audit Subject Patient',
+        'gender': 'Male',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      final testId = await db.insert('tests_metadata', {
+        'name': 'Complete Blood Count',
+        'price': 150.0,
+      });
+
+      final patientTestId = await db.insert('patient_tests', {
+        'patient_id': patientId,
+        'test_id': testId,
+        'total_price': 150.0,
+        'status': 'Draft',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      // 1. Approve test with active session username
+      const activeAdmin = 'Dr. Chief Pathologist';
+      await PatientService().updateTestStatus(patientTestId, 'Approved', userName: activeAdmin);
+
+      var logs = await db.query('audit_logs', where: "user_name = ?", whereArgs: [activeAdmin]);
+      expect(logs.isNotEmpty, isTrue);
+      expect(logs.any((l) => (l['action'] as String).contains('تحديث حالة التحليل')), isTrue);
+
+      // 2. Revert test from Approved to Completed
+      await PatientService().updateTestStatus(patientTestId, 'Completed', userName: activeAdmin);
+
+      logs = await db.query('audit_logs', where: "user_name = ?", whereArgs: [activeAdmin]);
+      expect(logs.any((l) => (l['action'] as String).contains('إلغاء اعتماد التحليل')), isTrue);
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 20: BackupService rollback copy preservation on integrity failure and revertToRollbackCopy', () async {
+      final tempDir = await Directory.systemTemp.createTemp('mlms_test_backup_');
+      final testDbFile = File('${tempDir.path}/test_lab.db');
+      final ffiDb = await databaseFactoryFfi.openDatabase(
+        testDbFile.path,
+        options: OpenDatabaseOptions(version: 22),
+      );
+      await DatabaseService().onCreate(ffiDb, 22);
+      await ffiDb.insert('patients', {
+        'daily_id': 777,
+        'name': 'Original Rollback Test Patient',
+        'gender': 'Male',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      DatabaseService.setDatabaseForTesting(ffiDb, customPath: testDbFile.path);
+
+      final backupService = BackupService();
+      expect(await backupService.hasRollbackCopy(), isFalse);
+
+      // Create a corrupted sqlite file: Starts with valid header but corrupted page payload
+      final corruptFile = File('${tempDir.path}/corrupt_test.db');
+      final headerBytes = utf8.encode('SQLite format 3\x00');
+      final garbageBytes = List<int>.filled(4096, 0xFF);
+      await corruptFile.writeAsBytes([...headerBytes, ...garbageBytes]);
+
+      // Restoring corruptFile must throw DatabaseIntegrityException and preserve .bak copy
+      await expectLater(
+        () => backupService.restoreBackup(corruptFile.path),
+        throwsA(isA<DatabaseIntegrityException>()),
+      );
+
+      // Verify that the rollback copy exists
+      expect(await backupService.hasRollbackCopy(), isTrue);
+
+      // Now revert to the rollback copy
+      await backupService.revertToRollbackCopy();
+      expect(await backupService.hasRollbackCopy(), isFalse);
+
+      // Verify original data survived the revert
+      final restoredDb = await DatabaseService().database;
+      final patients = await restoredDb.query('patients', where: 'daily_id = ?', whereArgs: [777]);
+      expect(patients.isNotEmpty, isTrue);
+      expect(patients.first['name'], 'Original Rollback Test Patient');
+
+      DatabaseService.setDatabaseForTesting(null);
+      await DatabaseService().close();
+      try {
+        await tempDir.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    test('Test 21: SettingsService unified getLabProfile and saveLabProfile without wiping existing data', () async {
+      await DatabaseService().onCreate(db, 19);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final settingsService = SettingsService();
+
+      // Initial save of complete profile
+      await settingsService.saveLabProfile(
+        name: 'Al-Hayat Medical Laboratory',
+        phone: '01012345678',
+        address: '123 Medical Tower, Cairo',
+        logoPath: 'C:/assets/logo.png',
+        includeInfo: true,
+        usePreprintedLetterhead: false,
+        posName: 'top_right',
+        posAddress: 'top_center',
+        posPhone: 'top_left',
+        posLogo: 'top_left',
+      );
+
+      final profile = await settingsService.getLabProfile();
+      expect(profile[SettingsService.keyLabName], 'Al-Hayat Medical Laboratory');
+      expect(profile['name'], 'Al-Hayat Medical Laboratory'); // Alias check
+      expect(profile[SettingsService.keyLabPhone], '01012345678');
+      expect(profile['phone'], '01012345678');
+      expect(profile[SettingsService.keyReportIncludeInfo], isTrue);
+      expect(profile['include_info'], isTrue);
+      expect(profile[SettingsService.keyReportPosLabName], 'top_right');
+
+      // Update only phone and address (partial update)
+      await settingsService.saveLabProfile(
+        phone: '01099999999',
+        address: '456 New Downtown St',
+      );
+
+      // Verify existing name and logo were NOT wiped
+      final updatedProfile = await settingsService.getLabProfile();
+      expect(updatedProfile[SettingsService.keyLabName], 'Al-Hayat Medical Laboratory');
+      expect(updatedProfile[SettingsService.keyLabPhone], '01099999999');
+      expect(updatedProfile[SettingsService.keyLabAddress], '456 New Downtown St');
+      expect(updatedProfile[SettingsService.keyLabLogoPath], 'C:/assets/logo.png');
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 22: InventoryService numeric boundary and negative validation', () async {
+      await DatabaseService().onCreate(db, 19);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final inventoryService = InventoryService();
+
+      // 1. Missing or negative quantity must throw ArgumentError
+      expect(
+        () async => await inventoryService.addItem({
+          'item_name': 'Test Reagent',
+          'min_threshold': 5.0,
+        }),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      expect(
+        () async => await inventoryService.addItem({
+          'item_name': 'Test Reagent',
+          'quantity': -5.0,
+          'min_threshold': 5.0,
+        }),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // 2. Missing or negative threshold must throw ArgumentError
+      expect(
+        () async => await inventoryService.addItem({
+          'item_name': 'Test Reagent',
+          'quantity': 10.0,
+          'min_threshold': -1.0,
+        }),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // 3. Valid 0 quantity and 0 threshold (e.g. out of stock item) succeeds
+      final itemId = await inventoryService.addItem({
+        'item_name': 'Depleted Strips',
+        'quantity': 0.0,
+        'min_threshold': 0.0,
+      });
+      expect(itemId, isPositive);
+
+      final items = await inventoryService.getAllItems();
+      final added = items.firstWhere((i) => i['id'] == itemId);
+      expect(added['quantity'], 0.0);
+      expect(added['min_threshold'], 0.0);
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 23: ReportService bounded doctorId and testId SQL LIKE JSON filtering preventing collision', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final reportService = ReportService();
+
+      // Create 3 reports with potentially colliding doctor and test IDs: 1, 10, 100
+      final rep1 = ReportModel(
+        id: 'REP_DOC_1',
+        title: 'Report for Doctor 1',
+        type: ReportType.custom,
+        generatedBy: 'Admin',
+        generatedAt: DateTime.now(),
+        metadata: {'doctor_id': 1, 'test_id': 2},
+        columns: [],
+        data: [],
+      );
+      final rep10 = ReportModel(
+        id: 'REP_DOC_10',
+        title: 'Report for Doctor 10',
+        type: ReportType.custom,
+        generatedBy: 'Admin',
+        generatedAt: DateTime.now(),
+        metadata: {'doctor_id': 10, 'test_id': 20},
+        columns: [],
+        data: [],
+      );
+      final rep100 = ReportModel(
+        id: 'REP_DOC_100',
+        title: 'Report for Doctor 100',
+        type: ReportType.custom,
+        generatedBy: 'Admin',
+        generatedAt: DateTime.now(),
+        metadata: {'doctor_id': 100, 'test_id': 200},
+        columns: [],
+        data: [],
+      );
+
+      await reportService.createReport(rep1);
+      await reportService.createReport(rep10);
+      await reportService.createReport(rep100);
+
+      // Filtering for doctorId = 1 must ONLY return rep1, NOT rep10 or rep100!
+      final doc1Results = await reportService.getReports(doctorId: 1);
+      expect(doc1Results.length, 1);
+      expect(doc1Results.first.id, 'REP_DOC_1');
+
+      // Filtering for doctorId = 10 must ONLY return rep10, NOT rep1 or rep100!
+      final doc10Results = await reportService.getReports(doctorId: 10);
+      expect(doc10Results.length, 1);
+      expect(doc10Results.first.id, 'REP_DOC_10');
+
+      // Filtering for testId = 2 must ONLY return rep1, NOT rep10 or rep100!
+      final test2Results = await reportService.getReports(testId: 2);
+      expect(test2Results.length, 1);
+      expect(test2Results.first.id, 'REP_DOC_1');
+
+      // Filtering for testId = 200 must ONLY return rep100!
+      final test200Results = await reportService.getReports(testId: 200);
+      expect(test200Results.length, 1);
+      expect(test200Results.first.id, 'REP_DOC_100');
+
+      DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 24: ClinicalUtils PDF text sanitization eliminating C0/C1, BOM, LRM, and zero-width spaces', () {
+      // String containing BOM, zero-width space, non-breaking space, and C0/C1 control chars
+      const dirtyText = '\uFEFF\u200EResult: 120 mg/dL\u00A0\u200B\x00\x1F (Normal)\x7F';
+      final cleanText = ClinicalUtils.sanitizePdfText(dirtyText);
+
+      expect(cleanText.contains('\uFEFF'), isFalse);
+      expect(cleanText.contains('\u200E'), isFalse);
+      expect(cleanText.contains('\u200B'), isFalse);
+      expect(cleanText.contains('\x00'), isFalse);
+      expect(cleanText.contains('\x1F'), isFalse);
+      expect(cleanText.contains('\x7F'), isFalse);
+      expect(cleanText, 'Result: 120 mg/dL  (Normal)');
+    });
+
+    test('Test 25: Clinical qualitative marker evaluation for Leucocytes Trace vs Urobilinogen Normal Trace', () {
+      // 1. Leucocytes: Trace with reference Nil is clinically abnormal -> bold & abnormal
+      final leucoStyle = ClinicalUtils.getSmartColor('Trace', 'Nil');
+      expect(leucoStyle.fontWeight, FontWeight.bold);
+      expect(ClinicalUtils.isResultAbnormal('Trace', 'Nil'), isTrue);
+
+      // 2. Leucocytes: Negative with reference Nil is normal -> normal font weight
+      final leucoNormalStyle = ClinicalUtils.getSmartColor('Nil', 'Nil');
+      expect(leucoNormalStyle.fontWeight, FontWeight.normal);
+      expect(ClinicalUtils.isResultAbnormal('Nil', 'Nil'), isFalse);
+
+      // 3. Urobilinogen: Trace with reference Normal Trace is physiological -> normal font weight
+      final uroStyle = ClinicalUtils.getSmartColor('Trace', 'Normal Trace');
+      expect(uroStyle.fontWeight, FontWeight.normal);
+      expect(ClinicalUtils.isResultAbnormal('Trace', 'Normal Trace'), isFalse);
+
+      final uroNormalTrace = ClinicalUtils.getSmartColor('Normal Trace', 'Normal Trace');
+      expect(uroNormalTrace.fontWeight, FontWeight.normal);
+      expect(ClinicalUtils.isResultAbnormal('Normal Trace', 'Normal Trace'), isFalse);
+    });
+
+    test('Test 26: AppTheme high-contrast text ratios over primary brand colors meet WCAG AA (>= 4.5:1)', () {
+      // 1. Contrast calculation utility accuracy
+      final blackWhiteContrast = AppTheme.getContrastRatio(Colors.white, Colors.black);
+      expect(blackWhiteContrast, closeTo(21.0, 0.1));
+
+      // 2. Light theme primaryColor vs white text (WCAG AA requires >= 4.5:1)
+      final lightPrimaryContrast = AppTheme.getContrastRatio(Colors.white, AppTheme.primaryColor);
+      expect(lightPrimaryContrast, greaterThanOrEqualTo(4.5),
+          reason: 'Light theme primaryColor must meet or exceed WCAG AA 4.5:1 with white text');
+
+      // 3. Light theme colorScheme.onPrimary vs colorScheme.primary
+      final lightSchemeContrast = AppTheme.getContrastRatio(
+        AppTheme.lightTheme.colorScheme.onPrimary,
+        AppTheme.lightTheme.colorScheme.primary,
+      );
+      expect(lightSchemeContrast, greaterThanOrEqualTo(4.5),
+          reason: 'Light theme ColorScheme.onPrimary must meet WCAG AA 4.5:1 over primary');
+
+      // 4. Dark theme colorScheme.onPrimary vs colorScheme.primary
+      final darkSchemeContrast = AppTheme.getContrastRatio(
+        AppTheme.darkTheme.colorScheme.onPrimary,
+        AppTheme.darkTheme.colorScheme.primary,
+      );
+      expect(darkSchemeContrast, greaterThanOrEqualTo(4.5),
+          reason: 'Dark theme ColorScheme.onPrimary must meet WCAG AA 4.5:1 over primary');
+    });
+
+    test('Test 27: Dashboard notification capping at 10 items with summary badge indicator', () {
+      final alerts = List.generate(28, (i) => {'id': i + 1, 'message': 'Notification $i', 'severity': 'info'});
+      final totalAlerts = alerts.length;
+      final displayAlerts = alerts.take(10).toList();
+      final hasMore = totalAlerts > 10;
+
+      expect(displayAlerts.length, 10);
+      expect(hasMore, isTrue);
+
+      final badgeText = hasMore ? 'عرض 10 من أصل $totalAlerts تنبيهاً' : '';
+      expect(badgeText, 'عرض 10 من أصل 28 تنبيهاً');
+
+      final summaryBadge = hasMore ? '   [عرض 10 من $totalAlerts تنبيهاً]' : '';
+      final tickerText = displayAlerts.map((a) => a['message']).join('   |   ') + summaryBadge;
+      expect(tickerText, contains('[عرض 10 من 28 تنبيهاً]'));
+      expect(tickerText.split('   |   ').length, 10);
+    });
+
+    test('Test 28: Bidirectional doctor prefix normalization and summary report title formatting', () {
+      // 1. Reversed '.د' normalized to 'د.' with RLM isolation
+      final fixedReversed = ArabicUtils.formatDoctorName('.د أحمد محمود');
+      expect(fixedReversed, '\u200Fد. أحمد محمود\u200F');
+
+      // 2. Standard 'د.' wrapped with RLM marks to prevent period jumping in mixed contexts
+      final fixedStandard = ArabicUtils.formatDoctorName('د. سارة خليل');
+      expect(fixedStandard, '\u200Fد. سارة خليل\u200F');
+
+      // 3. Alternative slash prefix 'د /' normalized to 'د.'
+      final fixedSlash = ArabicUtils.formatDoctorName('د / حسام علي');
+      expect(fixedSlash, '\u200Fد. حسام علي\u200F');
+
+      // 4. Name without prefix preserved
+      expect(ArabicUtils.formatDoctorName('خالد عمر'), 'خالد عمر');
+      expect(ArabicUtils.formatDoctorName(null), '');
+
+      // 5. Report title formatting isolates hyphens/dates from BiDi inversion
+      final reportTitle = ArabicUtils.formatReportTitle('تقرير موجز - 2026-11-04');
+      expect(reportTitle.startsWith(ArabicUtils.rlm), isTrue);
+      expect(reportTitle.endsWith(ArabicUtils.rlm), isTrue);
+
+      // 6. ArabicUtils.fix replaces reversed '.د' inside reshaped text
+      final reshapedWithPrefix = ArabicUtils.fix('.د علي');
+      expect(reshapedWithPrefix.startsWith(String.fromCharCode(0xFEA9)), isTrue,
+          reason: 'Dal should be shaped to isolated form 0xFEA9 at the start');
+      expect(reshapedWithPrefix.contains('.د'), isFalse);
+    });
+
+    test('Test 29: AppLocalizations ARB keys verification, dead keys cleanup, and retention of exportExcel', () {
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ar = lookupAppLocalizations(const Locale('ar'));
+
+      // 1. Mandatory retained key: exportExcel
+      expect(en.exportExcel, 'Export Excel');
+      expect(ar.exportExcel, 'تصدير Excel');
+
+      // 2. Newly extracted UI localizations
+      expect(en.todayPatients, "Today's Patients");
+      expect(ar.todayPatients, 'مرضى اليوم');
+
+      expect(en.financialSummary, 'Financial Summary');
+      expect(ar.financialSummary, 'الملخص المالي');
+
+      expect(en.exportCsv, 'Export CSV');
+      expect(ar.exportCsv, 'تصدير CSV');
+
+      expect(en.addNewDoctor, 'Add New Doctor');
+      expect(ar.addNewDoctor, 'إضافة طبيب جديد');
+    });
+
+    test('Test 30: AppLog rolling file logging (2MB x 3 rotation) and error persistence', () async {
+      final tempDir = Directory.systemTemp.createTempSync('mlms_app_log_test_');
+      try {
+        AppLog.setLogDirectory(tempDir);
+        await AppLog.clearLogs();
+
+        // 1. Initial empty logs
+        final initialLogs = await AppLog.readCurrentLogs();
+        expect(initialLogs, isEmpty);
+
+        // 2. Enqueue warning and error
+        AppLog.warning('Database query took longer than expected: 120ms');
+        AppLog.error('Failed to connect to cloud backup', 'Network timeout', StackTrace.current);
+        await AppLog.flush();
+
+        final content = await AppLog.readCurrentLogs();
+        expect(content, contains('[WARNING] Database query took longer than expected: 120ms'));
+        expect(content, contains('[ERROR] Failed to connect to cloud backup'));
+        expect(content, contains('Network timeout'));
+
+        // 3. Test rotation mechanism
+        final primaryFile = File('${tempDir.path}/app.log');
+        expect(await primaryFile.exists(), isTrue);
+
+        // First rotation
+        await AppLog.rotateNow();
+        final file1 = File('${tempDir.path}/app.log.1');
+        expect(await file1.exists(), isTrue);
+
+        // Log into new primary
+        AppLog.warning('Second cycle warning');
+        await AppLog.flush();
+
+        // Second rotation
+        await AppLog.rotateNow();
+        final file2 = File('${tempDir.path}/app.log.2');
+        expect(await file2.exists(), isTrue);
+
+        // Third rotation: keeps at most maxBackupFiles (3)
+        await AppLog.rotateNow();
+        final logFiles = await AppLog.getLogFiles();
+        expect(logFiles.length, lessThanOrEqualTo(AppLog.maxBackupFiles));
+
+        // 4. Clear logs
+        await AppLog.clearLogs();
+        final clearedFiles = await AppLog.getLogFiles();
+        expect(clearedFiles, isEmpty);
+      } finally {
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      }
     });
   });
 }

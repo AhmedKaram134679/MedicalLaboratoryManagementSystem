@@ -47,4 +47,30 @@ class AuditService {
       rethrow;
     }
   }
+
+  /// Retrieve the total count of stored audit logs for bounded pagination
+  Future<int> getLogsCount() async {
+    try {
+      final db = await _dbService.database;
+      final result = await db.rawQuery('SELECT COUNT(*) as count FROM audit_logs');
+      return (result.first['count'] as int?) ?? 0;
+    } catch (e) {
+      AppLog.error('[AuditService.getLogsCount Error]: $e');
+      return 0;
+    }
+  }
+
+  /// Exports audit logs formatted as standard CSV
+  Future<String> exportLogsAsCsv({int limit = 1000}) async {
+    final logs = await getAllLogs(limit: limit);
+    final buffer = StringBuffer();
+    buffer.writeln('ID,Timestamp,User,Action,DataType');
+    for (final log in logs) {
+      final safeUser = '"${(log.userName ?? '').replaceAll('"', '""')}"';
+      final safeAction = '"${log.action.replaceAll('"', '""')}"';
+      final safeType = '"${(log.dataType ?? '').replaceAll('"', '""')}"';
+      buffer.writeln('${log.id},"${log.timestamp}",$safeUser,$safeAction,$safeType');
+    }
+    return buffer.toString();
+  }
 }

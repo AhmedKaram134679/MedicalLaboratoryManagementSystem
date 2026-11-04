@@ -16,9 +16,12 @@ class DatabaseService {
 
   DatabaseService._internal();
 
+  static String? _customDbPath;
+
   @visibleForTesting
-  static void setDatabaseForTesting(Database? testDb) {
+  static void setDatabaseForTesting(Database? testDb, {String? customPath}) {
     _database = testDb;
+    _customDbPath = customPath ?? (testDb != null && testDb.path != ':memory:' ? testDb.path : null);
     _dbOpenCompleter = null;
   }
 
@@ -59,8 +62,16 @@ class DatabaseService {
   }
 
   Future<Database> _initDatabase() async {
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, 'mlms_database.db');
+    String path;
+    if (_customDbPath != null && _customDbPath!.isNotEmpty) {
+      path = _customDbPath!;
+    } else {
+      Directory documentsDirectory = await getApplicationDocumentsDirectory();
+      path = join(documentsDirectory.path, 'mlms_database.db');
+    }
+
+    // Automatically snapshot database before applying migrations if upgrading
+    await _checkAndPerformPreMigrationBackup(path);
 
     Database db = await openDatabase(
       path,
@@ -68,13 +79,103 @@ class DatabaseService {
       onConfigure: (db) async {
         await db.execute('PRAGMA journal_mode=WAL;');
         await db.execute('PRAGMA busy_timeout=5000;');
-        await db.execute('PRAGMA foreign_keys = ON;');
       },
       onCreate: onCreate,
       onUpgrade: onUpgrade,
+      onOpen: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON;');
+      },
     );
 
     return db;
+  }
+
+  Future<void> _checkAndPerformPreMigrationBackup(String dbPath) async {
+    if (dbPath == ':memory:' || dbPath.isEmpty) return;
+    try {
+      final dbFile = File(dbPath);
+      if (await dbFile.exists()) {
+        int currentVersion = 0;
+        try {
+          final tempDb = await openReadOnlyDatabase(dbPath);
+          final res = await tempDb.rawQuery('PRAGMA user_version');
+          currentVersion = (res.first.values.first as int?) ?? 0;
+          await tempDb.close();
+        } catch (e) {
+          AppLog.warning('[DatabaseMigration] Could not query user_version of existing database: $e');
+        }
+
+        if (currentVersion > 0 && currentVersion < _databaseVersion) {
+          final dir = dbFile.parent.path;
+          final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '_');
+          final backupPath = join(dir, 'mlms_pre_migration_v${currentVersion}_to_v${_databaseVersion}_$timestamp.bak');
+          await dbFile.copy(backupPath);
+          AppLog.info('[DatabaseMigration] Automated pre-migration snapshot saved to: $backupPath');
+        }
+      }
+    } catch (e) {
+      AppLog.warning('[DatabaseMigration WARNING] Automated pre-migration backup failed: $e');
+    }
+  }
+
+  Future<void> _createPreMigrationBackup(Database db, int oldVersion, int newVersion) async {
+    final dbPath = db.path;
+    if (dbPath == ':memory:' || dbPath.isEmpty) {
+      AppLog.info('[DatabaseMigration] In-memory database detected, skipping file snapshot.');
+      return;
+    }
+    try {
+      final file = File(dbPath);
+      if (await file.exists()) {
+        final dir = file.parent.path;
+        final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '_');
+        final backupPath = join(dir, 'mlms_pre_migration_v${oldVersion}_to_v${newVersion}_$timestamp.bak');
+        if (!await File(backupPath).exists()) {
+          await file.copy(backupPath);
+          AppLog.info('[DatabaseMigration] Automated pre-migration snapshot created at: $backupPath');
+        }
+      }
+    } catch (e) {
+      AppLog.warning('[DatabaseMigration WARNING] Could not create onUpgrade backup: $e');
+    }
+  }
+
+  /// Single source of truth for creating the audit_logs table and its index.
+  static Future<void> createAuditLogsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_name TEXT,
+        action TEXT NOT NULL,
+        data_type TEXT,
+        details TEXT,
+        timestamp TEXT NOT NULL
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
+  }
+
+  Future<void> _recordMigrationWarning(
+    DatabaseExecutor db, {
+    required String dataType,
+    required String details,
+  }) async {
+    try {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'",
+      );
+      if (tables.isNotEmpty) {
+        await db.insert('audit_logs', {
+          'user_name': 'System/Migration',
+          'action': 'تحذير ترقية قاعدة البيانات (Uniqueness)',
+          'data_type': dataType,
+          'details': details,
+          'timestamp': DateTime.now().toIso8601String(),
+        });
+      }
+    } catch (e) {
+      AppLog.warning('Could not record migration warning to audit_logs: $e');
+    }
   }
 
   Future<void> _runMigrationStep(
@@ -94,6 +195,8 @@ class DatabaseService {
   }
 
   Future onUpgrade(Database db, int oldVersion, int newVersion) async {
+    await _createPreMigrationBackup(db, oldVersion, newVersion);
+
     if (oldVersion < 2) {
       await _runMigrationStep('v2 base tables and sample data', () async {
         await db.execute('''
@@ -142,17 +245,9 @@ class DatabaseService {
 
     if (oldVersion < 4) {
       await _runMigrationStep('v4 audit_logs & app_settings', () async {
+        await createAuditLogsTable(db);
         await db.execute('''
-          CREATE TABLE audit_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_name TEXT,
-            action TEXT NOT NULL,
-            data_type TEXT,
-            timestamp TEXT NOT NULL
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE app_settings (
+          CREATE TABLE IF NOT EXISTS app_settings (
             key TEXT PRIMARY KEY,
             value TEXT
           )
@@ -191,7 +286,11 @@ class DatabaseService {
           )
         ''');
 
-        await db.execute('ALTER TABLE audit_logs ADD COLUMN details TEXT');
+        final cols = await db.rawQuery("PRAGMA table_info(audit_logs)");
+        final colNames = cols.map((c) => c['name'] as String).toSet();
+        if (!colNames.contains('details')) {
+          await db.execute('ALTER TABLE audit_logs ADD COLUMN details TEXT');
+        }
       });
     }
 
@@ -418,10 +517,7 @@ class DatabaseService {
 
     if (oldVersion < 20 && newVersion >= 20) {
       await _runMigrationStep('v20 audit_logs timestamp index', () async {
-        final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'");
-        if (tables.isNotEmpty) {
-          await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
-        }
+        await createAuditLogsTable(db);
       }, isCritical: false);
     }
 
@@ -434,6 +530,8 @@ class DatabaseService {
 
           // Safely disable foreign key checks during table drop and replacement
           await db.execute('PRAGMA foreign_keys = OFF;');
+          await db.execute('PRAGMA defer_foreign_keys = ON;');
+          await db.execute('PRAGMA legacy_alter_table = ON;');
           try {
             // If age is already nullable or if patients table is in early intermediate migration state without file_no, handle dynamically
             final hasAge = colNames.contains('age');
@@ -443,8 +541,9 @@ class DatabaseService {
             final hasGender = colNames.contains('gender');
             final hasPhone = colNames.contains('phone');
 
+            await db.execute('DROP TABLE IF EXISTS patients_new;');
             await db.execute('''
-              CREATE TABLE IF NOT EXISTS patients_new (
+              CREATE TABLE patients_new (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 daily_id INTEGER NOT NULL,
                 file_no TEXT,
@@ -481,6 +580,8 @@ class DatabaseService {
             await db.execute('CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients (created_at);');
           } finally {
             // Always restore foreign key constraints and verify integrity
+            await db.execute('PRAGMA legacy_alter_table = OFF;');
+            await db.execute('PRAGMA defer_foreign_keys = OFF;');
             await db.execute('PRAGMA foreign_keys = ON;');
             final fkViolations = await db.rawQuery('PRAGMA foreign_key_check;');
             if (fkViolations.isNotEmpty) {
@@ -493,14 +594,66 @@ class DatabaseService {
 
     if (oldVersion < 22 && newVersion >= 22) {
       await _runMigrationStep('v22 uniqueness constraints on doctors and file_no', () async {
-        // Unique index on doctor names
-        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_doctor_name ON doctors(name);');
-        // Partial unique index on patient file_no (ignoring null or empty strings)
-        await db.execute('''
-          CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_patient_file_no 
-          ON patients(file_no) 
-          WHERE file_no IS NOT NULL AND TRIM(file_no) != '';
-        ''');
+        // 1. Doctor names uniqueness
+        try {
+          final dupDoctors = await db.rawQuery('''
+            SELECT name, COUNT(*) as cnt 
+            FROM doctors 
+            GROUP BY name 
+            HAVING COUNT(*) > 1
+          ''');
+          if (dupDoctors.isNotEmpty) {
+            final dupNames = dupDoctors.map((d) => "'${d['name']}' (${d['cnt']} records)").join(', ');
+            AppLog.warning(
+              '[DatabaseMigration WARNING] Cannot create unique index idx_unique_doctor_name: '
+              'Duplicate doctor names detected in database: $dupNames. '
+              'Unique constraint deferred until duplicates are resolved.'
+            );
+            await _recordMigrationWarning(
+              db,
+              dataType: 'Doctors',
+              details: 'تعذر تطبيق القيد الفريد لأسماء الأطباء لوجود أطباء مكررين بنفس الاسم: $dupNames',
+            );
+          } else {
+            await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_doctor_name ON doctors(name);');
+            AppLog.info('[DatabaseMigration] Successfully enforced unique index idx_unique_doctor_name.');
+          }
+        } catch (e) {
+          AppLog.warning('[DatabaseMigration] Failed to create unique index idx_unique_doctor_name: $e');
+        }
+
+        // 2. Patient file_no partial uniqueness (ignoring NULL or empty strings)
+        try {
+          final dupFiles = await db.rawQuery('''
+            SELECT file_no, COUNT(*) as cnt 
+            FROM patients 
+            WHERE file_no IS NOT NULL AND TRIM(file_no) != ''
+            GROUP BY file_no 
+            HAVING COUNT(*) > 1
+          ''');
+          if (dupFiles.isNotEmpty) {
+            final dupList = dupFiles.map((f) => "'${f['file_no']}' (${f['cnt']} records)").join(', ');
+            AppLog.warning(
+              '[DatabaseMigration WARNING] Cannot create unique index idx_unique_patient_file_no: '
+              'Duplicate patient file numbers detected in database: $dupList. '
+              'Unique constraint deferred until duplicates are resolved.'
+            );
+            await _recordMigrationWarning(
+              db,
+              dataType: 'Patients',
+              details: 'تعذر تطبيق القيد الفريد لأرقام ملفات المرضى لوجود أرقام مكررة: $dupList',
+            );
+          } else {
+            await db.execute('''
+              CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_patient_file_no 
+              ON patients(file_no) 
+              WHERE file_no IS NOT NULL AND TRIM(file_no) != '';
+            ''');
+            AppLog.info('[DatabaseMigration] Successfully enforced unique index idx_unique_patient_file_no.');
+          }
+        } catch (e) {
+          AppLog.warning('[DatabaseMigration] Failed to create unique index idx_unique_patient_file_no: $e');
+        }
       }, isCritical: false);
     }
   }
@@ -592,17 +745,7 @@ class DatabaseService {
     ''');
 
     // Audit Logs table
-    await db.execute('''
-      CREATE TABLE audit_logs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_name TEXT,
-        action TEXT NOT NULL,
-        data_type TEXT,
-        details TEXT,
-        timestamp TEXT NOT NULL
-      )
-    ''');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
+    await createAuditLogsTable(db);
 
     // App Settings table
     await db.execute('''

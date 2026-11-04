@@ -308,9 +308,18 @@ class InventoryScreenState extends State<InventoryScreen> {
               ),
             ],
             rows: _items.map((item) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
               Color rowColor = Colors.transparent;
-              if (item['status'] == 'Critical') rowColor = Colors.red.shade50;
-              if (item['status'] == 'Warning') rowColor = Colors.orange.shade50;
+              if (item['status'] == 'Critical') {
+                rowColor = isDark
+                    ? Colors.red.withValues(alpha: 0.18)
+                    : Colors.red.withValues(alpha: 0.08);
+              }
+              if (item['status'] == 'Warning') {
+                rowColor = isDark
+                    ? Colors.orange.withValues(alpha: 0.18)
+                    : Colors.orange.withValues(alpha: 0.08);
+              }
 
               return DataRow(
                 color: WidgetStateProperty.all(rowColor),
@@ -578,7 +587,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                               validator: (v) {
                                 if (v == null || v.trim().isEmpty) return 'مطلوب';
                                 final parsed = double.tryParse(v.trim());
-                                if (parsed == null || parsed <= 0) return 'يجب أن تكون قيمة موجبة أكبر من صفر';
+                                if (parsed == null || parsed < 0) return 'يجب أن تكون قيمة موجبة أو صفراً';
                                 return null;
                               },
                             ),
@@ -607,7 +616,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                               validator: (v) {
                                 if (v == null || v.trim().isEmpty) return 'مطلوب';
                                 final parsed = double.tryParse(v.trim());
-                                if (parsed == null || parsed <= 0) return 'يجب أن تكون قيمة موجبة أكبر من صفر';
+                                if (parsed == null || parsed < 0) return 'يجب أن تكون قيمة موجبة أو صفراً';
                                 return null;
                               },
                             ),
@@ -693,11 +702,21 @@ class InventoryScreenState extends State<InventoryScreen> {
                   context,
                   listen: false,
                 ).currentUser;
+                final parsedQty = double.tryParse(qtyController.text.trim());
+                final parsedThreshold =
+                    double.tryParse(thresholdController.text.trim());
+                if (parsedQty == null ||
+                    parsedQty < 0 ||
+                    parsedThreshold == null ||
+                    parsedThreshold < 0) {
+                  return;
+                }
+
                 final Map<String, dynamic> data = {
                   'item_name': nameController.text.trim(),
                   'category': selectedType,
-                  'quantity': double.parse(qtyController.text),
-                  'min_threshold': double.parse(thresholdController.text),
+                  'quantity': parsedQty,
+                  'min_threshold': parsedThreshold,
                   'unit': selectedUnit,
                   'expiry_date': expiryController.text.isEmpty
                       ? null
@@ -829,6 +848,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                 );
                 if (!dialogContext.mounted) return;
                 Navigator.pop(dialogContext);
+                if (!mounted) return;
                 _loadData();
               } catch (e) {
                 if (!dialogContext.mounted) return;

@@ -17,18 +17,20 @@ class InventoryService {
       throw ArgumentError('اسم المادة المخزنية مطلوب ولا يمكن أن يكون فارغاً');
     }
 
-    if (item.containsKey('quantity') && item['quantity'] != null) {
-      final qty = (item['quantity'] as num).toDouble();
-      if (qty < 0) {
-        throw ArgumentError('لا يمكن أن تكون كمية المادة المخزنية سالبة: $qty');
-      }
+    if (!item.containsKey('quantity') || item['quantity'] == null) {
+      throw ArgumentError('كمية المادة المخزنية مطلوبة ولا يمكن أن تكون فارغة');
+    }
+    final qty = (item['quantity'] as num).toDouble();
+    if (qty.isNaN || qty.isInfinite || qty < 0) {
+      throw ArgumentError('لا يمكن أن تكون كمية المادة المخزنية سالبة أو غير صحيحة: $qty');
     }
 
-    if (item.containsKey('min_threshold') && item['min_threshold'] != null) {
-      final threshold = (item['min_threshold'] as num).toDouble();
-      if (threshold < 0) {
-        throw ArgumentError('لا يمكن أن يكون حد التنبيه سالباً: $threshold');
-      }
+    if (!item.containsKey('min_threshold') || item['min_threshold'] == null) {
+      throw ArgumentError('حد التنبيه للمادة المخزنية مطلوب ولا يمكن أن يكون فارغاً');
+    }
+    final threshold = (item['min_threshold'] as num).toDouble();
+    if (threshold.isNaN || threshold.isInfinite || threshold < 0) {
+      throw ArgumentError('لا يمكن أن يكون حد التنبيه سالباً أو غير صحيح: $threshold');
     }
   }
 

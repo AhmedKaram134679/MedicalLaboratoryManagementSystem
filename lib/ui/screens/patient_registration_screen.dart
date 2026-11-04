@@ -1,8 +1,11 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/app_provider.dart';
 import '../../models/patient_model.dart';
 import '../../models/test_metadata_model.dart';
 import '../../utils/clinical_utils.dart';
+import '../../utils/arabic_utils.dart';
 import '../../services/patient_service.dart';
 import '../../services/test_service.dart';
 import 'package:printing/printing.dart';
@@ -186,11 +189,13 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    double discount = double.tryParse(_discountController.text) ?? 0;
-    double netTotal = max(_total - discount, 0);
-    double paid = double.tryParse(_paidController.text) ?? 0;
-    double remaining = max(netTotal - paid, 0);
-    double overpayment = max(paid - netTotal, 0);
+    final parsedDiscount = double.tryParse(_discountController.text.trim());
+    final discount = (parsedDiscount != null && parsedDiscount >= 0) ? parsedDiscount : 0.0;
+    final netTotal = max(_total - discount, 0.0);
+    final parsedPaid = double.tryParse(_paidController.text.trim());
+    final paid = (parsedPaid != null && parsedPaid >= 0) ? parsedPaid : 0.0;
+    final remaining = max(netTotal - paid, 0.0);
+    final overpayment = max(paid - netTotal, 0.0);
 
     return Scaffold(
       body: Padding(
@@ -309,6 +314,15 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                       prefixIcon: Icon(Icons.calendar_today),
                     ),
                     keyboardType: TextInputType.number,
+                    validator: (v) {
+                      if (v != null && v.trim().isNotEmpty) {
+                        final parsed = int.tryParse(v.trim());
+                        if (parsed == null || parsed < 0 || parsed > 150) {
+                          return 'يرجى إدخال سن صحيح (0 - 150)';
+                        }
+                      }
+                      return null;
+                    },
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -349,10 +363,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                     ),
                     isExpanded: true,
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('None')),
+                      const DropdownMenuItem(value: null, child: Text('لا يوجد')),
                       ..._doctors.map(
                         (d) =>
-                            DropdownMenuItem(value: d.id, child: Text(d.name)),
+                            DropdownMenuItem(value: d.id, child: Text(ArabicUtils.formatDoctorName(d.name))),
                       ),
                       const DropdownMenuItem(
                         value: -1,
@@ -360,7 +374,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                           children: [
                             Icon(Icons.add, size: 18),
                             SizedBox(width: 8),
-                            Text('Add New Doctor'),
+                            Text('إضافة طبيب جديد'),
                           ],
                         ),
                       ),
@@ -393,8 +407,9 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                           onPressed: () async {
                             if (_newDoctorController.text.isNotEmpty) {
                               final id = await DoctorService().addDoctor(
-                                _newDoctorController.text,
+                                ArabicUtils.formatDoctorName(_newDoctorController.text.trim()),
                               );
+                              if (!mounted) return;
                               _loadDoctors();
                               setState(() {
                                 _selectedDoctorId = id;
@@ -686,7 +701,17 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
       }
 
       final ageText = _ageController.text.trim();
-      final parsedAge = ageText.isNotEmpty ? int.tryParse(ageText) : null;
+      int? parsedAge;
+      if (ageText.isNotEmpty) {
+        parsedAge = int.tryParse(ageText);
+        if (parsedAge == null || parsedAge < 0 || parsedAge > 150) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('يرجى إدخال سن صحيح (0 - 150)')),
+          );
+          return;
+        }
+      }
 
       final patient = PatientModel(
         id: widget.editPatientId, // Keep ID if editing
@@ -703,12 +728,16 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         createdAt: DateTime.now(),
       );
 
+      final currentUsername = Provider.of<AppProvider>(context, listen: false).currentUser?.username;
+
       try {
         // Prepare tests for Sync
         List<Map<String, dynamic>> testsToSync = [];
 
-        double globalDiscount = double.tryParse(_discountController.text) ?? 0;
-        double globalPaid = double.tryParse(_paidController.text) ?? 0;
+        final parsedDiscount = double.tryParse(_discountController.text.trim());
+        final double globalDiscount = (parsedDiscount != null && parsedDiscount >= 0) ? parsedDiscount : 0.0;
+        final parsedPaid = double.tryParse(_paidController.text.trim());
+        final double globalPaid = (parsedPaid != null && parsedPaid >= 0) ? parsedPaid : 0.0;
 
         final validTests = _selectedTests.whereType<TestMetadataModel>().toList();
         final distributed = ClinicalUtils.distributeFinancials(
@@ -800,11 +829,12 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
 
         if (_isPrintingReceipt) {
           // Call print service
-          double globalDiscount =
-              double.tryParse(_discountController.text) ?? 0;
-          double globalPaid = double.tryParse(_paidController.text) ?? 0;
-          double netTotal = max(_total - globalDiscount, 0);
-          double remaining = max(netTotal - globalPaid, 0);
+          final parsedDiscount = double.tryParse(_discountController.text.trim());
+          final double globalDiscount = (parsedDiscount != null && parsedDiscount >= 0) ? parsedDiscount : 0.0;
+          final parsedPaid = double.tryParse(_paidController.text.trim());
+          final double globalPaid = (parsedPaid != null && parsedPaid >= 0) ? parsedPaid : 0.0;
+          double netTotal = max(_total - globalDiscount, 0.0);
+          double remaining = max(netTotal - globalPaid, 0.0);
 
           List<Map<String, dynamic>> receiptTests = [];
           for (var t in _selectedTests) {
@@ -837,6 +867,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
               remaining: remaining,
               referredDoctor: doctorName,
               updatedAt: persistedPatient.updatedAt,
+              userName: currentUsername,
             );
 
             await Printing.layoutPdf(

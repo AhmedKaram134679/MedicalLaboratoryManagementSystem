@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/statistics_service.dart';
+import '../../utils/arabic_utils.dart';
 import 'package:intl/intl.dart' as intl;
 
 class DashboardScreen extends StatefulWidget {
@@ -356,7 +357,9 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   p['id'].toString(),
                   p['name'],
                   p['test_count'].toString(),
-                  p['doctor_name'] ?? 'لا يوجد',
+                  p['doctor_name'] != null && p['doctor_name'].toString().isNotEmpty
+                      ? ArabicUtils.formatDoctorName(p['doctor_name'].toString())
+                      : 'لا يوجد',
                   _buildStatusChip(p['overall_status']),
                 ],
               )
@@ -529,7 +532,10 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                                 Expanded(
                                   child: Text(
                                     alert['message'],
-                                    style: const TextStyle(fontSize: 13),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Theme.of(context).colorScheme.onSurface,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -557,7 +563,11 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
           return const SizedBox();
         }
         final alerts = snapshot.data!;
-        final tickerText = alerts.map((a) => a['message']).join('   |   ');
+        final totalAlerts = alerts.length;
+        final displayAlerts = alerts.take(10).toList();
+        final hasMore = totalAlerts > 10;
+        final summaryBadge = hasMore ? '   [عرض 10 من $totalAlerts تنبيهاً]' : '';
+        final tickerText = displayAlerts.map((a) => a['message']).join('   |   ') + summaryBadge;
 
         return Container(
           height: 40,

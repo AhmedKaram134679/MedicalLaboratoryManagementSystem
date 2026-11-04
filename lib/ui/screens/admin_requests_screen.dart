@@ -126,6 +126,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       SnackBar(content: Text(l10n.passwordResetSuccess)),
                     );
                   } catch (e) {
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
                     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/report_model.dart';
+import '../../utils/arabic_utils.dart';
 
 class ReportFilterBar extends StatefulWidget {
   final Function(
@@ -147,7 +148,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                             ...widget.doctors.map(
                               (d) => DropdownMenuItem(
                                 value: d['id'] as int,
-                                child: Text(d['name']),
+                                child: Text(ArabicUtils.formatDoctorName(d['name'])),
                               ),
                             ),
                           ],

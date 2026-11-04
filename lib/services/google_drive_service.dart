@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' hide Hmac;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:googleapis_auth/auth_io.dart';
@@ -25,8 +27,7 @@ class GoogleDriveService {
 
   final _scopes = [drive.DriveApi.driveFileScope];
 
-  // Secure encryption key derivation for vault encryption at rest
-  // Derives 256-bit encryption key and 256-bit HMAC key for authenticated encryption at rest
+  // Secure encryption key derivation for legacy vault v2 decryption
   static List<int> get _derivedEncryptionKey {
     return sha256.convert(utf8.encode('MLMS_GDrive_Secret_Vault_Key_2026!')).bytes;
   }
@@ -35,54 +36,118 @@ class GoogleDriveService {
     return sha256.convert(utf8.encode('MLMS_GDrive_Secret_HMAC_Key_2026!')).bytes;
   }
 
-  // Cryptographic Vault Specification:
-  // Custom Authenticated Block Cipher (CBC-mode construction with PKCS#7 padding and HMAC-SHA256 Encrypt-then-MAC).
-  // Uses a 256-bit derived encryption key (derived via SHA-256) and a distinct 256-bit HMAC key for integrity verification.
-  // Generates a cryptographically secure 16-byte random IV per encryption operation to prevent replay and pattern attacks.
-  String _encryptString(String input) {
+  static const String _vaultMasterKeyStorageKey = 'mlms_gdrive_vault_master_key_v3';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static List<int>? _mockInstallationKey;
+  static List<int>? _cachedInstallationKey;
+
+  /// Override or reset the installation vault key (useful in unit testing)
+  static void setMockInstallationKey(List<int>? key) {
+    _mockInstallationKey = key;
+  }
+
+  /// Retrieve or generate an authentic 256-bit randomized installation master key via FlutterSecureStorage
+  static Future<List<int>> getOrCreateInstallationKey() async {
+    if (_mockInstallationKey != null) return _mockInstallationKey!;
+    if (_cachedInstallationKey != null) return _cachedInstallationKey!;
+    try {
+      final storedHex = await _secureStorage.read(
+        key: _vaultMasterKeyStorageKey,
+        wOptions: const WindowsOptions(),
+        aOptions: const AndroidOptions(),
+      );
+      if (storedHex != null && storedHex.length == 64) {
+        final bytes = <int>[];
+        for (int i = 0; i < storedHex.length; i += 2) {
+          bytes.add(int.parse(storedHex.substring(i, i + 2), radix: 16));
+        }
+        _cachedInstallationKey = bytes;
+        return bytes;
+      }
+    } catch (e) {
+      AppLog.warning('FlutterSecureStorage read exception: $e');
+    }
+
+    final rng = Random.secure();
+    final keyBytes = List<int>.generate(32, (_) => rng.nextInt(256));
+    final keyHex = keyBytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+    try {
+      await _secureStorage.write(
+        key: _vaultMasterKeyStorageKey,
+        value: keyHex,
+        wOptions: const WindowsOptions(),
+        aOptions: const AndroidOptions(),
+      );
+    } catch (e) {
+      AppLog.warning('FlutterSecureStorage write exception (cached in memory): $e');
+    }
+    _cachedInstallationKey = keyBytes;
+    return keyBytes;
+  }
+
+  /// Encrypt plaintext using AES-GCM 256-bit authenticated cipher (`enc_v3`).
+  /// Nonce (12 bytes) + 16-byte MAC authentication tag + ciphertext.
+  static Future<String> encryptString(String input, {List<int>? customKey}) async {
     if (input.isEmpty) return '';
     try {
-      final key = _derivedEncryptionKey;
-      // Generate cryptographically secure random 16-byte IV
-      final rng = Random.secure();
-      final iv = List<int>.generate(16, (_) => rng.nextInt(256));
-
-      // PKCS7 padding to 16 bytes
-      final rawBytes = utf8.encode(input);
-      final padLength = 16 - (rawBytes.length % 16);
-      final padded = List<int>.from(rawBytes)..addAll(List.filled(padLength, padLength));
-
-      // Block cipher round per 16-byte block
-      final encryptedBytes = <int>[];
-      List<int> previousBlock = iv;
-      for (int i = 0; i < padded.length; i += 16) {
-        final block = padded.sublist(i, i + 16);
-        final xored = List<int>.generate(16, (j) => block[j] ^ previousBlock[j] ^ key[j % key.length]);
-        encryptedBytes.addAll(xored);
-        previousBlock = xored;
-      }
-
-      // Compute HMAC-SHA256 tag over (IV + Ciphertext)
-      final payload = <int>[...iv, ...encryptedBytes];
-      final hmac = Hmac(sha256, _derivedHmacKey);
-      final digest = hmac.convert(payload);
-
-      final combined = <int>[...digest.bytes, ...payload];
-      return 'enc_v2:${base64Encode(combined)}';
+      final keyBytes = customKey ?? await getOrCreateInstallationKey();
+      final algorithm = AesGcm.with256bits();
+      final secretKey = SecretKey(keyBytes);
+      final secretBox = await algorithm.encrypt(
+        utf8.encode(input),
+        secretKey: secretKey,
+      );
+      final combined = <int>[
+        ...secretBox.nonce,
+        ...secretBox.mac.bytes,
+        ...secretBox.cipherText,
+      ];
+      return 'enc_v3:${base64Encode(combined)}';
     } catch (e) {
-      AppLog.error('Error in GoogleDriveService._encryptString: $e');
+      AppLog.error('Error in GoogleDriveService.encryptString: $e');
       throw StateError('Encryption failure in GoogleDriveService: $e');
     }
   }
 
-  String? _decryptString(String input) {
+  /// Decrypt ciphertext supporting enc_v3 (AES-GCM), enc_v2 (CBC+HMAC legacy),
+  /// with explicit exceptions for legacy XOR tokens.
+  static Future<String?> decryptString(String input, {List<int>? customKey}) async {
     if (input.isEmpty) return null;
     try {
+      if (input.startsWith('enc_v3:')) {
+        final rawBase64 = input.substring(7);
+        final combined = base64Decode(rawBase64);
+        if (combined.length < 28) {
+          AppLog.warning('GoogleDriveService.decryptString: Invalid AES-GCM ciphertext length');
+          return null;
+        }
+
+        final nonce = combined.sublist(0, 12);
+        final macBytes = combined.sublist(12, 28);
+        final ciphertext = combined.sublist(28);
+
+        final keyBytes = customKey ?? await getOrCreateInstallationKey();
+        final algorithm = AesGcm.with256bits();
+        final secretKey = SecretKey(keyBytes);
+        final secretBox = SecretBox(
+          ciphertext,
+          nonce: nonce,
+          mac: Mac(macBytes),
+        );
+
+        final decrypted = await algorithm.decrypt(
+          secretBox,
+          secretKey: secretKey,
+        );
+        return utf8.decode(decrypted);
+      }
+
       if (input.startsWith('enc_v2:')) {
         final rawBase64 = input.substring(7);
         final combined = base64Decode(rawBase64);
         if (combined.length < 48) {
-          AppLog.warning('GoogleDriveService._decryptString: Invalid ciphertext length');
+          AppLog.warning('GoogleDriveService.decryptString: Invalid ciphertext length');
           return null;
         }
 
@@ -97,7 +162,7 @@ class GoogleDriveService {
           diff |= tag[i] ^ computedDigest.bytes[i];
         }
         if (diff != 0) {
-          AppLog.warning('HMAC authentication failure in GoogleDriveService._decryptString: Data tampering detected');
+          AppLog.warning('HMAC authentication failure in GoogleDriveService.decryptString: Data tampering detected');
           return null;
         }
 
@@ -140,9 +205,16 @@ class GoogleDriveService {
         dataType: 'SecurityAudit',
       );
       throw const InvalidVaultFormatException();
+    } on SecretBoxAuthenticationError catch (e) {
+      AppLog.warning('AES-GCM authentication failure in GoogleDriveService.decryptString: Data tampering detected: $e');
+      AuditService().logAction(
+        action: 'تحذير أمني: فشل التحقق من صحة بيانات Google Drive المشفرة بـ AES-GCM (اكتشاف تلاعب)',
+        dataType: 'SecurityAudit',
+      );
+      return null;
     } catch (e) {
       if (e is GDriveVaultException || e is FormatException) rethrow;
-      AppLog.error('Error in GoogleDriveService._decryptString: $e');
+      AppLog.error('Error in GoogleDriveService.decryptString: $e');
       AuditService().logAction(
         action: 'فشل فك تشفير بيانات اعتماد Google Drive: $e',
         dataType: 'SecurityAudit',
@@ -175,7 +247,15 @@ class GoogleDriveService {
       final content = await file.readAsString();
       final Map<String, dynamic> data = jsonDecode(content);
       if (data.containsKey(key)) {
-        return _decryptString(data[key].toString());
+        final rawEncrypted = data[key].toString();
+        final decrypted = await decryptString(rawEncrypted);
+        // Transparent migration: if stored format was enc_v2, upgrade in place to enc_v3
+        if (rawEncrypted.startsWith('enc_v2:') && decrypted != null && decrypted.isNotEmpty) {
+          AppLog.info('Migrating Google Drive credential "$key" from enc_v2 to authenticated AES-GCM enc_v3');
+          data[key] = await encryptString(decrypted);
+          await file.writeAsString(jsonEncode(data));
+        }
+        return decrypted;
       }
       final legacyVal = await _settingsService.getSetting(key);
       if (legacyVal != null && legacyVal.isNotEmpty) {
@@ -201,7 +281,7 @@ class GoogleDriveService {
           AppLog.warning('Error reading secure storage file JSON: $e');
         }
       }
-      data[key] = _encryptString(value);
+      data[key] = await encryptString(value);
       await file.writeAsString(jsonEncode(data));
 
       // Verify that vault file exists and contains the saved key before purging from plaintext app_settings

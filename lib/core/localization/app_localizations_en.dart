@@ -198,6 +198,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportExcel => 'Export Excel';
 
   @override
+  String get exportCsv => 'Export CSV';
+
+  @override
   String get startDate => 'Start Date';
 
   @override
@@ -237,17 +240,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get error => 'Error';
 
   @override
-  String get weakDeficiency => 'Weak Deficiency';
+  String get todayPatients => 'Today\'s Patients';
 
   @override
-  String get moderateDeficiency => 'Moderate Deficiency';
+  String get todayTests => 'Today\'s Tests';
 
   @override
-  String get preferredLevel => 'Preferred Level';
+  String get pendingResults => 'Pending Results';
 
   @override
-  String get toxicity => 'Toxicity';
+  String get todayRevenue => 'Today\'s Revenue';
 
   @override
-  String get casts => 'Casts';
+  String get todayDebts => 'Today\'s Debts';
+
+  @override
+  String get doctorName => 'Doctor Name';
+
+  @override
+  String get referredDoctor => 'Referred Doctor';
+
+  @override
+  String get financialSummary => 'Financial Summary';
+
+  @override
+  String get summaryReport => 'Summary Report';
+
+  @override
+  String get addNewDoctor => 'Add New Doctor';
+
+  @override
+  String get editDoctor => 'Edit Doctor';
+
+  @override
+  String get allDoctors => 'All Doctors';
 }

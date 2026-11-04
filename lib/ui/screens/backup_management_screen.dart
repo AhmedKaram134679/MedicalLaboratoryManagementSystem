@@ -216,11 +216,12 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         },
       );
     } catch (e) {
-      if (mounted) {
+      if (mounted && e is! DatabaseIntegrityException) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red),
         );
       }
+      rethrow;
     } finally {
       if (mounted && Navigator.canPop(context)) {
         Navigator.pop(context);
@@ -272,11 +273,11 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
   Widget _buildConnectionStatus() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = _isConnected
-        ? (isDark ? Colors.green.withValues(alpha: 0.15) : Colors.green.shade50)
-        : (isDark ? Colors.orange.withValues(alpha: 0.15) : Colors.orange.shade50);
+        ? (isDark ? Colors.green.withValues(alpha: 0.15) : Colors.green.withValues(alpha: 0.1))
+        : (isDark ? Colors.orange.withValues(alpha: 0.15) : Colors.orange.withValues(alpha: 0.1));
     final cardBorder = _isConnected
-        ? (isDark ? Colors.green.withValues(alpha: 0.4) : Colors.green.shade200)
-        : (isDark ? Colors.orange.withValues(alpha: 0.4) : Colors.orange.shade200);
+        ? (isDark ? Colors.green.withValues(alpha: 0.4) : Colors.green.withValues(alpha: 0.3))
+        : (isDark ? Colors.orange.withValues(alpha: 0.4) : Colors.orange.withValues(alpha: 0.3));
 
     return Card(
       color: cardBg,
@@ -653,11 +654,103 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
 
     if (confirm == true) {
       if (!mounted) return;
-      _showProgressDialog('جاري استعادة البيانات', (p, s) async {
-        s('جاري التحميل من Google Drive...');
-        await _backupService.restoreFromGDrive(file.id!, onProgress: p);
-        s('تمت الاستعادة بنجاح. يرجى إعادة تشغيل التطبيق.');
-      });
+      try {
+        await _showProgressDialog('جاري استعادة البيانات', (p, s) async {
+          s('جاري التحميل من Google Drive...');
+          await _backupService.restoreFromGDrive(file.id!, onProgress: p);
+          s('تمت الاستعادة بنجاح. يرجى إعادة تشغيل التطبيق.');
+        });
+      } on DatabaseIntegrityException catch (e) {
+        if (!mounted) return;
+        await _showIntegrityFailureDialog(e);
+      } catch (e) {
+        // General errors already notified in _showProgressDialog
+      }
+    }
+  }
+
+  Future<void> _showIntegrityFailureDialog(DatabaseIntegrityException exception) async {
+    final rollback = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
+        title: const Text('تحذير: فشل فحص سلامة قاعدة البيانات المستعادة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'تم استرجاع ملف قاعدة البيانات ولكن عند التحقق من سلامة الجداول (PRAGMA integrity_check) تم اكتشاف أخطاء تلف.',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Builder(
+              builder: (ctx) {
+                final isDark = Theme.of(ctx).brightness == Brightness.dark;
+                return Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.red.withValues(alpha: 0.15) : Colors.red.withValues(alpha: 0.08),
+                    border: Border.all(color: isDark ? Colors.red.withValues(alpha: 0.4) : Colors.red.withValues(alpha: 0.3)),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'التفاصيل: ${exception.details}',
+                    style: TextStyle(color: isDark ? Colors.red.shade200 : Colors.red.shade900, fontSize: 12),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'لحماية بيانات المعمل، تم الاحتفاظ بنسخة تراجعية كاملة من قاعدة بياناتك السابقة في:\n${exception.backupPath}',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'يوصى بشدة بالتراجع فوراً واستعادة نسختك السابقة لتجنب فقدان البيانات أو تعطل النظام.',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء والاحتفاظ بالملف الحالي'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.undo),
+            label: const Text('تراجع واستعادة النسخة السابقة (.bak) الآن'),
+          ),
+        ],
+      ),
+    );
+
+    if (rollback == true && mounted) {
+      try {
+        await _backupService.revertToRollbackCopy();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم استرجاع النسخة السابقة بنجاح. يرجى إعادة تشغيل التطبيق.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } catch (err) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل التراجع: $err'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 

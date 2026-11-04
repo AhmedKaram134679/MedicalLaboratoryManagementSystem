@@ -4,6 +4,21 @@ import 'database_service.dart';
 class SettingsService {
   final DatabaseService _dbService = DatabaseService();
 
+  // Unified canonical setting keys
+  static const String keyLabName = 'lab_name';
+  static const String keyLabPhone = 'lab_phone';
+  static const String keyLabAddress = 'lab_address';
+  static const String keyLabLogoPath = 'lab_logo_path';
+  static const String keyReceiptBackgroundPath = 'receipt_background_path';
+  static const String keyReportHeaderPath = 'report_header_path';
+  static const String keyReportFooterPath = 'report_footer_path';
+  static const String keyReportIncludeInfo = 'report_include_info';
+  static const String keyReportPosLabName = 'report_pos_lab_name';
+  static const String keyReportPosLabAddress = 'report_pos_lab_address';
+  static const String keyReportPosLabPhone = 'report_pos_lab_phone';
+  static const String keyReportPosLabLogo = 'report_pos_lab_logo';
+  static const String keyUsePreprintedLetterhead = 'use_preprinted_letterhead';
+
   Future<void> saveSetting(String key, String value) async {
     final db = await _dbService.database;
     await db.insert('app_settings', {
@@ -24,32 +39,120 @@ class SettingsService {
   }
 
   // Helper getters for specific settings
-  Future<String?> getLabName() => getSetting('lab_name');
-  Future<String?> getLabPhone() => getSetting('lab_phone');
-  Future<String?> getLabAddress() => getSetting('lab_address');
-  Future<String?> getLabLogoPath() => getSetting('lab_logo_path');
+  Future<String?> getLabName() => getSetting(keyLabName);
+  Future<String?> getLabPhone() => getSetting(keyLabPhone);
+  Future<String?> getLabAddress() => getSetting(keyLabAddress);
+  Future<String?> getLabLogoPath() => getSetting(keyLabLogoPath);
   Future<String?> getReceiptBackgroundPath() =>
-      getSetting('receipt_background_path');
-  Future<String?> getReportHeaderPath() => getSetting('report_header_path');
-  Future<String?> getReportFooterPath() => getSetting('report_footer_path');
+      getSetting(keyReceiptBackgroundPath);
+  Future<String?> getReportHeaderPath() => getSetting(keyReportHeaderPath);
+  Future<String?> getReportFooterPath() => getSetting(keyReportFooterPath);
 
   // Report Customization
   Future<bool> getReportIncludeInfo() async {
-    final val = await getSetting('report_include_info');
-    return val == 'true';
+    final val = await getSetting(keyReportIncludeInfo);
+    return val != 'false'; // default to true
   }
 
   Future<String> getReportPosLabName() async =>
-      await getSetting('report_pos_lab_name') ?? 'top_right';
+      await getSetting(keyReportPosLabName) ?? 'top_right';
   Future<String> getReportPosLabAddress() async =>
-      await getSetting('report_pos_lab_address') ?? 'top_center';
+      await getSetting(keyReportPosLabAddress) ?? 'top_center';
   Future<String> getReportPosLabPhone() async =>
-      await getSetting('report_pos_lab_phone') ?? 'top_left';
+      await getSetting(keyReportPosLabPhone) ?? 'top_left';
   Future<String> getReportPosLabLogo() async =>
-      await getSetting('report_pos_lab_logo') ?? 'top_left';
+      await getSetting(keyReportPosLabLogo) ?? 'top_left';
 
   Future<bool> getUsePreprintedLetterhead() async {
-    final val = await getSetting('use_preprinted_letterhead');
+    final val = await getSetting(keyUsePreprintedLetterhead);
     return val == 'true';
+  }
+
+  /// Retrieves the unified laboratory configuration profile map.
+  /// Supports both canonical keys and legacy/shorthand aliases to prevent null lookups.
+  Future<Map<String, dynamic>> getLabProfile() async {
+    final values = await Future.wait([
+      getLabName(),
+      getLabPhone(),
+      getLabAddress(),
+      getLabLogoPath(),
+      getReportIncludeInfo(),
+      getReportPosLabName(),
+      getReportPosLabAddress(),
+      getReportPosLabPhone(),
+      getReportPosLabLogo(),
+      getUsePreprintedLetterhead(),
+    ]);
+
+    final labName = values[0] as String?;
+    final labPhone = values[1] as String?;
+    final labAddress = values[2] as String?;
+    final labLogo = values[3] as String?;
+    final includeInfo = values[4] as bool;
+    final posName = values[5] as String;
+    final posAddress = values[6] as String;
+    final posPhone = values[7] as String;
+    final posLogo = values[8] as String;
+    final usePreprinted = values[9] as bool;
+
+    return {
+      // Canonical keys
+      keyLabName: labName,
+      keyLabPhone: labPhone,
+      keyLabAddress: labAddress,
+      keyLabLogoPath: labLogo,
+      keyReportIncludeInfo: includeInfo,
+      keyReportPosLabName: posName,
+      keyReportPosLabAddress: posAddress,
+      keyReportPosLabPhone: posPhone,
+      keyReportPosLabLogo: posLogo,
+      keyUsePreprintedLetterhead: usePreprinted,
+
+      // Shorthand/legacy aliases
+      'name': labName,
+      'phone': labPhone,
+      'address': labAddress,
+      'logo': labLogo,
+      'include_info': includeInfo,
+      'pos_name': posName,
+      'pos_address': posAddress,
+      'pos_phone': posPhone,
+      'pos_logo': posLogo,
+    };
+  }
+
+  /// Atomically saves laboratory configuration profile parameters
+  /// without wiping existing values if omitted or null.
+  Future<void> saveLabProfile({
+    String? name,
+    String? phone,
+    String? address,
+    String? logoPath,
+    bool? includeInfo,
+    bool? usePreprintedLetterhead,
+    String? posName,
+    String? posAddress,
+    String? posPhone,
+    String? posLogo,
+  }) async {
+    if (name != null) await saveSetting(keyLabName, name);
+    if (phone != null) await saveSetting(keyLabPhone, phone);
+    if (address != null) await saveSetting(keyLabAddress, address);
+    if (logoPath != null) await saveSetting(keyLabLogoPath, logoPath);
+    if (includeInfo != null) {
+      await saveSetting(keyReportIncludeInfo, includeInfo.toString());
+    }
+    if (usePreprintedLetterhead != null) {
+      await saveSetting(
+        keyUsePreprintedLetterhead,
+        usePreprintedLetterhead.toString(),
+      );
+    }
+    if (posName != null) await saveSetting(keyReportPosLabName, posName);
+    if (posAddress != null) {
+      await saveSetting(keyReportPosLabAddress, posAddress);
+    }
+    if (posPhone != null) await saveSetting(keyReportPosLabPhone, posPhone);
+    if (posLogo != null) await saveSetting(keyReportPosLabLogo, posLogo);
   }
 }
