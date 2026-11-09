@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../core/localization/app_localizations.dart';
 import 'database_service.dart';
 import 'google_drive_service.dart';
 import 'settings_service.dart';
@@ -41,11 +43,12 @@ class BackupService {
     Function(double)? onProgress,
     Function(String)? onStatus,
     String triggerType = 'manual',
+    AppLocalizations? l10n,
   }) async {
     String? error;
     String? folderId;
     try {
-      onStatus?.call('Checking connection...');
+      onStatus?.call(l10n?.checkingConnection ?? 'Checking connection...');
       if (!await _gDriveService.isConnected()) {
         throw Exception('Google Drive is not authenticated or connected.');
       }
@@ -55,7 +58,7 @@ class BackupService {
         throw Exception('Google Drive backup folder has not been selected in Settings.');
       }
 
-      onStatus?.call('Creating local backup...');
+      onStatus?.call(l10n?.creatingLocalBackup ?? 'Creating local backup...');
       final tempDir = await getTemporaryDirectory();
       final timestamp = DateFormat(
         'yyyy-MM-dd_HH-mm-ss',
@@ -66,7 +69,7 @@ class BackupService {
       final localFile = await createLocalBackup(tempPath);
       onProgress?.call(0.1);
 
-      onStatus?.call('Uploading to Google Drive...');
+      onStatus?.call(l10n?.uploadingToDrive ?? 'Uploading to Google Drive...');
       await _gDriveService.uploadFile(
         file: localFile,
         remoteName: fileName,
@@ -82,7 +85,7 @@ class BackupService {
       await _settingsService.saveSetting('last_backup_at', nowIso);
       await _settingsService.saveSetting('last_backup_attempt_at', nowIso);
       await _settingsService.saveSetting('backup_failure_count', '0');
-      onStatus?.call('Backup completed successfully.');
+      onStatus?.call(l10n?.backupCompletedSuccessfully ?? 'Backup completed successfully.');
       await _logBackupAttempt(
         'success',
         triggerType: triggerType,
@@ -120,23 +123,64 @@ class BackupService {
     final tempDir = await getTemporaryDirectory();
     final tempPath = p.join(tempDir.path, 'restore_temp.db');
 
-    // 1. Download
-    await _gDriveService.downloadFile(
-      fileId: fileId,
-      localPath: tempPath,
-      onProgress: (p) => onProgress?.call(p * 0.8),
-    );
+    try {
+      // 1. Download
+      await _gDriveService.downloadFile(
+        fileId: fileId,
+        localPath: tempPath,
+        onProgress: (p) => onProgress?.call(p * 0.7),
+      );
 
-    // 2. Restore local
-    await restoreBackup(tempPath);
-    onProgress?.call(1.0);
+      // 2. Pre-restore database integrity verification on temporary copy prior to overwriting live database
+      await verifyFileIntegrity(tempPath);
+      onProgress?.call(0.85);
 
-    // 3. Cleanup
-    File temp = File(tempPath);
-    if (await temp.exists()) await temp.delete();
+      // 3. Restore verified database
+      await restoreBackup(tempPath);
+      onProgress?.call(1.0);
+    } finally {
+      // 4. Cleanup temporary copy
+      File temp = File(tempPath);
+      if (await temp.exists()) await temp.delete();
+    }
   }
 
-  Future<void> restoreBackup(String sourcePath) async {
+  /// Verifies database integrity on a SQLite file using PRAGMA integrity_check.
+  /// Throws [DatabaseIntegrityException] if the file fails integrity check or cannot be opened.
+  static Future<void> verifyFileIntegrity(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) {
+      throw DatabaseIntegrityException(filePath, 'File does not exist: $filePath');
+    }
+
+    final bytes = await file.openRead(0, 16).first;
+    final headerStr = String.fromCharCodes(bytes);
+    if (!headerStr.startsWith('SQLite format 3')) {
+      throw DatabaseIntegrityException(filePath, 'Invalid backup file: Not a valid SQLite database header.');
+    }
+
+    Database? db;
+    try {
+      db = await databaseFactoryFfi.openDatabase(
+        filePath,
+        options: OpenDatabaseOptions(readOnly: true),
+      );
+      final integrityCheck = await db.rawQuery('PRAGMA integrity_check');
+      if (integrityCheck.isEmpty ||
+          integrityCheck.first.values.first.toString().toLowerCase() != 'ok') {
+        throw DatabaseIntegrityException(filePath, 'PRAGMA integrity_check failed: $integrityCheck');
+      }
+    } catch (e) {
+      if (e is DatabaseIntegrityException) rethrow;
+      throw DatabaseIntegrityException(filePath, 'Integrity check error: $e');
+    } finally {
+      if (db != null && db.isOpen) {
+        await db.close();
+      }
+    }
+  }
+
+  Future<void> restoreBackup(String sourcePath, {bool verifyPreRestore = false}) async {
     final src = File(sourcePath);
     if (!await src.exists()) {
       throw Exception('Backup file does not exist: $sourcePath');
@@ -147,6 +191,11 @@ class BackupService {
     final headerStr = String.fromCharCodes(bytes);
     if (!headerStr.startsWith('SQLite format 3')) {
       throw Exception('Invalid backup file: Not a valid SQLite database.');
+    }
+
+    // Pre-restore integrity check if explicitly requested
+    if (verifyPreRestore) {
+      await verifyFileIntegrity(sourcePath);
     }
 
     final db = await _dbService.database;
@@ -346,10 +395,12 @@ class BackupService {
             await _settingsService.getSetting('backup_day_of_week') ?? '1',
           ) ??
           1;
-      final dayOfMonth = int.tryParse(
+      final rawDayOfMonth = int.tryParse(
             await _settingsService.getSetting('backup_day_of_month') ?? '1',
           ) ??
           1;
+      // Constrain monthly backup day to valid calendar boundaries [1, 28] to prevent silent skipping bugs on shorter months (e.g. February)
+      final dayOfMonth = rawDayOfMonth.clamp(1, 28);
       final month = int.tryParse(
             await _settingsService.getSetting('backup_month') ?? '0',
           ) ??
@@ -422,6 +473,15 @@ class BackupService {
     }
   }
 
+  DateTime calculateLastScheduledOccurrence(
+    DateTime now,
+    String frequency,
+    String timeStr,
+    int dayOfWeek,
+    int dayOfMonth,
+    int month,
+  ) => _calculateLastScheduledOccurrence(now, frequency, timeStr, dayOfWeek, dayOfMonth, month);
+
   DateTime _calculateLastScheduledOccurrence(
     DateTime now,
     String frequency,
@@ -458,19 +518,21 @@ class BackupService {
       }
       return lastOccurrenceDay;
     } else if (frequency == 'Monthly') {
-      DateTime target = DateTime(now.year, now.month, dayOfMonth, hour, minute);
+      // Clamp day of month to days 1–28 to eliminate date-skipping anomalies on shorter months (February and 30-day months)
+      final validDay = dayOfMonth.clamp(1, 28);
+      DateTime target = DateTime(now.year, now.month, validDay, hour, minute);
 
       if (month != 0) {
         // Annual backup for a specific month
-        target = DateTime(now.year, month, dayOfMonth, hour, minute);
+        target = DateTime(now.year, month, validDay, hour, minute);
         if (now.isBefore(target)) {
-          target = DateTime(now.year - 1, month, dayOfMonth, hour, minute);
+          target = DateTime(now.year - 1, month, validDay, hour, minute);
         }
       } else {
         // Every month
         if (now.isBefore(target)) {
           // DateTime handles month overflow (e.g., month 0 becomes December of previous year)
-          target = DateTime(now.year, now.month - 1, dayOfMonth, hour, minute);
+          target = DateTime(now.year, now.month - 1, validDay, hour, minute);
         }
       }
       return target;

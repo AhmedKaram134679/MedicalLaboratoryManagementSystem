@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../models/report_model.dart';
 
 class ReportCard extends StatelessWidget {
@@ -20,6 +21,7 @@ class ReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Card(
       elevation: 2, // Slight elevation for depth
       margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
@@ -78,7 +80,7 @@ class ReportCard extends StatelessWidget {
                   ),
 
                   // Status Badge
-                  _buildStatusBadge(report.status),
+                  _buildStatusBadge(report.status, l10n),
                 ],
               ),
               const SizedBox(height: 16),
@@ -95,7 +97,10 @@ class ReportCard extends StatelessWidget {
                   ),
                   _buildMetaInfo(Icons.person_outline, report.generatedBy),
                   if (report.itemCount > 0)
-                    _buildMetaInfo(Icons.list_alt, '${report.itemCount} عنصر'),
+                    _buildMetaInfo(
+                      Icons.list_alt,
+                      l10n != null ? l10n.items(report.itemCount) : '${report.itemCount} عنصر',
+                    ),
                 ],
               ),
 
@@ -109,21 +114,21 @@ class ReportCard extends StatelessWidget {
                       IconButton(
                         icon: const Icon(Icons.print_outlined, size: 20),
                         color: Colors.blueGrey,
-                        tooltip: 'طباعة',
+                        tooltip: l10n?.print ?? 'طباعة',
                         onPressed: onPrint,
                       ),
                     if (onEdit != null && report.status == ReportStatus.draft)
                       IconButton(
                         icon: const Icon(Icons.edit_outlined, size: 20),
                         color: Colors.blue,
-                        tooltip: 'تعديل',
+                        tooltip: l10n?.edit ?? 'تعديل',
                         onPressed: onEdit,
                       ),
                     if (onDelete != null && report.status == ReportStatus.draft)
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 20),
                         color: Colors.red,
-                        tooltip: 'حذف',
+                        tooltip: l10n?.delete ?? 'حذف',
                         onPressed: onDelete,
                       ),
                   ],
@@ -136,25 +141,25 @@ class ReportCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusBadge(ReportStatus status) {
+  Widget _buildStatusBadge(ReportStatus status, [AppLocalizations? l10n]) {
     Color color;
     String text;
     switch (status) {
       case ReportStatus.draft:
         color = Colors.orange;
-        text = 'مسودة';
+        text = l10n?.draft ?? 'مسودة';
         break;
       case ReportStatus.ready:
         color = Colors.blue;
-        text = 'جاهز';
+        text = l10n?.ready ?? 'جاهز';
         break;
       case ReportStatus.approved:
         color = Colors.green;
-        text = 'معتمد';
+        text = l10n?.approved ?? 'معتمد';
         break;
       case ReportStatus.rejected:
         color = Colors.red;
-        text = 'مرفوض';
+        text = l10n?.rejected ?? 'مرفوض';
         break;
     }
 

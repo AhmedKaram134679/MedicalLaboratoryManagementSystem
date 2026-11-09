@@ -1,48 +1,45 @@
+import 'audit_service.dart';
 import 'database_service.dart';
+import 'app_log.dart';
 
 class StatisticsService {
   final DatabaseService _dbService = DatabaseService();
 
   Future<Map<String, dynamic>> getDashboardStats() async {
     final db = await _dbService.database;
-    String today = DateTime.now().toIso8601String().split('T')[0];
+    final now = DateTime.now();
+    final String startBound = DateTime(now.year, now.month, now.day).toIso8601String().split('T')[0];
+    final String endBound = DateTime(now.year, now.month, now.day).add(const Duration(days: 1)).toIso8601String().split('T')[0];
 
-    // Patients today
+    // Consolidated single round-trip query for patient_tests: tests today, financial today, and pending count
+    final ptCombined = await db.rawQuery(
+      '''
+      SELECT 
+        COUNT(CASE WHEN created_at >= ? AND created_at < ? THEN 1 END) as tests_count,
+        SUM(CASE WHEN created_at >= ? AND created_at < ? THEN paid ELSE 0 END) as total_paid,
+        SUM(CASE WHEN created_at >= ? AND created_at < ? AND (total_price - discount - paid) > 0 
+                 THEN (total_price - discount - paid) ELSE 0 END) as total_remaining,
+        COUNT(CASE WHEN status IN ('Pending', 'Draft', 'Completed') THEN 1 END) as pending_count
+      FROM patient_tests
+      ''',
+      [startBound, endBound, startBound, endBound, startBound, endBound],
+    );
+
+    // Patients today query using index-friendly range comparison
     final patientsResult = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM patients WHERE created_at LIKE ?',
-      ['$today%'],
+      'SELECT COUNT(*) as count FROM patients WHERE created_at >= ? AND created_at < ?',
+      [startBound, endBound],
     );
+
     int patientsCount = patientsResult.first['count'] as int? ?? 0;
-
-    // Registered tests today
-    final testsResult = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM patient_tests WHERE created_at LIKE ?',
-      ['$today%'],
-    );
-    int testsCount = testsResult.first['count'] as int? ?? 0;
-
-    // Financials
-    final financialResult = await db.rawQuery(
-      '''SELECT SUM(paid) as total_paid, 
-                SUM(CASE WHEN (total_price - discount - paid) > 0 THEN (total_price - discount - paid) ELSE 0 END) as total_remaining 
-         FROM patient_tests WHERE created_at LIKE ?''',
-      ['$today%'],
-    );
-
-    double totalPaid =
-        (financialResult.first['total_paid'] as num?)?.toDouble() ?? 0.0;
-    double totalRemaining =
-        (financialResult.first['total_remaining'] as num?)?.toDouble() ?? 0.0;
+    int testsCount = ptCombined.first['tests_count'] as int? ?? 0;
+    int pendingCount = ptCombined.first['pending_count'] as int? ?? 0;
+    double totalPaid = (ptCombined.first['total_paid'] as num?)?.toDouble() ?? 0.0;
+    double totalRemaining = (ptCombined.first['total_remaining'] as num?)?.toDouble() ?? 0.0;
 
     // Round to fix floating point precision noise
     totalPaid = double.parse(totalPaid.toStringAsFixed(2));
     totalRemaining = double.parse(totalRemaining.toStringAsFixed(2));
-
-    // Pending results count (status is 'Pending' or 'Draft' or 'Completed') across all dates
-    final pendingResult = await db.rawQuery(
-      "SELECT COUNT(*) as count FROM patient_tests WHERE status IN ('Pending', 'Draft', 'Completed')",
-    );
-    int pendingCount = pendingResult.first['count'] as int? ?? 0;
 
     return {
       'patients': patientsCount,
@@ -72,7 +69,9 @@ class StatisticsService {
 
   Future<List<Map<String, dynamic>>> getTodayPatientsDetails({int limit = 100, int offset = 0}) async {
     final db = await _dbService.database;
-    String today = DateTime.now().toIso8601String().split('T')[0];
+    final now = DateTime.now();
+    final String startBound = DateTime(now.year, now.month, now.day).toIso8601String().split('T')[0];
+    final String endBound = DateTime(now.year, now.month, now.day).add(const Duration(days: 1)).toIso8601String().split('T')[0];
 
     return await db.rawQuery(
       '''
@@ -82,11 +81,11 @@ class StatisticsService {
               FROM patient_tests WHERE patient_id = p.id AND status != 'Approved') as overall_status
       FROM patients p
       LEFT JOIN doctors d ON p.doctor_id = d.id
-      WHERE p.created_at LIKE ?
+      WHERE p.created_at >= ? AND p.created_at < ?
       ORDER BY p.id DESC
       LIMIT ? OFFSET ?
     ''',
-      ['$today%', limit, offset],
+      [startBound, endBound, limit, offset],
     );
   }
 
@@ -94,57 +93,96 @@ class StatisticsService {
     final db = await _dbService.database;
     List<Map<String, dynamic>> alerts = [];
 
-    // Low stock alerts
-    final lowStock = await db.query(
-      'inventory',
-      where: 'quantity <= min_threshold',
-    );
-    for (var item in lowStock) {
+    // Audit log failure visual alerts
+    final auditAlert = AuditService.activeFailureAlert;
+    if (auditAlert != null) {
       alerts.add({
-        'type': 'low_stock',
-        'message':
-            'مخزون منخفض: ${item['item_name']} (المتبقي: ${item['quantity']})',
+        'type': 'audit_failure',
+        'message': auditAlert.message,
         'severity': 'warning',
+        'data': {'failure_count': auditAlert.failureCount},
       });
     }
 
-    // Pending/Draft/Completed tests (Detailed Alerts)
-    final pendingTests = await db.rawQuery('''
-      SELECT pt.id, pt.patient_id, pt.status, p.name as patient_name, tm.name as test_name
-      FROM patient_tests pt
-      JOIN patients p ON pt.patient_id = p.id
-      JOIN tests_metadata tm ON pt.test_id = tm.id
-      WHERE pt.status IN ('Pending', 'Draft', 'Completed')
-      ORDER BY pt.updated_at DESC
-    ''');
-
-    for (var test in pendingTests) {
-      String status = (test['status'] as String?) ?? 'Pending';
-      String patientName =
-          (test['patient_name'] as String?) ?? 'مريض غير معروف';
-      String testName = (test['test_name'] as String?) ?? 'فحص غير معروف';
-
-      String message = '';
-      String severity = 'info';
-
-      if (status == 'Completed') {
-        message = 'بانتظار الاعتماد: $patientName - $testName';
-        severity = 'info'; // Blue
-      } else {
-        message =
-            'معلق: $patientName - $testName (${status == 'Draft' ? 'مسودة' : 'جديد'})';
-        severity = 'warning'; // Red/Orange
+    // Low stock alerts
+    try {
+      final lowStock = await db.query(
+        'inventory',
+        where: 'quantity <= min_threshold',
+      );
+      for (var item in lowStock) {
+        alerts.add({
+          'type': 'low_stock',
+          'message':
+              'مخزون منخفض: ${item['item_name']} (المتبقي: ${item['quantity']})',
+          'severity': 'warning',
+        });
       }
+    } catch (e) {
+      AppLog.warning('Failed to query low stock inventory alerts: $e');
+    }
 
-      alerts.add({
-        'type': 'test_status',
-        'message': message,
-        'severity': severity,
-        'data': {
-          'patient_id': test['patient_id'],
-          'patient_test_id': test['id'],
-        },
-      });
+    // Pending/Draft/Completed tests (Detailed Alerts & Aggregated Totals)
+    try {
+      // First get exact aggregated counts for all pending/draft/completed tests
+      final countResult = await db.rawQuery('''
+        SELECT 
+          COUNT(*) as total,
+          COUNT(CASE WHEN status = 'Pending' THEN 1 END) as pending_count,
+          COUNT(CASE WHEN status = 'Draft' THEN 1 END) as draft_count,
+          COUNT(CASE WHEN status = 'Completed' THEN 1 END) as completed_count
+        FROM patient_tests
+        WHERE status IN ('Pending', 'Draft', 'Completed')
+      ''');
+
+      final totalPendingGroup = countResult.isNotEmpty ? (countResult.first['total'] as int? ?? 0) : 0;
+      final totalPendingStatus = countResult.isNotEmpty ? (countResult.first['pending_count'] as int? ?? 0) : 0;
+      final totalDraftStatus = countResult.isNotEmpty ? (countResult.first['draft_count'] as int? ?? 0) : 0;
+      final totalCompletedStatus = countResult.isNotEmpty ? (countResult.first['completed_count'] as int? ?? 0) : 0;
+
+      final pendingTests = await db.rawQuery('''
+        SELECT pt.id, pt.patient_id, pt.status, p.name as patient_name, tm.name as test_name
+        FROM patient_tests pt
+        JOIN patients p ON pt.patient_id = p.id
+        JOIN tests_metadata tm ON pt.test_id = tm.id
+        WHERE pt.status IN ('Pending', 'Draft', 'Completed')
+        ORDER BY pt.updated_at DESC
+      ''');
+
+      for (var test in pendingTests) {
+        String status = (test['status'] as String?) ?? 'Pending';
+        String patientName =
+            (test['patient_name'] as String?) ?? 'مريض غير معروف';
+        String testName = (test['test_name'] as String?) ?? 'فحص غير معروف';
+
+        String message = '';
+        String severity = 'info';
+
+        if (status == 'Completed') {
+          message = 'بانتظار الاعتماد: $patientName - $testName';
+          severity = 'info'; // Blue
+        } else {
+          message =
+              'معلق: $patientName - $testName (${status == 'Draft' ? 'مسودة' : 'جديد'})';
+          severity = 'warning'; // Red/Orange
+        }
+
+        alerts.add({
+          'type': 'test_status',
+          'message': message,
+          'severity': severity,
+          'data': {
+            'patient_id': test['patient_id'],
+            'patient_test_id': test['id'],
+            'total_pending_tests': totalPendingGroup,
+            'total_pending': totalPendingStatus,
+            'total_draft': totalDraftStatus,
+            'total_completed': totalCompletedStatus,
+          },
+        });
+      }
+    } catch (e) {
+      AppLog.warning('Failed to query pending test status alerts: $e');
     }
 
     return alerts;

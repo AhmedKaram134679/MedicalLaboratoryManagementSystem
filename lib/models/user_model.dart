@@ -28,11 +28,11 @@ class UserModel {
 
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
-      id: map['id'],
-      username: map['username'],
-      password: map['password'],
-      role: map['role'],
-      fullName: map['full_name'],
+      id: map['id'] as int?,
+      username: (map['username'] as String?) ?? '',
+      password: (map['password'] as String?) ?? '',
+      role: (map['role'] as String?) ?? 'user',
+      fullName: map['full_name'] as String?,
       forcePasswordChange: map['force_password_change'] == 1,
     );
   }

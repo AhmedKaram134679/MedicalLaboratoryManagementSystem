@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
+            VALUE "CompanyName", "Medical Laboratory Management System" "\0"
             VALUE "FileDescription", "LabManagementSystem" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "LabManagementSystem" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Medical Laboratory Management System. All rights reserved." "\0"
             VALUE "OriginalFilename", "LabManagementSystem.exe" "\0"
             VALUE "ProductName", "LabManagementSystem" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

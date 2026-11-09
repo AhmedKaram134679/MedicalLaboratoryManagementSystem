@@ -1,6 +1,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'database_service.dart';
+import 'app_log.dart';
 
 class InventoryService {
   final DatabaseService _dbService = DatabaseService();
@@ -32,6 +33,20 @@ class InventoryService {
     if (threshold.isNaN || threshold.isInfinite || threshold < 0) {
       throw ArgumentError('لا يمكن أن يكون حد التنبيه سالباً أو غير صحيح: $threshold');
     }
+
+    final expiry = item['expiry_date'];
+    if (expiry != null && expiry.toString().trim().isNotEmpty) {
+      final parsedExpiry = DateTime.tryParse(expiry.toString().trim());
+      if (parsedExpiry == null) {
+        throw ArgumentError('صيغة تاريخ الصلاحية غير صحيحة: $expiry');
+      }
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final expDate = DateTime(parsedExpiry.year, parsedExpiry.month, parsedExpiry.day);
+      if (expDate.isBefore(today)) {
+        throw ArgumentError('لا يمكن أن يكون تاريخ الصلاحية في الماضي: $expiry');
+      }
+    }
   }
 
   // Add new item
@@ -52,7 +67,9 @@ class InventoryService {
         'details': 'Added inventory item: ${item['item_name']}',
         'timestamp': DateTime.now().toIso8601String(),
       });
-    } catch (_) {}
+    } catch (e) {
+      AppLog.warning('Failed to log audit action for Add Item in InventoryService: $e');
+    }
     return id;
   }
 
@@ -83,7 +100,9 @@ class InventoryService {
         'details': 'Updated inventory item ID: $id (${item['item_name']})',
         'timestamp': DateTime.now().toIso8601String(),
       });
-    } catch (_) {}
+    } catch (e) {
+      AppLog.warning('Failed to log audit action for Update Item in InventoryService: $e');
+    }
     return count;
   }
 
@@ -309,5 +328,97 @@ class InventoryService {
         where: 'id = ?',
         whereArgs: [patientTestId],
       );
+  }
+
+  // Restore stock for a patient test atomically (e.g. upon unapproval or reversion)
+  Future<void> restoreStockForTest(
+    int patientTestId, {
+    String? userName,
+    DatabaseExecutor? txn,
+  }) async {
+    if (txn != null) {
+      await _executeStockRestoration(txn, patientTestId, userName: userName);
+    } else {
+      final db = await _dbService.database;
+      await db.transaction((innerTxn) async {
+        await _executeStockRestoration(innerTxn, patientTestId, userName: userName);
+      });
+    }
+  }
+
+  Future<void> _executeStockRestoration(
+    DatabaseExecutor txn,
+    int patientTestId, {
+    String? userName,
+  }) async {
+    // 1. Get the patient test record and check if already deducted
+    final ptRecord = await txn.query(
+      'patient_tests',
+      columns: ['test_id', 'inventory_deducted'],
+      where: 'id = ?',
+      whereArgs: [patientTestId],
+    );
+
+    if (ptRecord.isEmpty) return;
+
+    // Only restore if it was actually deducted
+    if ((ptRecord.first['inventory_deducted'] as int? ?? 0) != 1) {
+      return;
+    }
+
+    int testMetadataId = ptRecord.first['test_id'] as int;
+
+    // 2. Get consumption mappings
+    final consumptions = await txn.query(
+      'test_inventory_usage',
+      where: 'test_id = ?',
+      whereArgs: [testMetadataId],
+    );
+
+    final now = DateTime.now();
+
+    // 3. Restore stock for each item atomically
+    for (var mapping in consumptions) {
+      int itemId = mapping['inventory_id'] as int;
+      double consumed = (mapping['quantity'] as num).toDouble();
+
+      final itemResult = await txn.query(
+        'inventory',
+        where: 'id = ?',
+        whereArgs: [itemId],
+      );
+
+      if (itemResult.isEmpty) {
+        // Inventory item was removed from table; skip quantity update
+        continue;
+      }
+
+      final item = itemResult.first;
+      String itemName = item['item_name'] as String? ?? 'مادة غير معروفة';
+
+      // Atomically restore quantity
+      await txn.rawUpdate(
+        'UPDATE inventory SET quantity = quantity + ?, last_updated = ? WHERE id = ?',
+        [consumed, now.toIso8601String(), itemId],
+      );
+
+      // Log the restoration in audit_logs
+      await txn.insert('audit_logs', {
+        'user_name': userName ?? 'System',
+        'action': 'Stock Restoration',
+        'data_type': 'Inventory',
+        'details':
+            'Automatically restored $consumed ($itemName) for patient test #$patientTestId upon unapproval',
+        'timestamp': now.toIso8601String(),
+      });
+    }
+
+    // 4. Mark inventory_deducted back to 0 in patient_tests WITHIN the transaction
+    await txn.update(
+      'patient_tests',
+      {'inventory_deducted': 0},
+      where: 'id = ?',
+      whereArgs: [patientTestId],
+    );
   }
 }

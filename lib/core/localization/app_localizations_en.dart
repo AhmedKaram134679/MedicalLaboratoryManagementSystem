@@ -72,6 +72,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gender => 'Gender';
 
   @override
+  String get male => 'Male';
+
+  @override
+  String get female => 'Female';
+
+  @override
   String get phone => 'Phone';
 
   @override
@@ -274,4 +280,222 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get allDoctors => 'All Doctors';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get allTests => 'All Tests';
+
+  @override
+  String get reportType => 'Report Type';
+
+  @override
+  String get reportStatus => 'Report / Test Status';
+
+  @override
+  String get ready => 'Ready';
+
+  @override
+  String get rejected => 'Rejected';
+
+  @override
+  String get filterResults => 'Filter Results and Analytics';
+
+  @override
+  String get resetFilters => 'Reset Filters';
+
+  @override
+  String get financial => 'Financial';
+
+  @override
+  String get tests => 'Tests';
+
+  @override
+  String get daily => 'Daily';
+
+  @override
+  String get monthly => 'Monthly';
+
+  @override
+  String get startDateAfterEndDate => 'Start date cannot be after end date';
+
+  @override
+  String get endDateBeforeStartDate => 'End date cannot be before start date';
+
+  @override
+  String get createReport => 'Create Report';
+
+  @override
+  String get reportsAndAnalytics => 'Reports & Analytics';
+
+  @override
+  String get noDataForPeriod => 'No data available for this period';
+
+  @override
+  String get noData => 'No data available';
+
+  @override
+  String get saveCurrentReport => 'Save Current Report';
+
+  @override
+  String get editReport => 'Edit Report';
+
+  @override
+  String get reportSavedSuccess => 'Report saved successfully';
+
+  @override
+  String get reportUpdatedSuccess => 'Report updated successfully';
+
+  @override
+  String get confirmDeleteReport =>
+      'Are you sure you want to permanently delete this report?';
+
+  @override
+  String get reportDeletedSuccess => 'Report deleted successfully';
+
+  @override
+  String get checkingConnection => 'Checking connection...';
+
+  @override
+  String get creatingLocalBackup => 'Creating local backup...';
+
+  @override
+  String get uploadingToDrive => 'Uploading to Google Drive...';
+
+  @override
+  String get backupCompletedSuccessfully => 'Backup completed successfully.';
+
+  @override
+  String get databaseUpgradeRequired => 'Database Upgrade Required';
+
+  @override
+  String databaseUpgradePrompt(int oldVersion, int newVersion) {
+    return 'A newer application version requires upgrading the database schema from v$oldVersion to v$newVersion.\nAn automatic backup will be created before proceeding.\n\nDo you want to proceed and upgrade the database now?';
+  }
+
+  @override
+  String get databaseUpgradeCancelled => 'Database upgrade cancelled by user.';
+
+  @override
+  String get systemSettings => 'System Settings';
+
+  @override
+  String get reportCustomization => 'Report Customization';
+
+  @override
+  String get preprintedLetterhead => 'Use Pre-Printed Letterhead';
+
+  @override
+  String items(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get physicalExamination => 'Physical examination:';
+
+  @override
+  String get chemicalExamination => 'Chemical examination:';
+
+  @override
+  String get microscopicExamination => 'Microscopic examination:';
+
+  @override
+  String get volume => 'Volume';
+
+  @override
+  String get aspect => 'Aspect';
+
+  @override
+  String get color => 'Color';
+
+  @override
+  String get deposit => 'Deposit';
+
+  @override
+  String get reactionPh => 'Reaction ( PH )';
+
+  @override
+  String get spGr => 'Sp.Gr';
+
+  @override
+  String get albumin => 'Albumin';
+
+  @override
+  String get glucose => 'Glucose';
+
+  @override
+  String get ketone => 'ketone';
+
+  @override
+  String get bilirubin => 'Bilirubin';
+
+  @override
+  String get urobilinogen => 'Urobilinogen';
+
+  @override
+  String get nitrite => 'Nitrite';
+
+  @override
+  String get blood => 'Blood';
+
+  @override
+  String get leucocytes => 'Leucocytes';
+
+  @override
+  String get pusCells => 'Pus cells';
+
+  @override
+  String get rbcs => 'RBCs';
+
+  @override
+  String get epithelialCells => 'Epithelial Cells';
+
+  @override
+  String get crystals => 'Crystals';
+
+  @override
+  String get castes => 'Casts';
+
+  @override
+  String get amorphous => 'Amorphous';
+
+  @override
+  String get ova => 'Ova';
+
+  @override
+  String get other => 'Other';
+
+  @override
+  String get testLabel => 'Test';
+
+  @override
+  String get resultLabel => 'Result';
+
+  @override
+  String get referenceRangeLabel => 'Reference Range';
+
+  @override
+  String get chemical => 'Chemical';
+
+  @override
+  String get tool => 'Tool';
+
+  @override
+  String get consumable => 'Consumable';
+
+  @override
+  String get piece => 'Piece';
+
+  @override
+  String get box => 'Box';
+
+  @override
+  String get liter => 'Liter';
+
+  @override
+  String get ml => 'ml';
+
+  @override
+  String get gram => 'Gram';
 }

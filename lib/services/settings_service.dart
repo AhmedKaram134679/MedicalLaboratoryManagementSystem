@@ -49,6 +49,9 @@ class SettingsService {
   Future<String?> getReportFooterPath() => getSetting(keyReportFooterPath);
 
   // Report Customization
+  /// Determines whether laboratory branding information (name, address, phone, logo)
+  /// should be included in generated reports. Defaults to `true` when unset, unconfigured,
+  /// or when any string value other than explicit `'false'` is stored.
   Future<bool> getReportIncludeInfo() async {
     final val = await getSetting(keyReportIncludeInfo);
     return val != 'false'; // default to true

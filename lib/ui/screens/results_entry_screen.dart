@@ -14,6 +14,7 @@ import '../../services/settings_service.dart';
 import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
 import '../../services/app_log.dart';
+import '../../core/localization/app_localizations.dart';
 
 class ResultsEntryScreen extends StatefulWidget {
   final Map<String, dynamic>? navigationData;
@@ -141,6 +142,42 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         name.contains('فيتامين د');
   }
 
+  /// Evaluates Vitamin D clinical status and flags toxicity (> 150 ng/mL)
+  /// Interpretation categories:
+  /// - Weak Deficiency: < 10 ng/mL
+  /// - Moderate Deficiency: 10 - 29 ng/mL
+  /// - Preferred Level (Normal): 30 - 150 ng/mL (or custom reference range)
+  /// - Toxicity (Abnormal): > 150 ng/mL
+  static bool isVitaminDToxic(dynamic value, [double toxicityThreshold = 150.0]) {
+    if (value == null) return false;
+    final cleanStr = value.toString().replaceAll(RegExp(r'[^0-9.]'), '').trim();
+    final double? numVal = double.tryParse(cleanStr);
+    if (numVal == null) return false;
+    return numVal > toxicityThreshold;
+  }
+
+  /// Evaluates whether a Vitamin D result is abnormal, flagging toxicity (> 150 ng/mL) or deficiency
+  static bool evaluateVitaminDAbnormal(dynamic value, [String? range]) {
+    if (value == null) return false;
+    final valStr = value.toString().trim();
+    if (valStr.isEmpty) return false;
+
+    final cleanStr = valStr.replaceAll(RegExp(r'[^0-9.]'), '').trim();
+    final double? numVal = double.tryParse(cleanStr);
+    if (numVal != null) {
+      if (numVal > 150.0) return true; // Explicit toxicity flag
+
+      // If range is provided, check against min / max boundaries
+      if (range != null && range.isNotEmpty) {
+        return ClinicalUtils.isResultAbnormal(valStr, range);
+      }
+      // Standard clinical Vitamin D range: 30 - 150 ng/mL
+      return numVal < 30.0;
+    }
+
+    return ClinicalUtils.isResultAbnormal(valStr, range ?? '30 - 150');
+  }
+
   static bool isUrinalysisTest(dynamic test) {
     if (test == null) return false;
     final templateType = (test is Map ? test['template_type'] : null)
@@ -151,6 +188,10 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         .toString()
         .toLowerCase();
     return name.contains('urine') || name.contains('بول');
+  }
+
+  static String getLocalizedUrinalysisParameter(String fieldName, [AppLocalizations? l10n]) {
+    return UrinalysisTemplate.getLocalizedParameterName(fieldName, l10n);
   }
 
   static bool isStoolTest(dynamic test) {
@@ -168,9 +209,16 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
   @override
   void didUpdateWidget(ResultsEntryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.navigationData != oldWidget.navigationData &&
-        widget.navigationData != null) {
-      _loadPatients(initialData: widget.navigationData);
+    if (widget.navigationData != oldWidget.navigationData) {
+      if (widget.navigationData != null) {
+        _loadPatients(initialData: widget.navigationData);
+      } else {
+        // If navigationData was cleared/reset, ensure any tab controller index is reset to 0
+        if (_testsTabController != null && _testsTabController!.length > 0) {
+          _currentTabIndex = 0;
+          _testsTabController!.index = 0;
+        }
+      }
     }
   }
 
@@ -334,7 +382,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         return Container(
           width: sidebarWidth,
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).colorScheme.surface,
             border: Border(
               left: BorderSide(
                 color: Theme.of(context).dividerColor,
@@ -508,7 +556,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               return Column(
                 children: [
                   Container(
-                    color: Theme.of(context).cardColor,
+                    color: Theme.of(context).colorScheme.surface,
                     child: TabBar(
                       controller: _testsTabController,
                       isScrollable: true,
@@ -542,7 +590,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
   Widget _buildPatientHorizontalHeader() {
     return Container(
       padding: const EdgeInsets.all(20),
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
@@ -700,7 +748,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         return Container(
           margin: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
           ),
           child: SingleChildScrollView(
@@ -765,11 +813,42 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       _resultsBuffer['${ptId}_${r['field_name']}'] ??= r['result_value'] ?? '';
     }
 
-    return await db.query(
+    final fields = await db.query(
       'test_fields',
       where: 'test_metadata_id = ?',
       whereArgs: [metadataId],
     );
+
+    // If test is Vitamin D and no custom test_fields are defined, dynamically query tests_metadata
+    if (fields.isEmpty && isVitaminDTest(patientTest)) {
+      final meta = await db.query(
+        'tests_metadata',
+        where: 'id = ?',
+        whereArgs: [metadataId],
+      );
+      final rangeInfo = meta.isNotEmpty ? meta.first['normal_range_info'] as String? : null;
+      final dynamicUnit = (rangeInfo != null && rangeInfo.contains('Unit:'))
+          ? rangeInfo.split('Unit:').last.trim().split('\n').first.trim()
+          : 'ng / ml';
+      final dynamicRange = (rangeInfo != null && rangeInfo.isNotEmpty && !rangeInfo.startsWith('Unit:'))
+          ? rangeInfo.split('\n').first.trim()
+          : (rangeInfo != null && rangeInfo.contains('\n')
+              ? rangeInfo.split('\n').firstWhere((line) => !line.trim().startsWith('Unit:'), orElse: () => '30 - 150').trim()
+              : '30 - 150');
+
+      return [
+        {
+          'id': -1,
+          'test_metadata_id': metadataId,
+          'field_name': 'Vit.D3 ( 25-OH Vit.D Total )',
+          'unit': dynamicUnit.isNotEmpty ? dynamicUnit : 'ng / ml',
+          'default_range': dynamicRange.isNotEmpty ? dynamicRange : '30 - 150',
+          'normal_range': dynamicRange.isNotEmpty ? dynamicRange : '30 - 150',
+        }
+      ];
+    }
+
+    return fields;
   }
 
   DataRow _buildDataRow(
@@ -783,9 +862,13 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     Color textColor = _getResultColor(value, field['default_range']);
     FontWeight fontWeight = _getResultWeight(value, field['default_range']);
 
+    final l10n = AppLocalizations.of(context);
+    final rawName = field['field_name']?.toString() ?? '';
+    final displayName = UrinalysisTemplate.getLocalizedParameterName(rawName, l10n);
+
     return DataRow(
       cells: [
-        DataCell(Text(field['field_name'])),
+        DataCell(Text(displayName)),
         DataCell(
           TextFormField(
             initialValue: value,
@@ -884,7 +967,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       margin: const EdgeInsets.symmetric(horizontal: 24),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: TextFormField(
@@ -1031,16 +1114,29 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       String key = '${test['id']}_Vit.D3 ( 25-OH Vit.D Total )';
       String val = _resultsBuffer[key] ?? '';
       if (val.isNotEmpty) {
-        final double? dVal = double.tryParse(
-          val.replaceAll(RegExp(r'[^0-9.]'), ''),
+        // Fetch dynamic reference ranges and units from tests_metadata
+        final meta = await db.query(
+          'tests_metadata',
+          where: 'id = ?',
+          whereArgs: [test['test_id']],
         );
-        // Preferred level > 30 ng/mL; values < 30 are abnormal
-        final bool isAbnormal = dVal != null ? (dVal < 30.0) : false;
+        final rangeInfo = meta.isNotEmpty ? meta.first['normal_range_info'] as String? : null;
+        final dynamicUnit = (rangeInfo != null && rangeInfo.contains('Unit:'))
+            ? rangeInfo.split('Unit:').last.trim().split('\n').first.trim()
+            : 'ng / ml';
+        final dynamicRange = (rangeInfo != null && rangeInfo.isNotEmpty && !rangeInfo.startsWith('Unit:'))
+            ? rangeInfo.split('\n').first.trim()
+            : (rangeInfo != null && rangeInfo.contains('\n')
+                ? rangeInfo.split('\n').firstWhere((line) => !line.trim().startsWith('Unit:'), orElse: () => '30 - 150').trim()
+                : '30 - 150');
+
+        final effectiveRange = dynamicRange.isNotEmpty ? dynamicRange : '30 - 150';
+        final bool isAbnormal = evaluateVitaminDAbnormal(val, effectiveRange);
         resultsToSave.add({
           'field_name': 'Vit.D3 ( 25-OH Vit.D Total )',
           'value': val,
-          'unit': 'ng / ml',
-          'range': '30 - 150',
+          'unit': dynamicUnit.isNotEmpty ? dynamicUnit : 'ng / ml',
+          'range': effectiveRange,
           'is_abnormal': isAbnormal,
         });
       }
@@ -1077,11 +1173,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         String val = _resultsBuffer[key] ?? '';
         if (val.isNotEmpty) {
           final String defRange = UrinalysisTemplate.getDefaultRange(f);
-          final style = UrinalysisTemplate.getSmartColor(val, defRange);
-          final bool isAbnormal =
-              style.color == Colors.red ||
-              style.color == Colors.yellow.shade700 ||
-              style.fontWeight == FontWeight.bold;
+          final bool isAbnormal = isResultAbnormal(val, defRange);
 
           resultsToSave.add({
             'field_name': f,
@@ -1107,11 +1199,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         String val = _resultsBuffer[key] ?? '';
         if (val.isNotEmpty) {
           final String defRange = StoolTemplate.getDefaultRange(f);
-          final style = StoolTemplate.getSmartColor(val, defRange);
-          final bool isAbnormal =
-              style.color == Colors.red ||
-              style.color == Colors.yellow.shade700 ||
-              style.fontWeight == FontWeight.bold;
+          final bool isAbnormal = isResultAbnormal(val, defRange);
 
           resultsToSave.add({
             'field_name': f,
@@ -1282,6 +1370,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
           test['id'],
           'Approved',
           userName: user?.username ?? user?.fullName,
+          userId: user?.id,
+          userRole: user?.role,
         );
         if (mounted) {
           _loadPatients();
@@ -1310,6 +1400,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         test['id'],
         'Completed',
         userName: currentUser?.username ?? currentUser?.fullName,
+        userId: currentUser?.id,
+        userRole: currentUser?.role,
       );
       if (!mounted) return;
       _loadPatients();
@@ -1325,6 +1417,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         username,
         test['id'],
         testName,
+        userId: currentUser?.id,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

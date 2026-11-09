@@ -69,10 +69,42 @@ class _LoginScreenState extends State<LoginScreen> {
     } on AccountLockedException catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
+      final lockedUsername = _usernameController.text.trim();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
           backgroundColor: Colors.orange.shade800,
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: 'طلب إلغاء القفل',
+            textColor: Colors.white,
+            onPressed: () async {
+              if (lockedUsername.isNotEmpty) {
+                try {
+                  await UserService().createAccountUnlockRequest(lockedUsername);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('تم إرسال طلب إلغاء القفل إلى إدارة المختبر بنجاح.'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  AppLog.warning('Failed to create account unlock request in LoginScreen: $e');
+                }
+              }
+            },
+          ),
+        ),
+      );
+    } on AccountSuspendedException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: Colors.red.shade800,
           duration: const Duration(seconds: 6),
         ),
       );

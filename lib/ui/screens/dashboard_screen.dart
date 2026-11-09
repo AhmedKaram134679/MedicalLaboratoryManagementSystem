@@ -1,42 +1,98 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../services/statistics_service.dart';
 import '../../utils/arabic_utils.dart';
 import 'package:intl/intl.dart' as intl;
 
 class DashboardScreen extends StatefulWidget {
   final Function(int, {Map<String, dynamic>? data})? onNavigate;
-  const DashboardScreen({super.key, this.onNavigate});
+  final StatisticsService? statisticsService;
+  final bool isVisible;
+  const DashboardScreen({super.key, this.onNavigate, this.statisticsService, this.isVisible = true});
+
+  static String formatTimestamp(dynamic timestamp, {String pattern = 'HH:mm'}) {
+    if (timestamp == null) return '-';
+    final str = timestamp.toString().trim();
+    if (str.isEmpty || str == '-') return '-';
+
+    try {
+      final parsed = DateTime.parse(str).toLocal();
+      return intl.DateFormat(pattern).format(parsed);
+    } catch (_) {
+      // Fallback: if already in HH:mm or similar format
+      if (str.length >= 5 && str.contains(':')) {
+        return str.substring(0, 5);
+      }
+      return str;
+    }
+  }
 
   @override
   State<DashboardScreen> createState() => DashboardScreenState();
 }
 
 class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
-  final StatisticsService _statsService = StatisticsService();
+  late final StatisticsService _statsService;
   Timer? _refreshTimer;
   Future<List<Map<String, dynamic>>>? _cachedAlertsFuture;
   Future<Map<String, dynamic>>? _cachedDashboardStatsFuture;
   Future<List<Map<String, dynamic>>>? _cachedPendingTestsFuture;
   Future<List<Map<String, dynamic>>>? _cachedTodayPatientsFuture;
   bool _isPaused = false;
+  bool _isDisposed = false;
+
+  bool get _shouldRunTimer => widget.isVisible && !_isPaused && !_isDisposed;
 
   @override
   void initState() {
     super.initState();
+    _statsService = widget.statisticsService ?? StatisticsService();
     WidgetsBinding.instance.addObserver(this);
     refreshData();
-    _startTimer();
+    if (widget.isVisible) {
+      _startTimer();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) {
+      if (widget.isVisible) {
+        _startTimer();
+        refreshData();
+      } else {
+        _refreshTimer?.cancel();
+        _refreshTimer = null;
+      }
+    }
   }
 
   void _startTimer() {
     _refreshTimer?.cancel();
+    if (!_shouldRunTimer) return;
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
-      if (mounted && !_isPaused) {
+      if (mounted && _shouldRunTimer) {
         refreshData();
+      } else {
+        timer.cancel();
       }
     });
   }
+
+  void pauseTimer() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+  }
+
+  void resumeTimer() {
+    if (_shouldRunTimer) {
+      _startTimer();
+    }
+  }
+
+  bool get isTimerActive => _refreshTimer?.isActive ?? false;
 
   void refreshData() {
     if (mounted) {
@@ -54,22 +110,44 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
     }
   }
 
+  void _refreshAlerts() {
+    if (mounted) {
+      setState(() {
+        _cachedAlertsFuture = _statsService.getAlerts();
+      });
+    } else {
+      _cachedAlertsFuture = _statsService.getAlerts();
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _isPaused = true;
       _refreshTimer?.cancel();
+      _refreshTimer = null;
     } else if (state == AppLifecycleState.resumed) {
       _isPaused = false;
-      _startTimer();
-      refreshData();
+      if (widget.isVisible) {
+        _startTimer();
+        refreshData();
+      }
     }
   }
 
   @override
+  void deactivate() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
+    _isDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    _refreshTimer = null;
     super.dispose();
   }
 
@@ -118,6 +196,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
 
   Widget _buildHeader() {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -125,7 +204,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'لوحة التحكم - Dashboard',
+              l10n?.dashboard ?? 'لوحة التحكم',
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -306,7 +385,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         final tests = snapshot.data!;
         return _buildCardTable(
-          columns: const ['ID', 'المريض', 'التحليل', 'الحالة', 'التاريخ'],
+          columns: const ['ID', 'المريض', 'التحليل', 'الحالة', 'الوقت'],
           rows: tests
               .map(
                 (t) => [
@@ -314,7 +393,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   t['patient_name'],
                   t['test_name'],
                   _buildStatusChip(t['status']),
-                  t['created_at'].toString().substring(11, 16),
+                  DashboardScreen.formatTimestamp(t['created_at']),
                 ],
               )
               .toList(),
@@ -450,9 +529,21 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Center(
-                  child: Text(
-                    'تعذر تحميل التنبيهات، يرجى المحاولة لاحقاً',
-                    style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'تعذر تحميل التنبيهات، يرجى المحاولة لاحقاً',
+                        style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        key: const Key('alerts_section_retry_button'),
+                        onPressed: _refreshAlerts,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    ],
                   ),
                 );
               }
@@ -470,25 +561,66 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
               final displayAlerts = alerts.take(10).toList();
               final hasMore = totalAlerts > 10;
 
+              // Extract total pending tests count indicator if available
+              int? totalPendingTests;
+              for (var a in alerts) {
+                if (a['type'] == 'test_status' && a['data'] != null && a['data']['total_pending_tests'] != null) {
+                  totalPendingTests = a['data']['total_pending_tests'] as int?;
+                  break;
+                }
+              }
+
               return Column(
                 children: [
-                  if (hasMore)
+                  if (totalPendingTests != null || hasMore)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'عرض 10 من أصل $totalAlerts تنبيهاً',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (hasMore)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                'عرض 10 من أصل $totalAlerts تنبيهاً',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                          if (totalPendingTests != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.pending_actions, size: 14, color: Colors.orange),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'إجمالي الفحوصات المعلقة: $totalPendingTests',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.orange,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   Expanded(
@@ -558,7 +690,37 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _cachedAlertsFuture,
       builder: (context, snapshot) {
-        if (snapshot.hasError) return const SizedBox();
+        if (snapshot.hasError) {
+          return Container(
+            height: 40,
+            color: Theme.of(context).colorScheme.errorContainer,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error_outline, size: 16, color: Theme.of(context).colorScheme.error),
+                const SizedBox(width: 8),
+                Text(
+                  'تعذر تحميل شريط التنبيهات',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  key: const Key('notification_ticker_retry_button'),
+                  icon: Icon(Icons.refresh, size: 16, color: Theme.of(context).colorScheme.error),
+                  onPressed: _refreshAlerts,
+                  tooltip: 'إعادة المحاولة',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+          );
+        }
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return const SizedBox();
         }
@@ -567,7 +729,18 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         final displayAlerts = alerts.take(10).toList();
         final hasMore = totalAlerts > 10;
         final summaryBadge = hasMore ? '   [عرض 10 من $totalAlerts تنبيهاً]' : '';
-        final tickerText = displayAlerts.map((a) => a['message']).join('   |   ') + summaryBadge;
+
+        // Extract total pending tests count indicator if available
+        int? totalPendingTests;
+        for (var a in alerts) {
+          if (a['type'] == 'test_status' && a['data'] != null && a['data']['total_pending_tests'] != null) {
+            totalPendingTests = a['data']['total_pending_tests'] as int?;
+            break;
+          }
+        }
+        final pendingBadge = totalPendingTests != null ? '   [إجمالي المعلق: $totalPendingTests]' : '';
+
+        final tickerText = displayAlerts.map((a) => a['message']).join('   |   ') + summaryBadge + pendingBadge;
 
         return Container(
           height: 40,
@@ -609,14 +782,15 @@ class _MarqueeState extends State<_Marquee>
   void _startScrolling() async {
     while (mounted) {
       await Future.delayed(const Duration(seconds: 1));
-      if (!mounted) return;
+      if (!mounted || !_scrollController.hasClients) return;
       double maxScroll = _scrollController.position.maxScrollExtent;
+      if (maxScroll <= 0) continue;
       await _scrollController.animateTo(
         maxScroll,
         duration: Duration(milliseconds: (maxScroll * 40).toInt()),
         curve: Curves.linear,
       );
-      if (!mounted) return;
+      if (!mounted || !_scrollController.hasClients) return;
       _scrollController.jumpTo(0);
     }
   }

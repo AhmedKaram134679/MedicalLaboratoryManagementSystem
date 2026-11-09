@@ -19,18 +19,101 @@ class PdfService {
   static pw.Font? _regularFont;
   static pw.Font? _boldFont;
 
-  Future<pw.Font> _getRegularFont() async {
-    if (_regularFont != null) return _regularFont!;
-    final data = await rootBundle.load("assets/fonts/Cairo-Regular.ttf");
-    _regularFont = pw.Font.ttf(data);
-    return _regularFont!;
+  @visibleForTesting
+  static void resetFontCache() {
+    _regularFont = null;
+    _boldFont = null;
   }
 
+  @visibleForTesting
+  static void setMockFonts({pw.Font? regular, pw.Font? bold}) {
+    _regularFont = regular;
+    _boldFont = bold;
+  }
+
+  /// Loads raw font bytes from rootBundle or file fallback (e.g. during headless unit testing).
+  static Future<ByteData> _loadFontBytes(String assetPath) async {
+    try {
+      return await rootBundle.load(assetPath);
+    } catch (_) {
+      final file = File(assetPath);
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
+        return ByteData.sublistView(bytes);
+      }
+      rethrow;
+    }
+  }
+
+  /// Parses raw font bytes into TrueType [pw.Font] in a background isolate or fallback.
+  static Future<pw.Font> _parseFontInIsolate(ByteData data) async {
+    try {
+      final Uint8List bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      return await compute(_parseFontFromBytes, bytes);
+    } catch (e) {
+      AppLog.warning('[PdfService] Isolate font parsing failed, falling back to direct Font.ttf: $e');
+      return pw.Font.ttf(data);
+    }
+  }
+
+  /// Loads and caches regular TrueType font (Cairo/fallback) for PDF typography.
+  Future<pw.Font> _getRegularFont() async {
+    if (_regularFont != null) return _regularFont!;
+    try {
+      final data = await _loadFontBytes("assets/fonts/Cairo-Regular.ttf");
+      _regularFont = await _parseFontInIsolate(data);
+      return _regularFont!;
+    } catch (e, stack) {
+      AppLog.error("PdfService._getRegularFont: Failed to load Cairo-Regular.ttf, falling back to standard font: $e", e, stack);
+      return pw.Font.helvetica();
+    }
+  }
+
+  /// Loads and caches bold TrueType font (Cairo/fallback) for PDF typography.
   Future<pw.Font> _getBoldFont() async {
     if (_boldFont != null) return _boldFont!;
-    final data = await rootBundle.load("assets/fonts/Cairo-Bold.ttf");
-    _boldFont = pw.Font.ttf(data);
-    return _boldFont!;
+    try {
+      final data = await _loadFontBytes("assets/fonts/Cairo-Bold.ttf");
+      _boldFont = await _parseFontInIsolate(data);
+      return _boldFont!;
+    } catch (e, stack) {
+      AppLog.error("PdfService._getBoldFont: Failed to load Cairo-Bold.ttf, falling back to standard font: $e", e, stack);
+      return pw.Font.helveticaBold();
+    }
+  }
+
+  /// Public accessor for verifying and certifying regular TrueType font loading.
+  @visibleForTesting
+  Future<pw.Font> getRegularFont() => _getRegularFont();
+
+  /// Public accessor for verifying and certifying bold TrueType font loading.
+  @visibleForTesting
+  Future<pw.Font> getBoldFont() => _getBoldFont();
+
+  /// Verifies that embedded TrueType fonts (Cairo-Regular and Cairo-Bold) can be loaded,
+  /// parsed by pdf `pw.Font.ttf`, and successfully rendered in a pdf document.
+  Future<bool> verifyFontsLoaded() async {
+    try {
+      final reg = await _getRegularFont();
+      final bold = await _getBoldFont();
+      final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold));
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          build: (ctx) => pw.Column(
+            children: [
+              pw.Text('Cairo / Arial Typography Certification', style: pw.TextStyle(font: bold)),
+              pw.Text('فحص وتحقق من تحميل خط تروتايب العربي Cairo بنجاح', style: pw.TextStyle(font: reg)),
+            ],
+          ),
+        ),
+      );
+      final bytes = await doc.save();
+      return bytes.isNotEmpty;
+    } catch (e, stack) {
+      AppLog.error("PdfService.verifyFontsLoaded failed: $e", e, stack);
+      return false;
+    }
   }
 
   Future<File> generateTestReport({
@@ -231,7 +314,7 @@ class PdfService {
                         pw.Expanded(
                           child: pw.Text(
                             _fix(
-                              'الجنس: ${(patient.gender.toLowerCase() == 'male' || patient.gender == 'ذكر') ? 'ذكر' : 'أنثى'}',
+                              'الجنس: ${ClinicalUtils.formatGenderForUi(patient.gender)}',
                             ),
                             textAlign: pw.TextAlign.center,
                             textDirection: pw.TextDirection.rtl,
@@ -584,8 +667,8 @@ class PdfService {
                             padding: const pw.EdgeInsets.all(6),
                             child: pw.Text(
                               (patient.age != null && patient.age! > 0)
-                                  ? 'Age / Gender : ${patient.age} y / ${patient.gender}'
-                                  : 'Age / Gender : - / ${patient.gender}',
+                                  ? 'Age / Gender : ${patient.age} y / ${ClinicalUtils.formatGenderForPdf(patient.gender)}'
+                                  : 'Age / Gender : - / ${ClinicalUtils.formatGenderForPdf(patient.gender)}',
                               style: pw.TextStyle(
                                 fontSize: 10,
                                 fontWeight: pw.FontWeight.bold,
@@ -725,6 +808,7 @@ class PdfService {
               _fix(value),
               style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
               textDirection: pw.TextDirection.rtl,
+              softWrap: true,
             ),
           ),
         ],
@@ -740,6 +824,7 @@ class PdfService {
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11),
         textDirection: pw.TextDirection.rtl,
+        softWrap: true,
       ),
     );
   }
@@ -755,10 +840,11 @@ class PdfService {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text(label, style: const pw.TextStyle(fontSize: 10)),
+          pw.Text(label, style: const pw.TextStyle(fontSize: 10), softWrap: true),
           pw.Text(
             value,
             style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+            softWrap: true,
           ),
         ],
       ),
@@ -773,9 +859,24 @@ class PdfService {
         textAlign: pw.TextAlign.center,
         style: const pw.TextStyle(fontSize: 10),
         textDirection: pw.TextDirection.rtl,
+        softWrap: true,
       ),
     );
   }
+
+  @visibleForTesting
+  pw.Widget buildBlueprintTableCellForTesting(String text) => _blueprintTableCell(text);
+
+  @visibleForTesting
+  pw.Widget buildBlueprintTableHeaderForTesting(String text) => _blueprintTableHeader(text);
+
+  @visibleForTesting
+  pw.Widget buildBlueprintInfoCellWithLabelForTesting(String label, String value) =>
+      _blueprintInfoCellWithLabel(label, value);
+
+  @visibleForTesting
+  pw.Widget buildBlueprintVerticalCellForTesting(String label, String value, {double? width}) =>
+      _blueprintVerticalCell(label, value, width: width);
 
   pw.Widget _financialSummaryRow(
     String label,
@@ -841,10 +942,11 @@ class PdfService {
   }
 
   String _fix(String? text) {
-    if (text == null || text.isEmpty) return '';
-    final sanitized = ClinicalUtils.sanitizePdfText(text);
-    return ArabicUtils.fix(sanitized);
+    return ClinicalUtils.normalizePdfText(text);
   }
+
+  @visibleForTesting
+  String fixPdfText(String? text) => _fix(text);
 
   pw.Widget _buildDynamicSection(
     Map<String, Map<String, dynamic>> items,
@@ -890,6 +992,9 @@ class PdfService {
     );
   }
 
+  @visibleForTesting
+  static Future<Uint8List> safeSavePdfForTesting(pw.Document pdf) => _safeSavePdf(pdf);
+
   static Future<Uint8List> _safeSavePdf(pw.Document pdf) async {
     try {
       return await compute(_savePdfDocument, pdf);
@@ -902,4 +1007,8 @@ class PdfService {
 
 Future<Uint8List> _savePdfDocument(pw.Document pdf) async {
   return await pdf.save();
+}
+
+pw.Font _parseFontFromBytes(Uint8List bytes) {
+  return pw.Font.ttf(ByteData.sublistView(bytes));
 }

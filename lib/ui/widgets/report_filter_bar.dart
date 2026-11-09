@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../models/report_model.dart';
 import '../../utils/arabic_utils.dart';
+import '../../utils/report_date_formatter.dart';
 
 class ReportFilterBar extends StatefulWidget {
   final Function(
@@ -23,6 +25,20 @@ class ReportFilterBar extends StatefulWidget {
     required this.tests,
   });
 
+  /// Validates whether the given start date and end date constitute a valid boundary range (start <= end).
+  static bool isValidDateRange(DateTime? start, DateTime? end) {
+    if (start == null || end == null) return true;
+    final startDay = DateTime(start.year, start.month, start.day);
+    final endDay = DateTime(end.year, end.month, end.day);
+    return !startDay.isAfter(endDay);
+  }
+
+  /// Formats a [DateTime] into a fixed-width zero-padded 'yyyy-MM-dd' string.
+  static String formatDate(DateTime? date, {String placeholder = ''}) {
+    if (date == null) return placeholder;
+    return ReportDateFormatter.formatDate(date);
+  }
+
   @override
   State<ReportFilterBar> createState() => _ReportFilterBarState();
 }
@@ -38,12 +54,13 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Card(
       child: Column(
         children: [
           ListTile(
             leading: const Icon(Icons.filter_list),
-            title: const Text('تصفية النتائج والتحليلات'),
+            title: Text(l10n?.filterResults ?? 'تصفية النتائج والتحليلات'),
             trailing: IconButton(
               icon: Icon(_isExpanded ? Icons.expand_less : Icons.expand_more),
               onPressed: () => setState(() => _isExpanded = !_isExpanded),
@@ -58,33 +75,33 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<ReportType>(
-                          decoration: const InputDecoration(
-                            labelText: 'نوع التقرير',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.category),
+                          decoration: InputDecoration(
+                            labelText: l10n?.reportType ?? 'نوع التقرير',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.category),
                           ),
                           initialValue: _selectedType,
-                          items: const [
-                            DropdownMenuItem(value: null, child: Text('الكل')),
+                          items: [
+                            DropdownMenuItem(value: null, child: Text(l10n?.all ?? 'الكل')),
                             DropdownMenuItem(
                               value: ReportType.inventory,
-                              child: Text('مخزون'),
+                              child: Text(l10n?.inventory ?? 'مخزون'),
                             ),
                             DropdownMenuItem(
                               value: ReportType.financial,
-                              child: Text('مالي'),
+                              child: Text(l10n?.financial ?? 'مالي'),
                             ),
                             DropdownMenuItem(
                               value: ReportType.tests,
-                              child: Text('تحاليل'),
+                              child: Text(l10n?.tests ?? 'تحاليل'),
                             ),
                             DropdownMenuItem(
                               value: ReportType.daily,
-                              child: Text('يومي'),
+                              child: Text(l10n?.daily ?? 'يومي'),
                             ),
                             DropdownMenuItem(
                               value: ReportType.monthly,
-                              child: Text('شهري'),
+                              child: Text(l10n?.monthly ?? 'شهري'),
                             ),
                           ],
                           onChanged: (value) {
@@ -96,29 +113,29 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: DropdownButtonFormField<ReportStatus>(
-                          decoration: const InputDecoration(
-                            labelText: 'حالة التقرير / الفحص',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.info_outline),
+                          decoration: InputDecoration(
+                            labelText: l10n?.reportStatus ?? 'حالة التقرير / الفحص',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.info_outline),
                           ),
                           initialValue: _selectedStatus,
-                          items: const [
-                            DropdownMenuItem(value: null, child: Text('الكل')),
+                          items: [
+                            DropdownMenuItem(value: null, child: Text(l10n?.all ?? 'الكل')),
                             DropdownMenuItem(
                               value: ReportStatus.draft,
-                              child: Text('مسودة'),
+                              child: Text(l10n?.draft ?? 'مسودة'),
                             ),
                             DropdownMenuItem(
                               value: ReportStatus.ready,
-                              child: Text('جاهز'),
+                              child: Text(l10n?.ready ?? 'جاهز'),
                             ),
                             DropdownMenuItem(
                               value: ReportStatus.approved,
-                              child: Text('معتمد'),
+                              child: Text(l10n?.approved ?? 'معتمد'),
                             ),
                             DropdownMenuItem(
                               value: ReportStatus.rejected,
-                              child: Text('مرفوض'),
+                              child: Text(l10n?.rejected ?? 'مرفوض'),
                             ),
                           ],
                           onChanged: (value) {
@@ -134,16 +151,16 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<int>(
-                          decoration: const InputDecoration(
-                            labelText: 'الطبيب المُحيل',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.person),
+                          decoration: InputDecoration(
+                            labelText: l10n?.referredDoctor ?? 'الطبيب المُحيل',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.person),
                           ),
                           initialValue: _selectedDoctorId,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: null,
-                              child: Text('كل الأطباء'),
+                              child: Text(l10n?.allDoctors ?? 'كل الأطباء'),
                             ),
                             ...widget.doctors.map(
                               (d) => DropdownMenuItem(
@@ -161,16 +178,16 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: DropdownButtonFormField<int>(
-                          decoration: const InputDecoration(
-                            labelText: 'نوع التحليل',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.science),
+                          decoration: InputDecoration(
+                            labelText: l10n?.tests ?? 'نوع التحليل',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.science),
                           ),
                           initialValue: _selectedTestId,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: null,
-                              child: Text('كل التحاليل'),
+                              child: Text(l10n?.allTests ?? 'كل التحاليل'),
                             ),
                             ...widget.tests.map(
                               (t) => DropdownMenuItem(
@@ -196,12 +213,22 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           onPressed: () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: _startDate ?? DateTime.now(),
+                              initialDate: _startDate ?? (_endDate ?? DateTime.now()),
                               firstDate: DateTime(2000),
-                              lastDate: DateTime(2100),
+                              lastDate: _endDate ?? DateTime(2100),
                             );
-                            if (!mounted) return;
                             if (picked != null) {
+                              if (_endDate != null && picked.isAfter(_endDate!)) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(l10n?.startDateAfterEndDate ?? 'تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                                return;
+                              }
+                              if (!mounted) return;
                               setState(() => _startDate = picked);
                               _applyFilters();
                             }
@@ -209,8 +236,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           icon: const Icon(Icons.date_range),
                           label: Text(
                             _startDate == null
-                                ? 'من تاريخ'
-                                : '${_startDate!.year}-${_startDate!.month}-${_startDate!.day}',
+                                ? (l10n?.startDate ?? 'من تاريخ')
+                                : ReportFilterBar.formatDate(_startDate),
                           ),
                         ),
                       ),
@@ -220,12 +247,22 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           onPressed: () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: _endDate ?? DateTime.now(),
-                              firstDate: DateTime(2000),
+                              initialDate: _endDate ?? (_startDate ?? DateTime.now()),
+                              firstDate: _startDate ?? DateTime(2000),
                               lastDate: DateTime(2100),
                             );
-                            if (!mounted) return;
                             if (picked != null) {
+                              if (_startDate != null && picked.isBefore(_startDate!)) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(l10n?.endDateBeforeStartDate ?? 'تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                                return;
+                              }
+                              if (!mounted) return;
                               setState(() => _endDate = picked);
                               _applyFilters();
                             }
@@ -233,8 +270,8 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           icon: const Icon(Icons.date_range),
                           label: Text(
                             _endDate == null
-                                ? 'إلى تاريخ'
-                                : '${_endDate!.year}-${_endDate!.month}-${_endDate!.day}',
+                                ? (l10n?.endDate ?? 'إلى تاريخ')
+                                : ReportFilterBar.formatDate(_endDate),
                           ),
                         ),
                       ),
@@ -255,7 +292,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       _applyFilters();
                     },
                     icon: const Icon(Icons.clear_all),
-                    label: const Text('إعادة تعيين الفلاتر'),
+                    label: Text(l10n?.resetFilters ?? 'إعادة تعيين الفلاتر'),
                   ),
                 ],
               ),

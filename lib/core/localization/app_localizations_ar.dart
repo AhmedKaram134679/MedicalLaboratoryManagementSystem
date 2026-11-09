@@ -72,6 +72,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get gender => 'الجنس';
 
   @override
+  String get male => 'ذكر';
+
+  @override
+  String get female => 'أنثى';
+
+  @override
   String get phone => 'الهاتف';
 
   @override
@@ -274,4 +280,224 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get allDoctors => 'كل الأطباء';
+
+  @override
+  String get all => 'الكل';
+
+  @override
+  String get allTests => 'كل التحاليل';
+
+  @override
+  String get reportType => 'نوع التقرير';
+
+  @override
+  String get reportStatus => 'حالة التقرير / الفحص';
+
+  @override
+  String get ready => 'جاهز';
+
+  @override
+  String get rejected => 'مرفوض';
+
+  @override
+  String get filterResults => 'تصفية النتائج والتحليلات';
+
+  @override
+  String get resetFilters => 'إعادة تعيين الفلاتر';
+
+  @override
+  String get financial => 'مالي';
+
+  @override
+  String get tests => 'تحاليل';
+
+  @override
+  String get daily => 'يومي';
+
+  @override
+  String get monthly => 'شهري';
+
+  @override
+  String get startDateAfterEndDate =>
+      'تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية';
+
+  @override
+  String get endDateBeforeStartDate =>
+      'تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية';
+
+  @override
+  String get createReport => 'إنشاء تقرير';
+
+  @override
+  String get reportsAndAnalytics => 'التقارير والإحصائيات';
+
+  @override
+  String get noDataForPeriod => 'لا توجد بيانات لهذه الفترة';
+
+  @override
+  String get noData => 'لا توجد بيانات';
+
+  @override
+  String get saveCurrentReport => 'حفظ التقرير الحالي';
+
+  @override
+  String get editReport => 'تعديل التقرير';
+
+  @override
+  String get reportSavedSuccess => 'تم حفظ التقرير بنجاح';
+
+  @override
+  String get reportUpdatedSuccess => 'تم تحديث التقرير بنجاح';
+
+  @override
+  String get confirmDeleteReport => 'هل أنت متأكد من حذف التقرير نهائياً؟';
+
+  @override
+  String get reportDeletedSuccess => 'تم حذف التقرير بنجاح';
+
+  @override
+  String get checkingConnection => 'جارٍ التحقق من الاتصال...';
+
+  @override
+  String get creatingLocalBackup => 'جارٍ إنشاء النسخة الاحتياطية المحلية...';
+
+  @override
+  String get uploadingToDrive => 'جارٍ الرفع إلى Google Drive...';
+
+  @override
+  String get backupCompletedSuccessfully => 'تمت عملية النسخ الاحتياطي بنجاح.';
+
+  @override
+  String get databaseUpgradeRequired => 'تحديث قاعدة البيانات مطلوب';
+
+  @override
+  String databaseUpgradePrompt(int oldVersion, int newVersion) {
+    return 'تتطلب النسخة الجديدة من البرنامج ترقية مخطط قاعدة البيانات من الإصدار $oldVersion إلى $newVersion.\nسيتم أخذ نسخة احتياطية تلقائية قبل بدء العملية.\n\nهل تريد المتابعة وترقية قاعدة البيانات الآن؟';
+  }
+
+  @override
+  String get databaseUpgradeCancelled =>
+      'تم إلغاء ترقية قاعدة البيانات بناءً على اختيار المستخدم.';
+
+  @override
+  String get systemSettings => 'إعدادات النظام';
+
+  @override
+  String get reportCustomization => 'تخصيص التقرير';
+
+  @override
+  String get preprintedLetterhead => 'استخدام ورق ترويسة مطبوع مسبقاً';
+
+  @override
+  String items(int count) {
+    return '$count عنصر';
+  }
+
+  @override
+  String get physicalExamination => 'الفحص الفيزيائي:';
+
+  @override
+  String get chemicalExamination => 'الفحص الكيميائي:';
+
+  @override
+  String get microscopicExamination => 'الفحص المجهري:';
+
+  @override
+  String get volume => 'الحجم (Volume)';
+
+  @override
+  String get aspect => 'المظهر (Aspect)';
+
+  @override
+  String get color => 'اللون (Color)';
+
+  @override
+  String get deposit => 'الراسب (Deposit)';
+
+  @override
+  String get reactionPh => 'التفاعل (Reaction PH)';
+
+  @override
+  String get spGr => 'الوزن النوعي (Sp.Gr)';
+
+  @override
+  String get albumin => 'الزلال (Albumin)';
+
+  @override
+  String get glucose => 'السكر (Glucose)';
+
+  @override
+  String get ketone => 'الأسيتون (Ketone)';
+
+  @override
+  String get bilirubin => 'البيليروبين (Bilirubin)';
+
+  @override
+  String get urobilinogen => 'اليوروبيلينوجين (Urobilinogen)';
+
+  @override
+  String get nitrite => 'النتريت (Nitrite)';
+
+  @override
+  String get blood => 'الدم (Blood)';
+
+  @override
+  String get leucocytes => 'الكريات البيضاء (Leucocytes)';
+
+  @override
+  String get pusCells => 'خلايا صديدية (Pus cells)';
+
+  @override
+  String get rbcs => 'كريات دم حمراء (RBCs)';
+
+  @override
+  String get epithelialCells => 'خلايا طلائية (Epithelial Cells)';
+
+  @override
+  String get crystals => 'بلورات (Crystals)';
+
+  @override
+  String get castes => 'اسطوانات (Casts)';
+
+  @override
+  String get amorphous => 'غير متبلور (Amorphous)';
+
+  @override
+  String get ova => 'بويضات (Ova)';
+
+  @override
+  String get other => 'أخرى (Other)';
+
+  @override
+  String get testLabel => 'الفحص';
+
+  @override
+  String get resultLabel => 'النتيجة';
+
+  @override
+  String get referenceRangeLabel => 'المعدل الطبيعي';
+
+  @override
+  String get chemical => 'كاشف';
+
+  @override
+  String get tool => 'أداة';
+
+  @override
+  String get consumable => 'مستهلك';
+
+  @override
+  String get piece => 'قطعة';
+
+  @override
+  String get box => 'علبة';
+
+  @override
+  String get liter => 'لتر';
+
+  @override
+  String get ml => 'مل';
+
+  @override
+  String get gram => 'جرام';
 }

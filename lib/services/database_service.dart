@@ -18,6 +18,14 @@ class DatabaseService {
 
   static String? _customDbPath;
 
+  /// Optional callback to confirm schema migrations with the user before execution.
+  /// If provided and returns false, migration is aborted.
+  static Future<bool> Function(int oldVersion, int newVersion)? onMigrationConfirmationRequired;
+
+  static void setMigrationConfirmationHandler(Future<bool> Function(int oldVersion, int newVersion)? handler) {
+    onMigrationConfirmationRequired = handler;
+  }
+
   @visibleForTesting
   static void setDatabaseForTesting(Database? testDb, {String? customPath}) {
     _database = testDb;
@@ -111,6 +119,7 @@ class DatabaseService {
           final backupPath = join(dir, 'mlms_pre_migration_v${currentVersion}_to_v${_databaseVersion}_$timestamp.bak');
           await dbFile.copy(backupPath);
           AppLog.info('[DatabaseMigration] Automated pre-migration snapshot saved to: $backupPath');
+          await prunePreMigrationBackups(dir, maxRetained: 1);
         }
       }
     } catch (e) {
@@ -133,10 +142,60 @@ class DatabaseService {
         if (!await File(backupPath).exists()) {
           await file.copy(backupPath);
           AppLog.info('[DatabaseMigration] Automated pre-migration snapshot created at: $backupPath');
+          await prunePreMigrationBackups(dir, maxRetained: 1);
         }
       }
     } catch (e) {
       AppLog.warning('[DatabaseMigration WARNING] Could not create onUpgrade backup: $e');
+    }
+  }
+
+  /// Strict retention policy: prunes automated pre-migration snapshots (*.bak),
+  /// retaining at most [maxRetained] newest files to prevent unbounded disk accumulation.
+  static Future<void> prunePreMigrationBackups(String directoryPath, {int maxRetained = 1}) async {
+    try {
+      final dir = Directory(directoryPath);
+      if (!await dir.exists()) return;
+
+      final entities = await dir.list().toList();
+      final backupFiles = <File>[];
+
+      for (final entity in entities) {
+        if (entity is File) {
+          final name = entity.uri.pathSegments.last;
+          if (name.startsWith('mlms_pre_migration_') && name.endsWith('.bak')) {
+            backupFiles.add(entity);
+          }
+        }
+      }
+
+      if (backupFiles.length <= maxRetained) return;
+
+      // Sort files by last modified time descending (newest first)
+      final filesWithTime = <MapEntry<File, DateTime>>[];
+      for (final f in backupFiles) {
+        try {
+          final stat = await f.stat();
+          filesWithTime.add(MapEntry(f, stat.modified));
+        } catch (_) {
+          filesWithTime.add(MapEntry(f, DateTime.fromMillisecondsSinceEpoch(0)));
+        }
+      }
+
+      filesWithTime.sort((a, b) => b.value.compareTo(a.value));
+
+      // Retain the newest `maxRetained` files, delete any older snapshots beyond the limit
+      final filesToDelete = filesWithTime.skip(maxRetained);
+      for (final entry in filesToDelete) {
+        try {
+          await entry.key.delete();
+          AppLog.info('[DatabaseMigration] Pruned obsolete pre-migration snapshot: ${entry.key.path}');
+        } catch (e) {
+          AppLog.warning('[DatabaseMigration WARNING] Failed to prune snapshot ${entry.key.path}: $e');
+        }
+      }
+    } catch (e) {
+      AppLog.warning('[DatabaseMigration WARNING] Could not enforce pre-migration backup retention policy: $e');
     }
   }
 
@@ -153,6 +212,30 @@ class DatabaseService {
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
+  }
+
+  Future<void> _recordMigrationAuditLog(
+    DatabaseExecutor db, {
+    required String action,
+    required String details,
+    String? userName,
+  }) async {
+    try {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'",
+      );
+      if (tables.isNotEmpty) {
+        await db.insert('audit_logs', {
+          'user_name': userName ?? 'System/Migration',
+          'action': action,
+          'data_type': 'DatabaseMigration',
+          'details': details,
+          'timestamp': DateTime.now().toIso8601String(),
+        });
+      }
+    } catch (e) {
+      AppLog.warning('Could not record migration audit log: $e');
+    }
   }
 
   Future<void> _recordMigrationWarning(
@@ -181,7 +264,7 @@ class DatabaseService {
   Future<void> _runMigrationStep(
     String stepName,
     Future<void> Function() action, {
-    bool isCritical = false,
+    bool isCritical = true,
   }) async {
     try {
       await action();
@@ -189,12 +272,34 @@ class DatabaseService {
     } catch (e, stack) {
       AppLog.error('[DatabaseMigration ERROR] Failure during $stepName: $e', e, stack);
       if (isCritical) {
-        throw Exception('Critical migration failure at $stepName: $e');
+        throw StateError('Critical migration failure at $stepName: $e');
       }
     }
   }
 
   Future onUpgrade(Database db, int oldVersion, int newVersion) async {
+    // 1. User confirmation before applying schema migrations if handler is registered
+    if (onMigrationConfirmationRequired != null) {
+      final bool confirmed = await onMigrationConfirmationRequired!(oldVersion, newVersion);
+      if (!confirmed) {
+        AppLog.warning('[DatabaseMigration] Migration from v$oldVersion to v$newVersion was rejected by user.');
+        await _recordMigrationAuditLog(
+          db,
+          action: 'إلغاء ترقية قاعدة البيانات',
+          details: 'تم إلغاء ترقية قاعدة البيانات من الإصدار $oldVersion إلى $newVersion بناءً على اختيار المستخدم.',
+        );
+        throw StateError('Database migration from v$oldVersion to v$newVersion was rejected by the user.');
+      }
+    }
+
+    // 2. Audit log recording at the beginning of migration
+    await _recordMigrationAuditLog(
+      db,
+      action: 'بدء ترقية قاعدة البيانات',
+      details: 'بدء تنفيذ ترقية مخطط قاعدة البيانات من الإصدار $oldVersion إلى $newVersion.',
+    );
+
+    // 3. Automated pre-migration snapshot
     await _createPreMigrationBackup(db, oldVersion, newVersion);
 
     if (oldVersion < 2) {
@@ -221,12 +326,13 @@ class DatabaseService {
             last_updated TEXT
           )
         ''');
+        final adminPassword = await UserService.hashPasswordAsync('admin', salt: 'admin');
         await db.insert('users', {
           'username': 'admin',
-          'password': UserService.hashPassword('admin', salt: 'admin'),
+          'password': adminPassword,
           'role': 'admin',
           'full_name': 'مدير النظام',
-          'force_password_change': 1,
+          'force_password_change': 0,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
         await _insertSampleData(db);
       });
@@ -450,7 +556,7 @@ class DatabaseService {
       });
     }
 
-    if (oldVersion < 18) {
+    if (oldVersion < 18 && newVersion >= 18) {
       await _runMigrationStep('v18 force_password_change column', () async {
         await db.execute(
           'ALTER TABLE users ADD COLUMN force_password_change INTEGER DEFAULT 0',
@@ -464,7 +570,7 @@ class DatabaseService {
           final String pwd = (u['password'] as String?) ?? '';
           final bool isAlreadyHashed = pwd.startsWith('pbkdf2_') || (pwd.length == 64 && RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(pwd));
           if (pwd.isNotEmpty && !isAlreadyHashed) {
-            final hashed = UserService.hashPassword(pwd, salt: username);
+            final hashed = await UserService.hashPasswordAsync(pwd, salt: username);
             await db.update(
               'users',
               {'password': hashed},
@@ -509,7 +615,7 @@ class DatabaseService {
       }, isCritical: true);
     }
 
-    if (oldVersion < 19) {
+    if (oldVersion < 19 && newVersion >= 19) {
       await _runMigrationStep('v19 patients address column', () async {
         await db.execute('ALTER TABLE patients ADD COLUMN address TEXT');
       }, isCritical: true);
@@ -518,7 +624,7 @@ class DatabaseService {
     if (oldVersion < 20 && newVersion >= 20) {
       await _runMigrationStep('v20 audit_logs timestamp index', () async {
         await createAuditLogsTable(db);
-      }, isCritical: false);
+      }, isCritical: true);
     }
 
     if (oldVersion < 21 && newVersion >= 21) {
@@ -549,7 +655,7 @@ class DatabaseService {
                 file_no TEXT,
                 name TEXT NOT NULL,
                 age INTEGER,
-                gender TEXT NOT NULL,
+                gender TEXT,
                 phone TEXT,
                 address TEXT,
                 whatsapp INTEGER DEFAULT 0,
@@ -564,7 +670,7 @@ class DatabaseService {
             final fileNoExpr = hasFileNo ? 'file_no' : 'NULL';
             final addressExpr = hasAddress ? 'address' : 'NULL';
             final notesExpr = hasNotes ? 'notes' : 'NULL';
-            final genderExpr = hasGender ? 'gender' : "'Male'";
+            final genderExpr = hasGender ? 'gender' : 'NULL';
             final phoneExpr = hasPhone ? 'phone' : 'NULL';
             final whatsappExpr = colNames.contains('whatsapp') ? 'whatsapp' : '0';
             final doctorIdExpr = colNames.contains('doctor_id') ? 'doctor_id' : 'NULL';
@@ -585,41 +691,83 @@ class DatabaseService {
             await db.execute('PRAGMA foreign_keys = ON;');
             final fkViolations = await db.rawQuery('PRAGMA foreign_key_check;');
             if (fkViolations.isNotEmpty) {
-              AppLog.warning('[DatabaseMigration WARNING] Foreign key constraint violations detected after v21 migration: $fkViolations');
+              AppLog.error('[DatabaseMigration ERROR] Foreign key constraint violations detected after v21 migration: $fkViolations');
+              throw StateError('Foreign key constraint violations detected after v21 migration: $fkViolations');
             }
           }
         }
-      }, isCritical: false);
+      }, isCritical: true);
     }
 
     if (oldVersion < 22 && newVersion >= 22) {
       await _runMigrationStep('v22 uniqueness constraints on doctors and file_no', () async {
-        // 1. Doctor names uniqueness
+        // 1. Doctor names uniqueness with automatic deduplication and foreign key re-linking
         try {
+          // Identify duplicate doctor names
           final dupDoctors = await db.rawQuery('''
             SELECT name, COUNT(*) as cnt 
             FROM doctors 
             GROUP BY name 
             HAVING COUNT(*) > 1
           ''');
+
           if (dupDoctors.isNotEmpty) {
             final dupNames = dupDoctors.map((d) => "'${d['name']}' (${d['cnt']} records)").join(', ');
-            AppLog.warning(
-              '[DatabaseMigration WARNING] Cannot create unique index idx_unique_doctor_name: '
-              'Duplicate doctor names detected in database: $dupNames. '
-              'Unique constraint deferred until duplicates are resolved.'
-            );
-            await _recordMigrationWarning(
+            AppLog.info('[DatabaseMigration] Merging duplicate doctors before creating unique index: $dupNames');
+
+            // For each duplicate doctor name, retain the lowest ID (canonical) and merge subsequent duplicates
+            for (final dup in dupDoctors) {
+              final docName = dup['name'] as String;
+              final matchingRecords = await db.rawQuery(
+                'SELECT id FROM doctors WHERE name = ? ORDER BY id ASC',
+                [docName],
+              );
+
+              if (matchingRecords.length > 1) {
+                final canonicalId = matchingRecords.first['id'] as int;
+                final redundantIds = matchingRecords.skip(1).map((r) => r['id'] as int).toList();
+
+                // Re-link patients foreign keys from redundant doctor IDs to canonical ID
+                for (final oldId in redundantIds) {
+                  await db.rawUpdate(
+                    'UPDATE patients SET doctor_id = ? WHERE doctor_id = ?',
+                    [canonicalId, oldId],
+                  );
+                }
+
+                // Delete redundant doctor records
+                final placeholders = List.filled(redundantIds.length, '?').join(', ');
+                await db.rawDelete(
+                  'DELETE FROM doctors WHERE id IN ($placeholders)',
+                  redundantIds,
+                );
+
+                AppLog.info('[DatabaseMigration] Successfully merged doctor "$docName": kept id $canonicalId, purged $redundantIds');
+              }
+            }
+
+            await _recordMigrationAuditLog(
               db,
-              dataType: 'Doctors',
-              details: 'تعذر تطبيق القيد الفريد لأسماء الأطباء لوجود أطباء مكررين بنفس الاسم: $dupNames',
+              action: 'دمج الأطباء المكررين تلقائياً',
+              details: 'تم دمج السجلات المكررة لأسماء الأطباء وتحديث المرضى المرتبطين بها: $dupNames',
             );
-          } else {
-            await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_doctor_name ON doctors(name);');
-            AppLog.info('[DatabaseMigration] Successfully enforced unique index idx_unique_doctor_name.');
           }
-        } catch (e) {
-          AppLog.warning('[DatabaseMigration] Failed to create unique index idx_unique_doctor_name: $e');
+
+          // Create the unique index on doctors(name)
+          await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_doctor_name ON doctors(name);');
+
+          // Verify existence in sqlite_master
+          final indexCheck = await db.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_unique_doctor_name'",
+          );
+          if (indexCheck.isEmpty) {
+            throw StateError('Unique index idx_unique_doctor_name verification failed in sqlite_master');
+          }
+
+          AppLog.info('[DatabaseMigration] Successfully enforced and verified unique index idx_unique_doctor_name.');
+        } catch (e, stack) {
+          AppLog.error('[DatabaseMigration ERROR] Failed to enforce doctor uniqueness: $e', e, stack);
+          rethrow;
         }
 
         // 2. Patient file_no partial uniqueness (ignoring NULL or empty strings)
@@ -651,11 +799,58 @@ class DatabaseService {
             ''');
             AppLog.info('[DatabaseMigration] Successfully enforced unique index idx_unique_patient_file_no.');
           }
-        } catch (e) {
-          AppLog.warning('[DatabaseMigration] Failed to create unique index idx_unique_patient_file_no: $e');
+        } catch (e, stack) {
+          AppLog.error('[DatabaseMigration ERROR] Failed to enforce patient file_no uniqueness: $e', e, stack);
+          rethrow;
         }
-      }, isCritical: false);
+
+        // 3. Case-insensitive username uniqueness on LOWER(username)
+        try {
+          final usersTableExists = await db.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'",
+          );
+          if (usersTableExists.isNotEmpty) {
+            await db.execute('''
+              CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower 
+              ON users(LOWER(username));
+            ''');
+            final indexCheck = await db.rawQuery(
+              "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_users_username_lower'",
+            );
+            if (indexCheck.isEmpty) {
+              throw StateError('Unique index idx_users_username_lower verification failed in sqlite_master');
+            }
+            AppLog.info('[DatabaseMigration] Successfully enforced and verified case-insensitive unique index idx_users_username_lower.');
+          }
+        } catch (e, stack) {
+          AppLog.error('[DatabaseMigration ERROR] Failed to enforce case-insensitive username uniqueness: $e', e, stack);
+          rethrow;
+        }
+      }, isCritical: true);
     }
+
+    // Post-migration database integrity and foreign key validation
+    final integrityRows = await db.rawQuery('PRAGMA integrity_check;');
+    final integrityResult = integrityRows.isNotEmpty ? integrityRows.first.values.first?.toString() : 'unknown';
+    if (integrityResult?.toLowerCase() != 'ok') {
+      final msg = 'Database integrity check failed after migration ($oldVersion -> $newVersion): $integrityResult';
+      AppLog.error('[DatabaseMigration ERROR] $msg');
+      throw StateError(msg);
+    }
+
+    final postFkViolations = await db.rawQuery('PRAGMA foreign_key_check;');
+    if (postFkViolations.isNotEmpty) {
+      final msg = 'Post-migration foreign key violations detected ($oldVersion -> $newVersion): $postFkViolations';
+      AppLog.error('[DatabaseMigration ERROR] $msg');
+      throw StateError(msg);
+    }
+
+    // 4. Audit log recording upon successful migration completion
+    await _recordMigrationAuditLog(
+      db,
+      action: 'اكتمال ترقية قاعدة البيانات بنجاح',
+      details: 'اكتملت ترقية مخطط قاعدة البيانات بنجاح من الإصدار $oldVersion إلى $newVersion وتم التحقق من سلامة البيانات.',
+    );
   }
 
   Future onCreate(Database db, int version) async {
@@ -837,13 +1032,14 @@ class DatabaseService {
       )
     ''');
 
-    // Insert Default Admin with forced password change on first login
+    // Insert Default Admin with non-blocking warning (force_password_change = 0)
+    final adminPassword = await UserService.hashPasswordAsync('admin', salt: 'admin');
     await db.insert('users', {
       'username': 'admin',
-      'password': UserService.hashPassword('admin', salt: 'admin'),
+      'password': adminPassword,
       'role': 'admin',
       'full_name': 'مدير النظام',
-      'force_password_change': 1,
+      'force_password_change': 0,
     });
 
     // Sample Data: Tests, Fields & Inventory
@@ -872,6 +1068,10 @@ class DatabaseService {
       CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_patient_file_no 
       ON patients (file_no) 
       WHERE file_no IS NOT NULL AND TRIM(file_no) != ''
+    ''');
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower 
+      ON users (LOWER(username))
     ''');
   }
 

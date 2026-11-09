@@ -1,4 +1,5 @@
 import '../models/doctor_model.dart';
+import '../utils/arabic_utils.dart';
 import 'database_service.dart';
 
 class DoctorService {
@@ -15,14 +16,16 @@ class DoctorService {
 
   Future<int> addDoctor(String name) async {
     final db = await _dbService.database;
-    return await db.insert('doctors', {'name': name});
+    final cleanName = ArabicUtils.stripDirectionalMarks(name);
+    return await db.insert('doctors', {'name': cleanName});
   }
 
   Future<void> updateDoctor(int id, String name) async {
     final db = await _dbService.database;
+    final cleanName = ArabicUtils.stripDirectionalMarks(name);
     await db.update(
       'doctors',
-      {'name': name},
+      {'name': cleanName},
       where: 'id = ?',
       whereArgs: [id],
     );

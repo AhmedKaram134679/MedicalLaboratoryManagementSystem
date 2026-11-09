@@ -100,6 +100,7 @@ class _MainLayoutState extends State<MainLayout> {
     final List<Widget> screens = [
       DashboardScreen(
         key: _dashboardScreenKey,
+        isVisible: _selectedIndex == 0,
         onNavigate: (index, {data}) => _onTabSelected(index, data: data),
       ),
       PatientsManagementScreen(
@@ -657,13 +658,13 @@ class _MainLayoutState extends State<MainLayout> {
                         });
 
                         try {
-                          // Verify current password
-                          final verifyUser = await UserService().login(
+                          // Verify current password directly via verifyHash to prevent incrementing login failure lockout counters
+                          final isCurrentPasswordValid = await UserService().verifyUserPassword(
                             currentUser.username,
                             currentPasswordController.text,
                           );
 
-                          if (verifyUser == null) {
+                          if (!isCurrentPasswordValid) {
                             setDialogState(() {
                               isLoading = false;
                               errorMessage = 'كلمة المرور الحالية غير صحيحة';

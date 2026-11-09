@@ -8,31 +8,25 @@ import 'providers/app_provider.dart';
 import 'services/automation_service.dart';
 import 'services/database_service.dart';
 import 'services/app_log.dart';
+import 'services/audit_service.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/main_layout.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/localization/app_localizations.dart';
 
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<ScaffoldMessengerState> appMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Handle known Flutter engine/framework-level editable assertion bug gracefully
-  final originalOnError = FlutterError.onError;
-  FlutterError.onError = (FlutterErrorDetails details) {
-    final exceptionStr = details.exception.toString();
-    if (exceptionStr.contains('editable.dart') && exceptionStr.contains('isValid')) {
-      // Suppress UI crash for framework internal caret navigation assertion on desktop, but log diagnostic trace
-      AppLog.warning('[Suppressed Framework Caret Assertion]: ${details.summary}');
-      return;
-    }
-    // Forward all application errors cleanly to standard error presentation/logging
-    AppLog.error('[FlutterError]: ${details.exceptionAsString()}', details.exception, details.stack);
-    if (originalOnError != null) {
-      originalOnError(details);
-    } else {
-      FlutterError.presentError(details);
-    }
-  };
+  AuditService.navigatorKey = appNavigatorKey;
+  AuditService.messengerKey = appMessengerKey;
+  AutomationService.navigatorKey = appNavigatorKey;
+  AutomationService.messengerKey = appMessengerKey;
+
+  // Route all unhandled Flutter framework assertions directly to AppLog.error without suppression returns
+  setupFlutterErrorHandling();
 
   // Initialize window manager
   await windowManager.ensureInitialized();
@@ -62,6 +56,46 @@ void main() async {
   // Pre-warm database in background
   DatabaseService().preWarm();
 
+  // Setup database migration user confirmation dialog handler
+  DatabaseService.setMigrationConfirmationHandler((int oldVersion, int newVersion) async {
+    final navContext = appNavigatorKey.currentContext;
+    if (navContext != null && navContext.mounted) {
+      final l10n = AppLocalizations.of(navContext);
+      final bool? confirmed = await showDialog<bool>(
+        context: navContext,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.system_update_alt, color: Colors.blue),
+              const SizedBox(width: 8),
+              Text(l10n?.databaseUpgradeRequired ?? 'تحديث قاعدة البيانات'),
+            ],
+          ),
+          content: Text(
+            l10n?.databaseUpgradePrompt(oldVersion, newVersion) ??
+                'تتطلب النسخة الجديدة من البرنامج ترقية مخطط قاعدة البيانات من الإصدار $oldVersion إلى $newVersion.\n'
+                'سيتم أخذ نسخة احتياطية تلقائية قبل بدء العملية.\n\n'
+                'هل تريد المتابعة وترقية قاعدة البيانات الآن؟',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n?.cancel ?? 'إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n?.approve ?? 'متابعة الترقية'),
+            ),
+          ],
+        ),
+      );
+      return confirmed ?? false;
+    }
+    // Fallback: If UI context is not yet available, approve migration automatically
+    return true;
+  });
+
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider(create: (_) => AppProvider())],
@@ -78,6 +112,20 @@ void main() async {
   });
 }
 
+/// Installs the global Flutter framework error handler, routing all assertion
+/// and framework exceptions directly to [AppLog.error] without string suppression returns.
+void setupFlutterErrorHandling() {
+  final originalOnError = FlutterError.onError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    AppLog.error('[FlutterError]: ${details.exceptionAsString()}', details.exception, details.stack);
+    if (originalOnError != null) {
+      originalOnError(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+  };
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -86,7 +134,9 @@ class MyApp extends StatelessWidget {
     final provider = Provider.of<AppProvider>(context);
 
     return MaterialApp(
-      title: 'LabManagmentSystem',
+      scaffoldMessengerKey: appMessengerKey,
+      navigatorKey: appNavigatorKey,
+      title: 'LabManagementSystem',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

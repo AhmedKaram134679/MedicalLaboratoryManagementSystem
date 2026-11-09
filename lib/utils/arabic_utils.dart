@@ -5,17 +5,27 @@ class ArabicUtils {
   /// Left-to-Right Mark (LRM) U+200E
   static const String lrm = '\u200E';
 
+  /// Strips invisible directional control characters (RLM, LRM, zero-width marks, BOM)
+  /// and normalizes doctor prefixes (e.g. '.د' or 'د /' to 'د.') without adding RLM wrappers,
+  /// ensuring pure text is stored in SQLite databases.
+  static String stripDirectionalMarks(String? name) {
+    if (name == null || name.isEmpty) return '';
+    // Strip RLM, LRM, zero-width characters, bidi controls, and BOM
+    String cleaned = name.replaceAll(RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'), '').trim();
+    // Normalize reversed '.د' or '. د' to 'د.'
+    if (cleaned.startsWith('.د') || cleaned.startsWith('. د')) {
+      cleaned = 'د.${cleaned.replaceFirst(RegExp(r'^\.\s*د\s*'), ' ')}';
+    } else if (cleaned.startsWith('د /') || cleaned.startsWith('د/')) {
+      cleaned = 'د. ${cleaned.replaceFirst(RegExp(r'^د\s*/\s*'), '')}';
+    }
+    return cleaned.trim();
+  }
+
   /// Normalizes and wraps doctor prefixes (e.g. converting reversed '.د' to 'د.')
   /// and applies RLM boundary wrappers to prevent bidirectional inversion.
   static String formatDoctorName(String? name) {
     if (name == null || name.trim().isEmpty) return '';
-    String trimmed = name.trim();
-    // Normalize reversed '.د' or '. د' to 'د.'
-    if (trimmed.startsWith('.د') || trimmed.startsWith('. د')) {
-      trimmed = 'د.${trimmed.replaceFirst(RegExp(r'^\.\s*د\s*'), ' ')}';
-    } else if (trimmed.startsWith('د /') || trimmed.startsWith('د/')) {
-      trimmed = 'د. ${trimmed.replaceFirst(RegExp(r'^د\s*/\s*'), '')}';
-    }
+    String trimmed = stripDirectionalMarks(name);
     // Isolate with RLM if it contains Arabic doctor prefix
     if (trimmed.startsWith('د.')) {
       return '$rlm$trimmed$rlm';

@@ -11,7 +11,88 @@ class ReportService {
   factory ReportService() => _instance;
   ReportService._internal();
 
+  /// Maximum query limit ceiling to prevent memory exhaustion
+  static const int maxReportLimit = 1000;
+
+  /// Default query limit for bounded pagination
+  static const int defaultReportLimit = 100;
+
   Future<List<ReportModel>> getReports({
+    ReportType? type,
+    ReportStatus? status,
+    String? searchQuery,
+    DateTime? startDate,
+    DateTime? endDate,
+    int? doctorId,
+    int? testId,
+    int limit = defaultReportLimit,
+    int offset = 0,
+  }) async {
+    final db = await _dbService.database;
+
+    // Enforce strict bounding on limit and offset
+    final boundedLimit = (limit <= 0)
+        ? defaultReportLimit
+        : (limit > maxReportLimit ? maxReportLimit : limit);
+    final boundedOffset = (offset < 0) ? 0 : offset;
+
+    List<String> whereClauses = [];
+    List<dynamic> whereArgs = [];
+
+    if (type != null) {
+      whereClauses.add('type = ?');
+      whereArgs.add(type.name);
+    }
+    if (status != null) {
+      whereClauses.add('status = ?');
+      whereArgs.add(status.name);
+    }
+    if (startDate != null) {
+      whereClauses.add('generated_at >= ?');
+      whereArgs.add(startDate.toIso8601String());
+    }
+    if (endDate != null) {
+      final adjustedEndDate = DateTime(
+        endDate.year,
+        endDate.month,
+        endDate.day,
+        23,
+        59,
+        59,
+        999,
+      );
+      whereClauses.add('generated_at <= ?');
+      whereArgs.add(adjustedEndDate.toIso8601String());
+    }
+    if (doctorId != null) {
+      _addBoundedIdFilter(whereClauses, whereArgs, ['doctor_id', 'doctorId'], doctorId);
+    }
+    if (testId != null) {
+      _addBoundedIdFilter(whereClauses, whereArgs, ['test_id', 'testId'], testId);
+    }
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      whereClauses.add("(title LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\' OR generated_by LIKE ? ESCAPE '\\')");
+      final escaped = ClinicalUtils.escapeLikePattern(searchQuery);
+      String q = '%$escaped%';
+      whereArgs.addAll([q, q, q]);
+    }
+
+    String? where = whereClauses.isEmpty ? null : whereClauses.join(' AND ');
+
+    final List<Map<String, dynamic>> maps = await db.query(
+      'reports',
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'generated_at DESC',
+      limit: boundedLimit,
+      offset: boundedOffset,
+    );
+
+    return List.generate(maps.length, (i) => ReportModel.fromMap(maps[i]));
+  }
+
+  /// Retrieves the total count of reports matching the given filters for pagination
+  Future<int> getReportsCount({
     ReportType? type,
     ReportStatus? status,
     String? searchQuery,
@@ -63,16 +144,13 @@ class ReportService {
       whereArgs.addAll([q, q, q]);
     }
 
-    String? where = whereClauses.isEmpty ? null : whereClauses.join(' AND ');
-
-    final List<Map<String, dynamic>> maps = await db.query(
-      'reports',
-      where: where,
-      whereArgs: whereArgs,
-      orderBy: 'generated_at DESC',
+    String whereSql = whereClauses.isEmpty ? '' : 'WHERE ${whereClauses.join(' AND ')}';
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM reports $whereSql',
+      whereArgs,
     );
 
-    return List.generate(maps.length, (i) => ReportModel.fromMap(maps[i]));
+    return (result.first['count'] as int?) ?? 0;
   }
 
   void _addBoundedIdFilter(
@@ -160,6 +238,50 @@ class ReportService {
     );
   }
 
+  Future<void> updateReportStatusAndNotes({
+    required String id,
+    required ReportStatus status,
+    required String notes,
+    String? userName,
+  }) async {
+    final db = await _dbService.database;
+    String? auditAction;
+    String? auditUser;
+
+    await db.transaction((txn) async {
+      final existingRows = await txn.query('reports', where: 'id = ?', whereArgs: [id]);
+      final oldStatusStr = existingRows.isNotEmpty ? (existingRows.first['status'] as String?) : null;
+      final reportTitle = existingRows.isNotEmpty ? (existingRows.first['title'] as String?) : id;
+
+      await txn.update(
+        'reports',
+        {
+          'status': status.name,
+          'notes': notes,
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+      if (oldStatusStr != null && oldStatusStr != status.name) {
+        auditUser = userName ?? 'System';
+        if (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft) {
+          auditAction = 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة';
+        } else {
+          auditAction = 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}';
+        }
+      }
+    });
+
+    if (auditAction != null) {
+      await AuditService().logAction(
+        action: auditAction!,
+        dataType: 'Reports',
+        userName: auditUser ?? 'System',
+      );
+    }
+  }
+
   Future<void> deleteReport(String id, {String? userName}) async {
     final db = await _dbService.database;
     final existing = await db.query('reports', columns: ['title'], where: 'id = ?', whereArgs: [id]);
@@ -178,21 +300,30 @@ class ReportService {
     final db = await _dbService.database;
     final today = DateTime.now().toIso8601String().split('T')[0];
 
-    final todayRes = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM reports WHERE generated_at LIKE ?',
+    final res = await db.rawQuery(
+      '''
+      SELECT
+        COUNT(CASE WHEN generated_at LIKE ? THEN 1 END) as today_count,
+        COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_count,
+        COUNT(CASE WHEN status = 'draft' THEN 1 END) as draft_count
+      FROM reports
+      ''',
       ['$today%'],
     );
-    final approvedRes = await db.rawQuery(
-      "SELECT COUNT(*) as count FROM reports WHERE status = 'approved'",
-    );
-    final draftRes = await db.rawQuery(
-      "SELECT COUNT(*) as count FROM reports WHERE status = 'draft'",
-    );
+
+    if (res.isNotEmpty) {
+      final row = res.first;
+      return {
+        'today': (row['today_count'] as int?) ?? 0,
+        'approved': (row['approved_count'] as int?) ?? 0,
+        'draft': (row['draft_count'] as int?) ?? 0,
+      };
+    }
 
     return {
-      'today': todayRes.first['count'] as int? ?? 0,
-      'approved': approvedRes.first['count'] as int? ?? 0,
-      'draft': draftRes.first['count'] as int? ?? 0,
+      'today': 0,
+      'approved': 0,
+      'draft': 0,
     };
   }
 }

@@ -19,6 +19,19 @@ class PatientRegistrationScreen extends StatefulWidget {
   final Function(int)? onNavigate;
   const PatientRegistrationScreen({super.key, this.editPatientId, this.onNavigate});
 
+  static String? validatePhoneNumber(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return null; // Phone is optional in patient registration
+    }
+    final trimmed = value.trim();
+    // Allow digits and optional leading '+'
+    final phoneRegex = RegExp(r'^\+?[0-9]{7,15}$');
+    if (!phoneRegex.hasMatch(trimmed)) {
+      return 'رقم الهاتف غير صالح (يجب أن يحتوي على أرقام فقط بين 7 إلى 15 رقماً)';
+    }
+    return null;
+  }
+
   @override
   State<PatientRegistrationScreen> createState() =>
       _PatientRegistrationScreenState();
@@ -83,8 +96,12 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
     super.dispose();
   }
 
+  static String? validatePhoneNumber(String? value) =>
+      PatientRegistrationScreen.validatePhoneNumber(value);
+
   void _loadInitialData() async {
     await _loadTests(); // Await to ensure tests are loaded before setting selected
+    if (!mounted) return;
     _loadDoctors();
 
     if (widget.editPatientId != null) {
@@ -407,7 +424,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                           onPressed: () async {
                             if (_newDoctorController.text.isNotEmpty) {
                               final id = await DoctorService().addDoctor(
-                                ArabicUtils.formatDoctorName(_newDoctorController.text.trim()),
+                                ArabicUtils.stripDirectionalMarks(_newDoctorController.text.trim()),
                               );
                               if (!mounted) return;
                               _loadDoctors();
@@ -433,6 +450,8 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.phone),
               ),
+              keyboardType: TextInputType.phone,
+              validator: validatePhoneNumber,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -869,6 +888,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
               updatedAt: persistedPatient.updatedAt,
               userName: currentUsername,
             );
+            if (!mounted) return;
 
             await Printing.layoutPdf(
               onLayout: (format) => pdfFile.readAsBytes(),

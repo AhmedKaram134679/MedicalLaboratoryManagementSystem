@@ -16,6 +16,78 @@ import 'report_preview_screen.dart';
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
 
+  /// Generates and persists a custom analytics report using the active session user.
+  static Future<ReportModel> generateCustomReport({
+    BuildContext? context,
+    AppProvider? appProvider,
+    String? currentUsername,
+    required String title,
+    required StatisticsService statsService,
+    required ReportService reportService,
+    DateTime? startDate,
+    DateTime? endDate,
+    int? doctorId,
+    int? testId,
+    String? generatedBy,
+  }) async {
+    final provider = appProvider ?? (context != null ? Provider.of<AppProvider>(context, listen: false) : null);
+    final currentUser = provider?.currentUser;
+    final username = currentUsername ?? currentUser?.username.trim();
+    final fullName = currentUser?.fullName?.trim();
+    final fallbackUser = (username != null && username.isNotEmpty)
+        ? username
+        : ((fullName != null && fullName.isNotEmpty) ? fullName : 'Admin');
+    final effectiveGeneratedBy = generatedBy ?? fallbackUser;
+
+    final start = startDate ?? DateTime.now().subtract(const Duration(days: 30));
+    final end = endDate ?? DateTime.now();
+    final stats = await statsService.getAnalyticsData(
+      start: start,
+      end: end,
+      doctorId: doctorId,
+      testId: testId,
+    );
+
+    final report = ReportModel(
+      id: 'RPT-${DateTime.now().millisecondsSinceEpoch}',
+      title: title,
+      type: ReportType.custom,
+      generatedBy: effectiveGeneratedBy,
+      generatedAt: DateTime.now(),
+      status: ReportStatus.approved,
+      metadata: {
+        'start_date': ReportDateFormatter.formatDate(start),
+        'end_date': ReportDateFormatter.formatDate(end),
+        if (doctorId != null) 'doctor_id': doctorId.toString(),
+        if (testId != null) 'test_id': testId.toString(),
+      },
+      columns: [
+        const ReportColumn(
+          title: 'البيان',
+          key: 'label',
+          width: 200,
+        ),
+        const ReportColumn(
+          title: 'القيمة',
+          key: 'value',
+          isNumeric: true,
+        ),
+      ],
+      data: [
+        {'label': 'إجمالي المرضى', 'value': stats['patientCount']},
+        {'label': 'إجمالي التحاليل', 'value': stats['testTotal']},
+        {'label': 'الإيرادات', 'value': (stats['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': 'المبالغ المحصلة', 'value': (stats['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': 'الديون المتبقية', 'value': (stats['remaining'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': 'المبالغ المدفوعة بالزيادة', 'value': (stats['overpaid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+      ],
+      itemCount: 6,
+    );
+
+    await reportService.createReport(report);
+    return report;
+  }
+
   @override
   State<ReportsScreen> createState() => ReportsScreenState();
 }
@@ -35,7 +107,6 @@ class ReportsScreenState extends State<ReportsScreen> {
   DateTime? _filterEndDate;
   int? _filterDoctorId;
   int? _filterTestId;
-  int _touchedChartIndex = -1;
 
   List<Map<String, dynamic>> _doctors = [];
   List<Map<String, dynamic>> _testsMetadata = [];
@@ -50,6 +121,33 @@ class ReportsScreenState extends State<ReportsScreen> {
   late Future<List<Map<String, dynamic>>> _patientsPerDoctorFuture;
 
   Timer? _debounceTimer;
+
+  String get _currentUsername {
+    final user = Provider.of<AppProvider>(context, listen: false).currentUser;
+    final username = user?.username.trim();
+    if (username != null && username.isNotEmpty) {
+      return username;
+    }
+    final fullName = user?.fullName?.trim();
+    if (fullName != null && fullName.isNotEmpty) {
+      return fullName;
+    }
+    return 'Admin';
+  }
+
+  Future<ReportModel> generateAndSaveCustomReport(String title, {String? generatedBy}) {
+    return ReportsScreen.generateCustomReport(
+      context: context,
+      title: title,
+      statsService: _statsService,
+      reportService: _reportService,
+      startDate: _anaStartDate,
+      endDate: _anaEndDate,
+      doctorId: _filterDoctorId,
+      testId: _filterTestId,
+      generatedBy: generatedBy,
+    );
+  }
 
   @override
   void initState() {
@@ -350,6 +448,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                     end: _anaEndDate,
                   ),
                 );
+                if (!mounted) return;
                 if (range != null) {
                   setState(() {
                     _anaStartDate = range.start;
@@ -740,43 +839,48 @@ class ReportsScreenState extends State<ReportsScreen> {
                   return const Center(child: Text('لا توجد بيانات'));
                 }
 
-                return PieChart(
-                  PieChartData(
-                    pieTouchData: PieTouchData(
-                      touchCallback: (FlTouchEvent event, pieTouchResponse) {
-                        setState(() {
-                          if (!event.isInterestedForInteractions ||
-                              pieTouchResponse == null ||
-                              pieTouchResponse.touchedSection == null) {
-                            _touchedChartIndex = -1;
-                            return;
-                          }
-                          _touchedChartIndex = pieTouchResponse
-                              .touchedSection!
-                              .touchedSectionIndex;
-                        });
-                      },
-                    ),
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 40,
-                    sections: tests.asMap().entries.map((e) {
-                      final isTouched = e.key == _touchedChartIndex;
-                      return PieChartSectionData(
-                        color:
-                            Colors.primaries[e.key % Colors.primaries.length],
-                        value: (e.value['count'] as num).toDouble(),
-                        title: isTouched
-                            ? '${e.value['name']}\n${e.value['count']}'
-                            : '${e.value['count']}',
-                        radius: isTouched ? 70 : 60,
-                        titleStyle: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                int touchedChartIndex = -1;
+                return StatefulBuilder(
+                  builder: (context, setChartState) {
+                    return PieChart(
+                      PieChartData(
+                        pieTouchData: PieTouchData(
+                          touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                            setChartState(() {
+                              if (!event.isInterestedForInteractions ||
+                                  pieTouchResponse == null ||
+                                  pieTouchResponse.touchedSection == null) {
+                                touchedChartIndex = -1;
+                                return;
+                              }
+                              touchedChartIndex = pieTouchResponse
+                                  .touchedSection!
+                                  .touchedSectionIndex;
+                            });
+                          },
                         ),
-                      );
-                    }).toList(),
-                  ),
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 40,
+                        sections: tests.asMap().entries.map((e) {
+                          final isTouched = e.key == touchedChartIndex;
+                          return PieChartSectionData(
+                            color:
+                                Colors.primaries[e.key % Colors.primaries.length],
+                            value: (e.value['count'] as num).toDouble(),
+                            title: isTouched
+                                ? '${e.value['name']}\n${e.value['count']}'
+                                : '${e.value['count']}',
+                            radius: isTouched ? 70 : 60,
+                            titleStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -897,6 +1001,7 @@ class ReportsScreenState extends State<ReportsScreen> {
 
   void _showCreateReportDialog() {
     // For now, let's allow creating a "Snapshot" report of current analytics
+    final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController(
       text: ArabicUtils.formatReportTitle('تقرير موجز - ${DateTime.now().toLocal().toString().substring(0, 16)}'),
     );
@@ -905,21 +1010,30 @@ class ReportsScreenState extends State<ReportsScreen> {
       builder: (dialogCtx) {
         return AlertDialog(
           title: const Text('حفظ التقرير الحالي'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'سيتم حفظ إحصائيات الفترة المختارة كتقرير في الأرشيف.',
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'عنوان التقرير',
-                  border: OutlineInputBorder(),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'سيتم حفظ إحصائيات الفترة المختارة كتقرير في الأرشيف.',
                 ),
-                controller: titleController,
-              ),
-            ],
+                const SizedBox(height: 16),
+                TextFormField(
+                  decoration: const InputDecoration(
+                    labelText: 'عنوان التقرير',
+                    border: OutlineInputBorder(),
+                  ),
+                  controller: titleController,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'يرجى إدخال عنوان التقرير';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -930,45 +1044,11 @@ class ReportsScreenState extends State<ReportsScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
+                if (!formKey.currentState!.validate()) {
+                  return;
+                }
                 final title = titleController.text.trim();
-                final stats = await _statsService.getAnalyticsData(
-                  start: _anaStartDate,
-                  end: _anaEndDate,
-                );
-                final report = ReportModel(
-                  id: 'RPT-${DateTime.now().millisecondsSinceEpoch}',
-                  title: title,
-                  type: ReportType.custom,
-                  generatedBy: 'مدير النظام',
-                  generatedAt: DateTime.now(),
-                  status: ReportStatus.approved,
-                  metadata: {
-                    'start_date': ReportDateFormatter.formatDate(_anaStartDate),
-                    'end_date': ReportDateFormatter.formatDate(_anaEndDate),
-                  },
-                  columns: [
-                    const ReportColumn(
-                      title: 'البيان',
-                      key: 'label',
-                      width: 200,
-                    ),
-                    const ReportColumn(
-                      title: 'القيمة',
-                      key: 'value',
-                      isNumeric: true,
-                    ),
-                  ],
-                  data: [
-                    {'label': 'إجمالي المرضى', 'value': stats['patientCount']},
-                    {'label': 'إجمالي التحاليل', 'value': stats['testTotal']},
-                    {'label': 'الإيرادات', 'value': (stats['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-                    {'label': 'المبالغ المحصلة', 'value': (stats['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-                    {'label': 'الديون المتبقية', 'value': (stats['remaining'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-                    {'label': 'المبالغ المدفوعة بالزيادة', 'value': (stats['overpaid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-                  ],
-                  itemCount: 6,
-                );
-                await _reportService.createReport(report);
+                await generateAndSaveCustomReport(title);
                 if (dialogCtx.mounted) {
                   Navigator.pop(dialogCtx);
                 }
@@ -989,6 +1069,7 @@ class ReportsScreenState extends State<ReportsScreen> {
   }
 
   void _editReport(ReportModel report) {
+    final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController(text: report.title);
     final notesController = TextEditingController(text: report.notes ?? '');
 
@@ -996,26 +1077,35 @@ class ReportsScreenState extends State<ReportsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('تعديل التقرير'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              decoration: const InputDecoration(
-                labelText: 'عنوان التقرير',
-                border: OutlineInputBorder(),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان التقرير',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'يرجى إدخال عنوان التقرير';
+                  }
+                  return null;
+                },
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: notesController,
-              decoration: const InputDecoration(
-                labelText: 'ملاحظات إضافية',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: notesController,
+                decoration: const InputDecoration(
+                  labelText: 'ملاحظات إضافية',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 3,
               ),
-              maxLines: 3,
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1026,6 +1116,9 @@ class ReportsScreenState extends State<ReportsScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
+              if (!formKey.currentState!.validate()) {
+                return;
+              }
               final updatedReport = report.copyWith(
                 title: titleController.text.trim(),
                 notes: notesController.text.trim(),
@@ -1051,12 +1144,36 @@ class ReportsScreenState extends State<ReportsScreen> {
   }
 
   void _deleteReport(ReportModel report) async {
-    final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
-    await _reportService.deleteReport(report.id, userName: currentUser?.fullName ?? currentUser?.username);
-    _loadReports();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('تأكيد الحذف'),
+        content: Text('هل أنت متأكد من حذف التقرير "${report.title}" نهائياً؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('تأكيد الحذف'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
     if (!mounted) return;
+
+    await _reportService.deleteReport(report.id, userName: _currentUsername);
+    if (!mounted) return;
+    _loadReports();
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('تم حذف التقرير ${report.title}')));
+    ).showSnackBar(SnackBar(content: Text('تم حذف التقرير "${report.title}" بنجاح')));
   }
 }

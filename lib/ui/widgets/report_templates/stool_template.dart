@@ -185,7 +185,7 @@ class StoolTemplate {
             children: [
               _uiInfoItem('Name:', patient.name),
               const SizedBox(width: 10),
-              _uiInfoItem('Sex:', patient.gender),
+              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForUi(patient.gender)),
               const SizedBox(width: 10),
               _uiInfoItem('Age:', ageText),
             ],
@@ -193,7 +193,7 @@ class StoolTemplate {
           const SizedBox(height: 4),
           Row(
             children: [
-              _uiInfoItem('Address:', patient.address ?? ''),
+              _uiInfoItem('Address:', (patient.address != null && patient.address!.trim().isNotEmpty) ? patient.address! : '-'),
               const SizedBox(width: 10),
               _uiInfoItem('Mobile:', patient.phone ?? ''),
               const SizedBox(width: 10),
@@ -211,7 +211,7 @@ class StoolTemplate {
                 flex: 2,
               ),
               const SizedBox(width: 8),
-              _uiInfoItem('PID:', patient.fileNo ?? '', flex: 1),
+              _uiInfoItem('PID:', (patient.fileNo != null && patient.fileNo!.trim().isNotEmpty) ? patient.fileNo! : '-', flex: 1),
             ],
           ),
         ],
@@ -361,7 +361,8 @@ class StoolTemplate {
     }
 
     final String refRange = getDefaultRange(fieldName);
-    final style = getSmartColor(value, refRange, context);
+    final defaultTextColor = Theme.of(context).colorScheme.onSurface;
+    final style = getSmartColor(value, refRange, defaultTextColor);
 
     return TableRow(
       children: [
@@ -468,7 +469,7 @@ class StoolTemplate {
     final logoPath = labSettings['labLogo'] as String?;
 
     final nameWidget = pw.Text(
-      ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labName)),
+      ClinicalUtils.normalizePdfText(labName),
       style: pw.TextStyle(
         fontSize: 16,
         fontWeight: pw.FontWeight.bold,
@@ -477,12 +478,12 @@ class StoolTemplate {
       textDirection: pw.TextDirection.rtl,
     );
     final addressWidget = pw.Text(
-      ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labAddress)),
+      ClinicalUtils.normalizePdfText(labAddress),
       style: const pw.TextStyle(fontSize: 8.5),
       textDirection: pw.TextDirection.rtl,
     );
     final phoneWidget = pw.Text(
-      ArabicUtils.fix(ClinicalUtils.sanitizePdfText('Tel: $labPhone')),
+      ClinicalUtils.normalizePdfText('Tel: $labPhone'),
       style: const pw.TextStyle(fontSize: 8.5),
       textDirection: pw.TextDirection.rtl,
     );
@@ -566,7 +567,7 @@ class StoolTemplate {
             children: [
               _pdfInfoItem('Name:', patient.name, bold, regular),
               pw.SizedBox(width: 8),
-              _pdfInfoItem('Sex:', patient.gender, bold, regular),
+              _pdfInfoItem('Sex:', ClinicalUtils.formatGenderForPdf(patient.gender), bold, regular),
               pw.SizedBox(width: 8),
               _pdfInfoItem(
                 'Age:',
@@ -579,7 +580,7 @@ class StoolTemplate {
           pw.SizedBox(height: 3),
           pw.Row(
             children: [
-              _pdfInfoItem('Address:', patient.address ?? '', bold, regular),
+              _pdfInfoItem('Address:', (patient.address != null && patient.address!.trim().isNotEmpty) ? patient.address! : '-', bold, regular),
               pw.SizedBox(width: 8),
               _pdfInfoItem('Mobile:', patient.phone ?? '', bold, regular),
               pw.SizedBox(width: 8),
@@ -598,7 +599,7 @@ class StoolTemplate {
                 regular,
               ),
               pw.SizedBox(width: 8),
-              _pdfInfoItem('PID:', patient.fileNo ?? '', bold, regular),
+              _pdfInfoItem('PID:', (patient.fileNo != null && patient.fileNo!.trim().isNotEmpty) ? patient.fileNo! : '-', bold, regular),
             ],
           ),
         ],
@@ -619,7 +620,7 @@ class StoolTemplate {
           pw.SizedBox(width: 3),
           pw.Expanded(
             child: pw.Text(
-              ArabicUtils.fix(ClinicalUtils.sanitizePdfText(value)),
+              ClinicalUtils.normalizePdfText(value),
               style: pw.TextStyle(font: regular, fontSize: 8.5),
               textDirection: pw.TextDirection.rtl,
             ),
@@ -858,7 +859,7 @@ class StoolTemplate {
             border: pw.Border.all(color: PdfColors.black, width: 0.5),
           ),
           child: pw.Text(
-            ArabicUtils.fix(ClinicalUtils.sanitizePdfText(comment!)),
+            ClinicalUtils.normalizePdfText(comment!),
             style: pw.TextStyle(font: regular, fontSize: 8),
             textDirection: pw.TextDirection.rtl,
           ),
@@ -908,8 +909,17 @@ class StoolTemplate {
     return defaults[field.toLowerCase()] ?? '';
   }
 
-  static TextStyle getSmartColor(String value, String ref, [BuildContext? context]) {
-    return ClinicalUtils.getSmartColor(value, ref, context != null ? Theme.of(context) : null);
+  static TextStyle getSmartColor(String value, String ref, [Color? defaultColor]) {
+    return ClinicalUtils.getSmartColor(value, ref, defaultColor);
+  }
+
+  static pw.TextStyle getPdfSmartStyle(
+    String value,
+    String ref,
+    pw.Font regular,
+    pw.Font bold,
+  ) {
+    return ClinicalUtils.getPdfSmartStyle(value, ref, regular, bold);
   }
 
   pw.TextStyle _getPdfSmartStyle(
@@ -918,17 +928,6 @@ class StoolTemplate {
     pw.Font regular,
     pw.Font bold,
   ) {
-    final style = getSmartColor(value, ref);
-    final isAbnormal = style.fontWeight == FontWeight.bold ||
-        style.color == Colors.red ||
-        style.color == const Color(0xFFD32F2F) ||
-        style.color == Colors.yellow.shade700 ||
-        style.color == const Color(0xFFFBC02D);
-
-    return pw.TextStyle(
-      color: PdfColors.black,
-      font: isAbnormal ? bold : regular,
-      fontWeight: isAbnormal ? pw.FontWeight.bold : pw.FontWeight.normal,
-    );
+    return ClinicalUtils.getPdfSmartStyle(value, ref, regular, bold);
   }
 }

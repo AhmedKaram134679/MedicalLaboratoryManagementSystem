@@ -6,7 +6,6 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import '../../models/report_model.dart';
 import '../../providers/app_provider.dart';
-import '../../services/audit_service.dart';
 import '../../services/report_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/arabic_utils.dart';
@@ -236,22 +235,12 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                     try {
                       final notes = _notesController.text;
                       final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
-                      await ReportService().updateReportStatus(
-                        _report.id,
-                        ReportStatus.draft,
+                      await ReportService().updateReportStatusAndNotes(
+                        id: _report.id,
+                        status: ReportStatus.draft,
+                        notes: notes,
                         userName: activeUser,
                       );
-                      await ReportService().updateReportNotes(
-                        _report.id,
-                        notes,
-                      );
-                      if (_report.status == ReportStatus.approved) {
-                        await AuditService().logAction(
-                          action: 'إعادة التقرير "${_report.title}" (ID: ${_report.id}) من معتمد إلى مسودة',
-                          dataType: 'Reports',
-                          userName: currentUser?.fullName ?? currentUser?.username ?? 'System',
-                        );
-                      }
                       if (!mounted) return;
                       setState(() {
                         _report = _report.copyWith(
@@ -283,14 +272,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                             final notes = _notesController.text;
                             final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
                             final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
-                            await ReportService().updateReportStatus(
-                              _report.id,
-                              ReportStatus.approved,
+                            await ReportService().updateReportStatusAndNotes(
+                              id: _report.id,
+                              status: ReportStatus.approved,
+                              notes: notes,
                               userName: activeUser,
-                            );
-                            await ReportService().updateReportNotes(
-                              _report.id,
-                              notes,
                             );
                             if (!mounted) return;
                             setState(() {

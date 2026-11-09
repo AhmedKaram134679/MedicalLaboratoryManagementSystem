@@ -120,7 +120,7 @@ class VitaminDTemplate {
             children: [
               _uiInfoItem('Mobile:', patient.phone ?? '', flex: 3),
               const SizedBox(width: 20),
-              _uiInfoItem('Sex:', patient.gender, flex: 2),
+              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForUi(patient.gender), flex: 2),
             ],
           ),
           const SizedBox(height: 6),
@@ -385,7 +385,7 @@ class VitaminDTemplate {
             border: pw.Border.all(color: PdfColors.black, width: 0.5),
           ),
           child: pw.Text(
-            ArabicUtils.fix(ClinicalUtils.sanitizePdfText(comment!)),
+            ClinicalUtils.normalizePdfText(comment!),
             style: pw.TextStyle(font: regular, fontSize: 9),
             textDirection: pw.TextDirection.rtl,
           ),
@@ -424,7 +424,7 @@ class VitaminDTemplate {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labSettings['labName'] ?? 'Laboratory Name')),
+              ClinicalUtils.normalizePdfText(labSettings['labName'] ?? 'Laboratory Name'),
               style: pw.TextStyle(
                 fontSize: 20,
                 fontWeight: pw.FontWeight.bold,
@@ -433,11 +433,11 @@ class VitaminDTemplate {
               textDirection: pw.TextDirection.rtl,
             ),
             pw.Text(
-              ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labSettings['labAddress'] ?? '')),
+              ClinicalUtils.normalizePdfText(labSettings['labAddress'] ?? ''),
               textDirection: pw.TextDirection.rtl,
             ),
             pw.Text(
-              ArabicUtils.fix(ClinicalUtils.sanitizePdfText('Tel: ${labSettings['labPhone'] ?? ''}')),
+              ClinicalUtils.normalizePdfText('Tel: ${labSettings['labPhone'] ?? ''}'),
               textDirection: pw.TextDirection.rtl,
             ),
           ],
@@ -486,13 +486,13 @@ class VitaminDTemplate {
                 flex: 2,
               ),
               pw.SizedBox(width: 14),
-              _pdfInfoItem('Sex:', patient.gender, bold, regular, flex: 2),
+              _pdfInfoItem('Sex:', ClinicalUtils.formatGenderForPdf(patient.gender), bold, regular, flex: 2),
             ],
           ),
           pw.SizedBox(height: 6),
           pw.Row(
             children: [
-              _pdfInfoItem('Address:', patient.address ?? '', bold, regular, flex: 3),
+              _pdfInfoItem('Address:', (patient.address != null && patient.address!.trim().isNotEmpty) ? patient.address! : '-', bold, regular, flex: 3),
               pw.SizedBox(width: 14),
               _pdfInfoItem('Mobile:', patient.phone ?? '', bold, regular, flex: 2),
               pw.SizedBox(width: 14),
@@ -512,7 +512,7 @@ class VitaminDTemplate {
                 flex: 2,
               ),
               pw.SizedBox(width: 14),
-              _pdfInfoItem('PID:', patient.fileNo ?? '', bold, regular, flex: 2),
+              _pdfInfoItem('PID:', (patient.fileNo != null && patient.fileNo!.trim().isNotEmpty) ? patient.fileNo! : '-', bold, regular, flex: 2),
             ],
           ),
         ],
@@ -527,7 +527,6 @@ class VitaminDTemplate {
     pw.Font regular, {
     int flex = 1,
   }) {
-    final sanitizedValue = ClinicalUtils.sanitizePdfText(value);
     return pw.Expanded(
       flex: flex,
       child: pw.Row(
@@ -536,7 +535,7 @@ class VitaminDTemplate {
           pw.SizedBox(width: 4),
           pw.Expanded(
             child: pw.Text(
-              ArabicUtils.fix(sanitizedValue),
+              ClinicalUtils.normalizePdfText(value),
               style: pw.TextStyle(font: regular, fontSize: 9),
               textDirection: pw.TextDirection.rtl,
             ),

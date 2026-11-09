@@ -1,4 +1,5 @@
 import '../models/test_metadata_model.dart';
+import 'app_log.dart';
 import 'database_service.dart';
 
 class TestService {
@@ -26,9 +27,16 @@ class TestService {
   }
 
   Future<int> addTest(String name, double price, {String? templateType}) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) {
+      throw ArgumentError('اسم التحليل مطلوب ولا يمكن أن يكون فارغاً');
+    }
+    if (price.isNaN || price.isInfinite || price < 0) {
+      throw ArgumentError('سعر التحليل يجب أن يكون قيمة رقمية غير سالبة (أكبر من أو يساوي الصفر)');
+    }
     final db = await _dbService.database;
     final map = <String, dynamic>{
-      'name': name,
+      'name': cleanName,
       'price': price,
       'is_active': 1,
     };
@@ -39,8 +47,18 @@ class TestService {
   }
 
   Future<void> updateTest(int id, String name, double price, {String? templateType}) async {
+    if (id <= 0) {
+      throw ArgumentError('معرف التحليل يجب أن يكون قيمة موجبة صالحة');
+    }
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) {
+      throw ArgumentError('اسم التحليل مطلوب ولا يمكن أن يكون فارغاً');
+    }
+    if (price.isNaN || price.isInfinite || price < 0) {
+      throw ArgumentError('سعر التحليل يجب أن يكون قيمة رقمية غير سالبة (أكبر من أو يساوي الصفر)');
+    }
     final db = await _dbService.database;
-    final map = <String, dynamic>{'name': name, 'price': price};
+    final map = <String, dynamic>{'name': cleanName, 'price': price};
     if (templateType != null) {
       map['template_type'] = templateType;
     }
@@ -112,10 +130,16 @@ class TestService {
 
       // 2. Insert new
       for (var item in items) {
+        final invId = item['inventory_id'] ?? item['inventory_item_id'];
+        final rawQty = item['quantity'] ?? item['quantity_consumed'];
+        final qty = rawQty is num ? rawQty.toDouble() : double.tryParse(rawQty.toString());
+        if (qty == null || qty.isNaN || qty.isInfinite || qty <= 0) {
+          throw ArgumentError('كمية استهلاك المخزون يجب أن تكون قيمة رقمية موجبة أكبر من الصفر');
+        }
         await txn.insert('test_inventory_usage', {
           'test_id': testId,
-          'inventory_id': item['inventory_id'] ?? item['inventory_item_id'],
-          'quantity': item['quantity'] ?? item['quantity_consumed'],
+          'inventory_id': invId,
+          'quantity': qty,
         });
       }
     });
@@ -133,35 +157,169 @@ class TestService {
   }
 
   Future<int> addTestField(int testMetadataId, String fieldName, String? unit, String? defaultRange) async {
+    if (testMetadataId <= 0) {
+      throw ArgumentError('معرف التحليل الرئيسي يجب أن يكون قيمة موجبة صالحة');
+    }
+    final cleanFieldName = fieldName.trim();
+    if (cleanFieldName.isEmpty) {
+      throw ArgumentError('اسم الحقل مطلوب ولا يمكن أن يكون فارغاً');
+    }
     final db = await _dbService.database;
     return await db.insert('test_fields', {
       'test_metadata_id': testMetadataId,
-      'field_name': fieldName,
-      'unit': unit,
-      'default_range': defaultRange,
+      'field_name': cleanFieldName,
+      'unit': unit?.trim().isEmpty == true ? null : unit?.trim(),
+      'default_range': defaultRange?.trim().isEmpty == true ? null : defaultRange?.trim(),
     });
   }
 
   Future<void> updateTestField(int fieldId, String fieldName, String? unit, String? defaultRange) async {
+    if (fieldId <= 0) {
+      throw ArgumentError('معرف الحقل يجب أن يكون قيمة موجبة صالحة');
+    }
+    final cleanFieldName = fieldName.trim();
+    if (cleanFieldName.isEmpty) {
+      throw ArgumentError('اسم الحقل مطلوب ولا يمكن أن يكون فارغاً');
+    }
     final db = await _dbService.database;
     await db.update(
       'test_fields',
       {
-        'field_name': fieldName,
-        'unit': unit,
-        'default_range': defaultRange,
+        'field_name': cleanFieldName,
+        'unit': unit?.trim().isEmpty == true ? null : unit?.trim(),
+        'default_range': defaultRange?.trim().isEmpty == true ? null : defaultRange?.trim(),
       },
       where: 'id = ?',
       whereArgs: [fieldId],
     );
   }
 
-  Future<void> deleteTestField(int fieldId) async {
+  /// Checks whether any patient test results reference the given test field.
+  Future<bool> isTestFieldUsed(int fieldId) async {
     final db = await _dbService.database;
-    await db.delete(
+    final fieldRows = await db.query(
       'test_fields',
       where: 'id = ?',
       whereArgs: [fieldId],
+      limit: 1,
     );
+    if (fieldRows.isEmpty) return false;
+
+    final field = fieldRows.first;
+    final testMetadataId = field['test_metadata_id'] as int;
+    final fieldName = (field['field_name'] as String).trim();
+
+    final countRes = await db.rawQuery(
+      '''
+      SELECT COUNT(*) as cnt
+      FROM test_results tr
+      JOIN patient_tests pt ON tr.patient_test_id = pt.id
+      WHERE pt.test_id = ? AND LOWER(TRIM(tr.field_name)) = LOWER(?)
+      ''',
+      [testMetadataId, fieldName],
+    );
+    final count = (countRes.first.values.first as num?)?.toInt() ?? 0;
+    return count > 0;
+  }
+
+  /// Deletes a test field by [fieldId].
+  ///
+  /// If test results reference this field:
+  /// - When [cleanupOrphanedResults] is false (default), blocks deletion and throws [StateError].
+  /// - When [cleanupOrphanedResults] is true, removes all referencing `test_results` in the same
+  ///   atomic transaction before deleting the `test_fields` record.
+  Future<void> deleteTestField(int fieldId, {bool cleanupOrphanedResults = false}) async {
+    final db = await _dbService.database;
+    final fieldRows = await db.query(
+      'test_fields',
+      where: 'id = ?',
+      whereArgs: [fieldId],
+      limit: 1,
+    );
+    if (fieldRows.isEmpty) return;
+
+    final field = fieldRows.first;
+    final testMetadataId = field['test_metadata_id'] as int;
+    final fieldName = (field['field_name'] as String).trim();
+
+    final countRes = await db.rawQuery(
+      '''
+      SELECT COUNT(*) as cnt
+      FROM test_results tr
+      JOIN patient_tests pt ON tr.patient_test_id = pt.id
+      WHERE pt.test_id = ? AND LOWER(TRIM(tr.field_name)) = LOWER(?)
+      ''',
+      [testMetadataId, fieldName],
+    );
+    final count = (countRes.first.values.first as num?)?.toInt() ?? 0;
+
+    if (count > 0 && !cleanupOrphanedResults) {
+      throw StateError(
+        'Cannot delete test field "$fieldName" because it is referenced by $count test result(s).',
+      );
+    }
+
+    await db.transaction((txn) async {
+      if (cleanupOrphanedResults && count > 0) {
+        await txn.rawDelete(
+          '''
+          DELETE FROM test_results
+          WHERE LOWER(TRIM(field_name)) = LOWER(?)
+            AND patient_test_id IN (
+              SELECT id FROM patient_tests WHERE test_id = ?
+            )
+          ''',
+          [fieldName, testMetadataId],
+        );
+        AppLog.info('Cleaned up $count orphaned test result(s) for field "$fieldName" (testId: $testMetadataId).');
+      }
+
+      await txn.delete(
+        'test_fields',
+        where: 'id = ?',
+        whereArgs: [fieldId],
+      );
+    });
+
+    AppLog.info('Successfully deleted test field "$fieldName" (id: $fieldId).');
+  }
+
+  /// Cleans up orphaned test results whose field name no longer exists in `test_fields`
+  /// for the associated test metadata.
+  Future<int> cleanupOrphanedTestResults({int? testMetadataId}) async {
+    final db = await _dbService.database;
+    int deletedCount = 0;
+    if (testMetadataId != null) {
+      deletedCount = await db.rawDelete(
+        '''
+        DELETE FROM test_results
+        WHERE patient_test_id IN (
+          SELECT id FROM patient_tests WHERE test_id = ?
+        )
+        AND LOWER(TRIM(field_name)) NOT IN (
+          SELECT LOWER(TRIM(field_name)) FROM test_fields WHERE test_metadata_id = ?
+        )
+        ''',
+        [testMetadataId, testMetadataId],
+      );
+    } else {
+      deletedCount = await db.rawDelete(
+        '''
+        DELETE FROM test_results
+        WHERE patient_test_id NOT IN (SELECT id FROM patient_tests)
+        OR id IN (
+          SELECT tr.id FROM test_results tr
+          JOIN patient_tests pt ON tr.patient_test_id = pt.id
+          WHERE LOWER(TRIM(tr.field_name)) NOT IN (
+            SELECT LOWER(TRIM(tf.field_name)) FROM test_fields tf WHERE tf.test_metadata_id = pt.test_id
+          )
+        )
+        ''',
+      );
+    }
+    if (deletedCount > 0) {
+      AppLog.info('Cleaned up $deletedCount orphaned test result rows.');
+    }
+    return deletedCount;
   }
 }

@@ -4,6 +4,7 @@ import '../../services/inventory_service.dart';
 import '../../providers/app_provider.dart';
 import '../../models/report_model.dart';
 import '../../services/app_log.dart';
+import '../../core/localization/app_localizations.dart';
 import 'report_preview_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -18,6 +19,100 @@ class InventoryScreenState extends State<InventoryScreen> {
   List<Map<String, dynamic>> _items = [];
   List<String> _alerts = [];
   bool _isLoading = true;
+
+  /// Translates inventory category / item type storage keys into localized display strings.
+  static String getLocalizedType(String? type, [AppLocalizations? l10n]) {
+    if (type == null || type.trim().isEmpty) return '-';
+    final normalized = type.trim().toLowerCase();
+    if (l10n == null) {
+      switch (normalized) {
+        case 'chemical':
+        case 'كاشف':
+          return 'Chemical';
+        case 'tool':
+        case 'اداة':
+        case 'أداة':
+          return 'Tool';
+        case 'consumable':
+        case 'مستهلك':
+        case 'مستهلكات':
+          return 'Consumable';
+        default:
+          return type;
+      }
+    }
+
+    switch (normalized) {
+      case 'chemical':
+      case 'كاشف':
+        return l10n.chemical;
+      case 'tool':
+      case 'اداة':
+      case 'أداة':
+        return l10n.tool;
+      case 'consumable':
+      case 'مستهلك':
+      case 'مستهلكات':
+        return l10n.consumable;
+      default:
+        return type;
+    }
+  }
+
+  /// Translates inventory unit storage keys into localized display strings.
+  static String getLocalizedUnit(String? unit, [AppLocalizations? l10n]) {
+    if (unit == null || unit.trim().isEmpty) return '';
+    final normalized = unit.trim().toLowerCase();
+    if (l10n == null) {
+      switch (normalized) {
+        case 'piece':
+        case 'قطعة':
+          return 'Piece';
+        case 'box':
+        case 'علبة':
+          return 'Box';
+        case 'liter':
+        case 'لتر':
+          return 'Liter';
+        case 'ml':
+        case 'مل':
+          return 'ml';
+        case 'gram':
+        case 'جرام':
+          return 'Gram';
+        default:
+          return unit;
+      }
+    }
+
+    switch (normalized) {
+      case 'piece':
+      case 'قطعة':
+        return l10n.piece;
+      case 'box':
+      case 'علبة':
+        return l10n.box;
+      case 'liter':
+      case 'لتر':
+        return l10n.liter;
+      case 'ml':
+      case 'مل':
+        return l10n.ml;
+      case 'gram':
+      case 'جرام':
+        return l10n.gram;
+      default:
+        return unit;
+    }
+  }
+
+  /// Helper formatting quantity with localized unit.
+  static String formatQuantityWithUnit(dynamic quantity, String? unit, [AppLocalizations? l10n]) {
+    final qtyStr = quantity?.toString() ?? '0';
+    final unitStr = getLocalizedUnit(unit, l10n);
+    if (unitStr.isEmpty) return qtyStr;
+    return '$qtyStr $unitStr';
+  }
 
   @override
   void initState() {
@@ -118,14 +213,14 @@ class InventoryScreenState extends State<InventoryScreen> {
               onPressed: _printReport,
               icon: const Icon(Icons.print),
               tooltip: 'طباعة التقرير',
-              style: IconButton.styleFrom(backgroundColor: theme.cardColor),
+              style: IconButton.styleFrom(backgroundColor: theme.colorScheme.surface),
             ),
             const SizedBox(width: 12),
             IconButton(
               onPressed: _loadData,
               icon: const Icon(Icons.refresh),
               tooltip: 'تحديث',
-              style: IconButton.styleFrom(backgroundColor: theme.cardColor),
+              style: IconButton.styleFrom(backgroundColor: theme.colorScheme.surface),
             ),
           ],
         ),
@@ -202,7 +297,7 @@ class InventoryScreenState extends State<InventoryScreen> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: theme.cardColor,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: color.withValues(alpha: 0.3), width: 2),
         ),
@@ -245,13 +340,14 @@ class InventoryScreenState extends State<InventoryScreen> {
   Widget _buildInventoryTable(bool isAdmin) {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 
+    final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: theme.colorScheme.shadow.withValues(alpha: 0.05),
             blurRadius: 10,
           ),
         ],
@@ -321,13 +417,18 @@ class InventoryScreenState extends State<InventoryScreen> {
                     : Colors.orange.withValues(alpha: 0.08);
               }
 
+              final l10n = AppLocalizations.of(context);
+              final displayCategory = getLocalizedType(item['category'], l10n);
+              final displayQuantity = formatQuantityWithUnit(item['quantity'], item['unit'], l10n);
+              final displayThreshold = formatQuantityWithUnit(item['min_threshold'], item['unit'], l10n);
+
               return DataRow(
                 color: WidgetStateProperty.all(rowColor),
                 cells: [
                   DataCell(Text(item['item_name'])),
-                  DataCell(Text(item['category'] ?? '-')),
-                  DataCell(Text('${item['quantity']} ${item['unit']}')),
-                  DataCell(Text('${item['min_threshold']} ${item['unit']}')),
+                  DataCell(Text(displayCategory)),
+                  DataCell(Text(displayQuantity)),
+                  DataCell(Text(displayThreshold)),
                   DataCell(Text(item['expiry_date'] ?? '-')),
                   DataCell(_buildStatusChip(item['status'])),
                   DataCell(
@@ -637,6 +738,21 @@ class InventoryScreenState extends State<InventoryScreen> {
                       isDense: true,
                     ),
                     readOnly: true,
+                    validator: (value) {
+                      if (value != null && value.trim().isNotEmpty) {
+                        final parsed = DateTime.tryParse(value.trim());
+                        if (parsed == null) {
+                          return 'صيغة التاريخ غير صحيحة';
+                        }
+                        final now = DateTime.now();
+                        final today = DateTime(now.year, now.month, now.day);
+                        final expDate = DateTime(parsed.year, parsed.month, parsed.day);
+                        if (expDate.isBefore(today)) {
+                          return 'لا يمكن اختيار تاريخ صلاحية منتهي في الماضي';
+                        }
+                      }
+                      return null;
+                    },
                     onTap: () async {
                       DateTime? initialDate;
                       if (expiryController.text.isNotEmpty) {
@@ -647,16 +763,14 @@ class InventoryScreenState extends State<InventoryScreen> {
                         }
                       }
                       final now = DateTime.now();
-                      final effectiveInitial = (initialDate != null && initialDate.isAfter(DateTime(2000)) && initialDate.isBefore(DateTime(2100)))
+                      final today = DateTime(now.year, now.month, now.day);
+                      final effectiveInitial = (initialDate != null && initialDate.isAfter(today) && initialDate.isBefore(DateTime(2100)))
                           ? initialDate
-                          : now;
-                      final effectiveFirstDate = effectiveInitial.isBefore(DateTime(2000))
-                          ? effectiveInitial
-                          : DateTime(2000);
+                          : today;
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: effectiveInitial,
-                        firstDate: effectiveFirstDate,
+                        firstDate: today,
                         lastDate: DateTime(2100),
                       );
                       if (!dialogContext.mounted) return;

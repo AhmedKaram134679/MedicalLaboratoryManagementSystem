@@ -12,21 +12,34 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _usernameController = TextEditingController();
   bool _isLoading = false;
+  DateTime? _lastLocalSubmitTime;
 
   Future<void> _handleSubmit() async {
-    if (_usernameController.text.trim().isEmpty) {
+    final cleanUsername = _usernameController.text.trim();
+    if (cleanUsername.isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('يرجى إدخال اسم المستخدم')));
       return;
     }
 
+    // Client-side quick double-submission prevention
+    if (_lastLocalSubmitTime != null &&
+        DateTime.now().difference(_lastLocalSubmitTime!).inSeconds < 15) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى الانتظار بضع ثوانٍ قبل محاولة إرسال طلب جديد.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
+    _lastLocalSubmitTime = DateTime.now();
 
     try {
-      await UserService().createPasswordRecoveryRequest(
-        _usernameController.text.trim(),
-      );
+      await UserService().createPasswordRecoveryRequest(cleanUsername);
       if (!mounted) return;
 
       showDialog(
@@ -43,6 +56,30 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 Navigator.pop(context); // Back to login
               },
               child: const Text('موافق'),
+            ),
+          ],
+        ),
+      );
+    } on PasswordRecoveryRateLimitException catch (e) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: Row(
+            children: [
+              Icon(
+                e.hasPendingRequest ? Icons.info_outline : Icons.hourglass_top,
+                color: Colors.orange.shade800,
+              ),
+              const SizedBox(width: 8),
+              Text(e.hasPendingRequest ? 'طلب استعادة معلق' : 'تجاوز حد الطلبات'),
+            ],
+          ),
+          content: Text(e.message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('حسناً'),
             ),
           ],
         ),

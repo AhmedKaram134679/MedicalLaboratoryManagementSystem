@@ -1,8 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:lab_managment_system/providers/app_provider.dart';
 import 'package:provider/provider.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../services/doctor_service.dart';
 import '../../services/test_service.dart';
 import '../../services/settings_service.dart';
@@ -19,12 +23,56 @@ import '../../utils/arabic_utils.dart';
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
+  /// Default timestamp format for audit logs display ('yyyy-MM-dd HH:mm:ss')
+  static final DateFormat auditTimestampFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
+
+  /// Formats raw ISO timestamps or [DateTime] instances using [DateFormat] on parsed local datetimes.
+  static String formatAuditTimestamp(dynamic timestamp, {String? pattern, DateFormat? customFormatter}) {
+    if (timestamp == null) return '';
+    DateTime dt;
+    if (timestamp is DateTime) {
+      dt = timestamp.toLocal();
+    } else if (timestamp is String) {
+      final trimmed = timestamp.trim();
+      if (trimmed.isEmpty) return '';
+      final parsed = DateTime.tryParse(trimmed);
+      if (parsed == null) return trimmed;
+      dt = parsed.toLocal();
+    } else {
+      return timestamp.toString();
+    }
+    final formatter = customFormatter ?? (pattern != null ? DateFormat(pattern) : auditTimestampFormat);
+    return formatter.format(dt);
+  }
+
+  /// Copies a selected image from an external path into the application support directory
+  /// to ensure persistent storage independent of temporary or external drive locations.
+  static Future<String> copyImageToAppStorage(String sourcePath, {Directory? targetDir}) async {
+    final srcFile = File(sourcePath);
+    if (!await srcFile.exists()) {
+      throw FileSystemException('Source image file not found', sourcePath);
+    }
+
+    final Directory dir = targetDir ?? await getApplicationSupportDirectory();
+    final logosDir = Directory(p.join(dir.path, 'logos'));
+    if (!await logosDir.exists()) {
+      await logosDir.create(recursive: true);
+    }
+
+    final ext = p.extension(sourcePath).toLowerCase();
+    final fileName = 'lab_logo_${DateTime.now().millisecondsSinceEpoch}$ext';
+    final targetPath = p.join(logosDir.path, fileName);
+
+    final copiedFile = await srcFile.copy(targetPath);
+    return copiedFile.path;
+  }
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabController;
   final _labNameController = TextEditingController();
   final _labPhoneController = TextEditingController();
@@ -33,12 +81,18 @@ class _SettingsScreenState extends State<SettingsScreen>
   late Future<List<TestMetadataModel>> _testsFuture;
   late Future<List<DoctorModel>> _doctorsFuture;
   late Future<List<UserModel>> _usersFuture;
+  late Future<Set<String>> _lockedUsersFuture;
   late Future<Map<String, dynamic>> _labInfoFuture;
   late Future<List<AuditLogModel>> _auditLogsFuture;
+  final _auditSearchController = TextEditingController();
+  String _auditSearchQuery = '';
   int _auditCurrentPage = 0;
-  static const int _auditPageSize = 25;
+  int _auditPageSize = 25;
   int _auditTotalCount = 0;
   bool _isExportingAudit = false;
+
+  String get _currentUsername =>
+      Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'Admin';
 
   @override
   void initState() {
@@ -51,18 +105,45 @@ class _SettingsScreenState extends State<SettingsScreen>
     _testsFuture = TestService().getAllTestsIncludingInactive();
     _doctorsFuture = DoctorService().getAllDoctors();
     _usersFuture = UserService().getAllUsers();
+    _lockedUsersFuture = UserService.getLockedUsernames();
     _labInfoFuture = SettingsService().getLabProfile();
     _refreshAuditLogs();
   }
 
   void _refreshAuditLogs() {
+    final query = _auditSearchQuery.trim();
     _auditLogsFuture = AuditService().getAllLogs(
       limit: _auditPageSize,
       offset: _auditCurrentPage * _auditPageSize,
+      searchQuery: query.isNotEmpty ? query : null,
     );
-    AuditService().getLogsCount().then((count) {
-      if (mounted) setState(() => _auditTotalCount = count);
+    AuditService().getLogsCount(searchQuery: query.isNotEmpty ? query : null).then((count) {
+      if (mounted) {
+        setState(() {
+          _auditTotalCount = count;
+          final totalPages = (_auditTotalCount / _auditPageSize).ceil();
+          if (_auditCurrentPage >= totalPages && totalPages > 0) {
+            _auditCurrentPage = totalPages - 1;
+          }
+        });
+      }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isAdmin = Provider.of<AppProvider>(context, listen: false).isAdmin;
+    final targetLength = isAdmin ? 5 : 3;
+    if (_tabController.length != targetLength) {
+      final oldIndex = _tabController.index.clamp(0, targetLength - 1);
+      _tabController.dispose();
+      _tabController = TabController(
+        length: targetLength,
+        initialIndex: oldIndex,
+        vsync: this,
+      );
+    }
   }
 
   @override
@@ -71,6 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     _labNameController.dispose();
     _labPhoneController.dispose();
     _labAddressController.dispose();
+    _auditSearchController.dispose();
     super.dispose();
   }
 
@@ -95,13 +177,15 @@ class _SettingsScreenState extends State<SettingsScreen>
     ];
 
     if (_tabController.length != tabs.length) {
+      final oldIndex = _tabController.index.clamp(0, tabs.length - 1);
       _tabController.dispose();
-      _tabController = TabController(length: tabs.length, vsync: this);
+      _tabController = TabController(length: tabs.length, initialIndex: oldIndex, vsync: this);
     }
 
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إعدادات النظام (Settings)'),
+        title: Text(l10n?.systemSettings ?? 'إعدادات النظام'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
@@ -292,8 +376,8 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: FutureBuilder<List<UserModel>>(
-              future: _usersFuture,
+            child: FutureBuilder<List<dynamic>>(
+              future: Future.wait([_usersFuture, _lockedUsersFuture]),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -303,28 +387,75 @@ class _SettingsScreenState extends State<SettingsScreen>
                     child: Text('تعذر تحميل قائمة المستخدمين، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
-                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                if (!snapshot.hasData || (snapshot.data![0] as List<UserModel>).isEmpty) {
                   return const Center(child: Text('لا يوجد مستخدمون مسجلون حالياً'));
                 }
-                final users = snapshot.data!;
+                final users = snapshot.data![0] as List<UserModel>;
+                final lockedUsernames = snapshot.data![1] as Set<String>;
                 return ListView.separated(
                   itemCount: users.length,
                   separatorBuilder: (_, __) => const Divider(),
                   itemBuilder: (context, index) {
                     final user = users[index];
+                    final isLocked = lockedUsernames.contains(user.username.toLowerCase().trim());
                     return ListTile(
                       leading: CircleAvatar(
+                        backgroundColor: isLocked ? Colors.orange.shade100 : null,
                         child: Icon(
-                          user.role == 'admin' ? Icons.security : Icons.person,
+                          isLocked
+                              ? Icons.lock
+                              : (user.role == 'admin' ? Icons.security : Icons.person),
+                          color: isLocked ? Colors.orange.shade900 : null,
                         ),
                       ),
-                      title: Text(user.fullName ?? user.username),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user.fullName ?? user.username,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (isLocked) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.shade100,
+                                border: Border.all(color: Colors.orange.shade800),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.lock_clock, size: 13, color: Colors.orange.shade900),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'مقفل مؤقتاً',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.orange.shade900,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                       subtitle: Text(
                         'اسم المستخدم: ${user.username} - النوع: ${user.role}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (isLocked)
+                            IconButton(
+                              icon: const Icon(Icons.lock_open, color: Colors.orange),
+                              tooltip: 'إلغاء قفل الحساب',
+                              onPressed: () => _confirmUnlockUser(user),
+                            ),
                           IconButton(
                             icon: const Icon(Icons.edit),
                             onPressed: () => _showAddEditUserDialog(user: user),
@@ -391,6 +522,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
           return StatefulBuilder(
             builder: (context, setInternalState) {
+              final l10n = AppLocalizations.of(context);
               return SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,9 +601,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ],
                     ),
                     const Divider(height: 48),
-                    const Text(
-                      'تخصيص التقرير (Report Customization)',
-                      style: TextStyle(
+                    Text(
+                      l10n?.reportCustomization ?? 'تخصيص التقرير',
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -487,7 +619,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       },
                     ),
                     SwitchListTile(
-                      title: const Text('استخدام ورق ترويسة مطبوع مسبقاً (Pre-Printed Letterhead)'),
+                      title: Text(l10n?.preprintedLetterhead ?? 'استخدام ورق ترويسة مطبوع مسبقاً'),
                       subtitle: const Text(
                         'عند التفعيل، يترك هامش علوي مقداره 5 سم (141.7 pt) لكليشة الورق وتُحجب الترويسة المضمنة تلقائياً.',
                       ),
@@ -537,6 +669,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         await AuditService().logAction(
                           action: 'تعديل بيانات المعمل وتخصيص التقرير',
                           dataType: 'Settings',
+                          userName: _currentUsername,
                         );
                         if (!context.mounted) return;
                         _refreshFutures();
@@ -573,7 +706,11 @@ class _SettingsScreenState extends State<SettingsScreen>
       );
 
       if (outputPath != null) {
-        final csvContent = await AuditService().exportLogsAsCsv(limit: 1000);
+        final query = _auditSearchQuery.trim();
+        final csvContent = await AuditService().exportLogsAsCsv(
+          limit: 5000,
+          searchQuery: query.isNotEmpty ? query : null,
+        );
         final file = File(outputPath);
         await file.writeAsString(csvContent);
 
@@ -604,43 +741,122 @@ class _SettingsScreenState extends State<SettingsScreen>
   Widget _buildAuditLogTab() {
     final int totalPages = (_auditTotalCount / _auditPageSize).ceil();
     final int displayTotalPages = totalPages > 0 ? totalPages : 1;
+    final int startRecord = _auditTotalCount == 0 ? 0 : (_auditCurrentPage * _auditPageSize) + 1;
+    final int endRecord = ((_auditCurrentPage + 1) * _auditPageSize).clamp(0, _auditTotalCount);
 
     return Column(
       children: [
-        // Top Toolbar: Stats, Refresh, and Export
+        // Top Toolbar: Search Bar, Stats, Refresh, and Export
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'إجمالي السجلات: $_auditTotalCount',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _auditSearchController,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        hintText: 'بحث في سجل التدقيق (بالعملية أو اسم المستخدم)...',
+                        suffixIcon: _auditSearchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 18),
+                                tooltip: 'مسح البحث',
+                                onPressed: () {
+                                  _auditSearchController.clear();
+                                  setState(() {
+                                    _auditSearchQuery = '';
+                                    _auditCurrentPage = 0;
+                                    _refreshAuditLogs();
+                                  });
+                                },
+                              )
+                            : null,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8.0),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+                      ),
+                      onChanged: (val) {
+                        setState(() {
+                          _auditSearchQuery = val;
+                          _auditCurrentPage = 0;
+                          _refreshAuditLogs();
+                        });
+                      },
+                      onSubmitted: (val) {
+                        setState(() {
+                          _auditSearchQuery = val;
+                          _auditCurrentPage = 0;
+                          _refreshAuditLogs();
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    onPressed: _isExportingAudit ? null : _exportAuditLogs,
+                    icon: _isExportingAudit
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.download, size: 18),
+                    label: const Text('تصدير CSV'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).primaryColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'تحديث السجلات',
+                    onPressed: () {
+                      setState(() {
+                        _refreshAuditLogs();
+                      });
+                    },
+                  ),
+                ],
               ),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: _isExportingAudit ? null : _exportAuditLogs,
-                icon: _isExportingAudit
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download, size: 18),
-                label: const Text('تصدير CSV'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                tooltip: 'تحديث السجلات',
-                onPressed: () {
-                  setState(() {
-                    _refreshAuditLogs();
-                  });
-                },
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _auditSearchQuery.trim().isEmpty
+                        ? 'إجمالي السجلات: $_auditTotalCount (عرض $startRecord - $endRecord)'
+                        : 'نتائج البحث: $_auditTotalCount سجل (عرض $startRecord - $endRecord)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  if (_auditSearchQuery.trim().isNotEmpty)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                      ),
+                      icon: const Icon(Icons.filter_alt_off, size: 16),
+                      label: const Text('إلغاء التصفية', style: TextStyle(fontSize: 12)),
+                      onPressed: () {
+                        _auditSearchController.clear();
+                        setState(() {
+                          _auditSearchQuery = '';
+                          _auditCurrentPage = 0;
+                          _refreshAuditLogs();
+                        });
+                      },
+                    ),
+                ],
               ),
             ],
           ),
@@ -663,7 +879,29 @@ class _SettingsScreenState extends State<SettingsScreen>
                 );
               }
               if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                return const Center(child: Text('لا توجد سجلات تدقيق حالياً'));
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _auditSearchQuery.trim().isNotEmpty
+                            ? Icons.search_off
+                            : Icons.history_toggle_off,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _auditSearchQuery.trim().isNotEmpty
+                            ? 'لا توجد سجلات مطابقة للبحث "${_auditSearchQuery.trim()}"'
+                            : 'لا توجد سجلات تدقيق حالياً',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
               }
               final logs = snapshot.data!;
               return ListView.separated(
@@ -680,7 +918,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                     title: Text(log.action),
                     subtitle: Text(
-                      '${log.userName ?? "User"} • ${log.timestamp.toString().split('.')[0]}',
+                      '${log.userName ?? "User"} • ${SettingsScreen.formatAuditTimestamp(log.timestamp)}',
                     ),
                     trailing: Text(
                       log.dataType ?? '',
@@ -696,21 +934,64 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
         ),
         const Divider(height: 1),
-        // Pagination Bar
+        // Full Pagination Controls Bar
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'صفحة ${_auditCurrentPage + 1} من $displayTotalPages',
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
+              // Rows Per Page Selector
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.arrow_forward_ios, size: 14),
-                    label: const Text('السابق'),
+                  const Text('عناصر الصفحة: ', style: TextStyle(fontSize: 13)),
+                  DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _auditPageSize,
+                      isDense: true,
+                      items: const [
+                        DropdownMenuItem(value: 10, child: Text('10')),
+                        DropdownMenuItem(value: 25, child: Text('25')),
+                        DropdownMenuItem(value: 50, child: Text('50')),
+                        DropdownMenuItem(value: 100, child: Text('100')),
+                      ],
+                      onChanged: (newSize) {
+                        if (newSize != null && newSize != _auditPageSize) {
+                          setState(() {
+                            _auditPageSize = newSize;
+                            _auditCurrentPage = 0;
+                            _refreshAuditLogs();
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              // Page Navigation Controls: First, Previous, Page Indicator, Next, Last
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'صفحة ${_auditCurrentPage + 1} من $displayTotalPages',
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.first_page, size: 20),
+                    tooltip: 'الصفحة الأولى',
+                    onPressed: _auditCurrentPage > 0
+                        ? () {
+                            setState(() {
+                              _auditCurrentPage = 0;
+                              _refreshAuditLogs();
+                            });
+                          }
+                        : null,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right, size: 20),
+                    tooltip: 'الصفحة السابقة',
                     onPressed: _auditCurrentPage > 0
                         ? () {
                             setState(() {
@@ -720,14 +1001,25 @@ class _SettingsScreenState extends State<SettingsScreen>
                           }
                         : null,
                   ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    label: const Text('التالي'),
-                    icon: const Icon(Icons.arrow_back_ios, size: 14),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left, size: 20),
+                    tooltip: 'الصفحة التالية',
                     onPressed: (_auditCurrentPage + 1) < totalPages
                         ? () {
                             setState(() {
                               _auditCurrentPage++;
+                              _refreshAuditLogs();
+                            });
+                          }
+                        : null,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.last_page, size: 20),
+                    tooltip: 'الصفحة الأخيرة',
+                    onPressed: (_auditCurrentPage + 1) < totalPages
+                        ? () {
+                            setState(() {
+                              _auditCurrentPage = totalPages - 1;
                               _refreshAuditLogs();
                             });
                           }
@@ -744,6 +1036,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   // --- Helper Dialogs ---
   void _showAddEditTestDialog({TestMetadataModel? test}) async {
+    final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController(text: test?.name);
     final priceController = TextEditingController(text: test?.price.toString());
     String selectedTemplateType = test?.templateType ?? 'generic';
@@ -765,122 +1058,153 @@ class _SettingsScreenState extends State<SettingsScreen>
           content: SizedBox(
             width: 500,
             child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(labelText: 'اسم التحليل'),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  TextField(
-                    controller: priceController,
-                    decoration: const InputDecoration(labelText: 'السعر'),
-                    keyboardType: TextInputType.number,
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedTemplateType,
-                    decoration: const InputDecoration(
-                      labelText: 'نوع القالب الطبي (Template Type)',
-                      isDense: true,
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'generic', child: Text('عام (Generic Table)')),
-                      DropdownMenuItem(value: 'urine', child: Text('تحليل بول كامل (Urinalysis)')),
-                      DropdownMenuItem(value: 'stool', child: Text('تحليل براز كامل (Stool Analysis)')),
-                      DropdownMenuItem(value: 'vitamin_d', child: Text('فيتامين د (Vitamin D)')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setDialogState(() => selectedTemplateType = val);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'استهلاك المخزون (Inventory Consumption)',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const Divider(),
-                  ...consumption.map((item) {
-                    return ListTile(
-                      title: Text(item['item_name'] ?? 'Unknown'),
-                      subtitle: Text('الوحدة: ${item['unit'] ?? ''}'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 80,
-                            child: TextField(
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                labelText: 'الكمية',
-                              ),
-                              keyboardType: TextInputType.number,
-                              onChanged: (val) {
-                                item['quantity'] = double.tryParse(val) ?? 0;
-                              },
-                              controller: TextEditingController(
-                                text:
-                                    (item['quantity'] ??
-                                            item['quantity_consumed'])
-                                        .toString(),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.remove_circle_outline,
-                              color: Colors.red,
-                            ),
-                            onPressed: () {
-                              setDialogState(() {
-                                consumption.remove(item);
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<int>(
-                    decoration: const InputDecoration(
-                      labelText: 'إضافة مادة من المخزون',
-                      isDense: true,
-                    ),
-                    items: allInventory.map((i) {
-                      return DropdownMenuItem<int>(
-                        value: i['id'],
-                        child: Text(i['item_name']),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        final exists = consumption.any(
-                          (c) =>
-                              (c['inventory_id'] ?? c['inventory_item_id']) ==
-                              val,
-                        );
-                        if (!exists) {
-                          final item = allInventory.firstWhere(
-                            (i) => i['id'] == val,
-                          );
-                          setDialogState(() {
-                            consumption.add({
-                              'inventory_id': val,
-                              'item_name': item['item_name'],
-                              'unit': item['unit'],
-                              'quantity': 1.0,
-                            });
-                          });
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      controller: nameController,
+                      decoration: const InputDecoration(labelText: 'اسم التحليل'),
+                      textDirection: TextDirection.rtl,
+                      validator: (value) {
+                        if (value == null || ArabicUtils.stripDirectionalMarks(value.trim()).isEmpty) {
+                          return 'اسم التحليل مطلوب ولا يمكن أن يكون فارغاً';
                         }
-                      }
-                    },
-                  ),
-                ],
+                        return null;
+                      },
+                    ),
+                    TextFormField(
+                      controller: priceController,
+                      decoration: const InputDecoration(labelText: 'السعر'),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'سعر التحليل مطلوب';
+                        }
+                        final parsed = double.tryParse(value.trim());
+                        if (parsed == null || parsed.isNaN || parsed.isInfinite) {
+                          return 'يرجى إدخال قيمة رقمية صحيحة للسعر';
+                        }
+                        if (parsed <= 0) {
+                          return 'يجب أن يكون سعر التحليل أكبر من الصفر';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedTemplateType,
+                      decoration: const InputDecoration(
+                        labelText: 'نوع القالب الطبي (Template Type)',
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'generic', child: Text('عام (Generic Table)')),
+                        DropdownMenuItem(value: 'urine', child: Text('تحليل بول كامل (Urinalysis)')),
+                        DropdownMenuItem(value: 'stool', child: Text('تحليل براز كامل (Stool Analysis)')),
+                        DropdownMenuItem(value: 'vitamin_d', child: Text('فيتامين د (Vitamin D)')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedTemplateType = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'استهلاك المخزون (Inventory Consumption)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const Divider(),
+                    ...consumption.map((item) {
+                      return ListTile(
+                        title: Text(item['item_name'] ?? 'Unknown'),
+                        subtitle: Text('الوحدة: ${item['unit'] ?? ''}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 100,
+                              child: TextFormField(
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  labelText: 'الكمية',
+                                ),
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                initialValue: (item['quantity'] ?? item['quantity_consumed'] ?? 1.0).toString(),
+                                onChanged: (val) {
+                                  final parsed = double.tryParse(val.trim());
+                                  item['quantity'] = parsed;
+                                },
+                                validator: (val) {
+                                  if (val == null || val.trim().isEmpty) {
+                                    return 'مطلوب';
+                                  }
+                                  final parsed = double.tryParse(val.trim());
+                                  if (parsed == null || parsed.isNaN || parsed.isInfinite) {
+                                    return 'غير صالح';
+                                  }
+                                  if (parsed <= 0) {
+                                    return '> 0';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.remove_circle_outline,
+                                color: Colors.red,
+                              ),
+                              onPressed: () {
+                                setDialogState(() {
+                                  consumption.remove(item);
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<int>(
+                      decoration: const InputDecoration(
+                        labelText: 'إضافة مادة من المخزون',
+                        isDense: true,
+                      ),
+                      items: allInventory.map((i) {
+                        return DropdownMenuItem<int>(
+                          value: i['id'],
+                          child: Text(i['item_name']),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          final exists = consumption.any(
+                            (c) =>
+                                (c['inventory_id'] ?? c['inventory_item_id']) ==
+                                val,
+                          );
+                          if (!exists) {
+                            final item = allInventory.firstWhere(
+                              (i) => i['id'] == val,
+                            );
+                            setDialogState(() {
+                              consumption.add({
+                                'inventory_id': val,
+                                'item_name': item['item_name'],
+                                'unit': item['unit'],
+                                'quantity': 1.0,
+                              });
+                            });
+                          }
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -893,9 +1217,12 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
             ElevatedButton(
               onPressed: () async {
-                final name = ArabicUtils.formatDoctorName(nameController.text.trim());
-                final price = double.tryParse(priceController.text) ?? 0;
-                if (name.isNotEmpty) {
+                if (formKey.currentState?.validate() != true) {
+                  return;
+                }
+                final name = ArabicUtils.stripDirectionalMarks(nameController.text.trim());
+                final price = double.tryParse(priceController.text.trim()) ?? 0;
+                if (name.isNotEmpty && price > 0) {
                   int testId;
                   if (test == null) {
                     testId = await TestService().addTest(
@@ -906,6 +1233,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     await AuditService().logAction(
                       action: 'إضافة تحليل: $name ($selectedTemplateType)',
                       dataType: 'Tests',
+                      userName: _currentUsername,
                     );
                   } else {
                     testId = test.id!;
@@ -918,6 +1246,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     await AuditService().logAction(
                       action: 'تعديل تحليل: ${test.name} -> $name ($selectedTemplateType)',
                       dataType: 'Tests',
+                      userName: _currentUsername,
                     );
                   }
 
@@ -965,6 +1294,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 await AuditService().logAction(
                   action: 'تعطيل تحليل: ${test.name}',
                   dataType: 'Tests',
+                  userName: _currentUsername,
                 );
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
@@ -998,6 +1328,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 await AuditService().logAction(
                   action: 'حذف تحليل: ${test.name}',
                   dataType: 'Tests',
+                  userName: _currentUsername,
                 );
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
@@ -1106,6 +1437,27 @@ class _SettingsScreenState extends State<SettingsScreen>
                                   IconButton(
                                     icon: const Icon(Icons.delete, color: Colors.red, size: 18),
                                     onPressed: () async {
+                                      final isUsed = await testService.isTestFieldUsed(item['id'] as int);
+                                      if (!context.mounted) return;
+                                      if (isUsed) {
+                                        showDialog(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: const Text('تنبيه: عنصر التحليل مستخدم'),
+                                            content: Text(
+                                              'لا يمكن حذف العنصر "${item['field_name']}" لأنه مرتبط بنتائج فحوصات سابقة للمرضى.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(ctx),
+                                                child: const Text('حسناً'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        return;
+                                      }
+
                                       final bool? confirm = await showDialog<bool>(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
@@ -1125,15 +1477,24 @@ class _SettingsScreenState extends State<SettingsScreen>
                                       );
 
                                       if (confirm == true) {
-                                        await testService.deleteTestField(item['id'] as int);
-                                        await AuditService().logAction(
-                                          action: 'حذف عنصر تحليل: ${item['field_name']} من التحليل ${test.name}',
-                                          dataType: 'Tests',
-                                        );
-                                        final updated = await testService.getTestFields(test.id!);
-                                        setDialogState(() {
-                                          fields = updated;
-                                        });
+                                        try {
+                                          await testService.deleteTestField(item['id'] as int);
+                                          await AuditService().logAction(
+                                            action: 'حذف عنصر تحليل: ${item['field_name']} من التحليل ${test.name}',
+                                            dataType: 'Tests',
+                                            userName: _currentUsername,
+                                          );
+                                          final updated = await testService.getTestFields(test.id!);
+                                          setDialogState(() {
+                                            fields = updated;
+                                          });
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('تعذر حذف العنصر: $e')),
+                                            );
+                                          }
+                                        }
                                       }
                                     },
                                   ),
@@ -1259,19 +1620,21 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           ElevatedButton(
             onPressed: () async {
-              final name = ArabicUtils.formatDoctorName(nameController.text.trim());
+              final name = ArabicUtils.stripDirectionalMarks(nameController.text.trim());
               if (name.isNotEmpty) {
                 if (doctor == null) {
                   await DoctorService().addDoctor(name);
                   await AuditService().logAction(
                     action: 'إضافة طبيب: $name',
                     dataType: 'Doctors',
+                    userName: _currentUsername,
                   );
                 } else {
                   await DoctorService().updateDoctor(doctor.id!, name);
                   await AuditService().logAction(
                     action: 'تعديل طبيب: ${doctor.name} -> $name',
                     dataType: 'Doctors',
+                    userName: _currentUsername,
                   );
                 }
                 if (dialogContext.mounted) {
@@ -1318,6 +1681,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 await AuditService().logAction(
                   action: 'حذف طبيب: ${doctor.name}',
                   dataType: 'Doctors',
+                  userName: _currentUsername,
                 );
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
@@ -1340,16 +1704,25 @@ class _SettingsScreenState extends State<SettingsScreen>
       type: FileType.image,
     );
 
-    if (result != null) {
-      String path = result.files.single.path!;
-      await SettingsService().saveSetting(settingKey, path);
-      await AuditService().logAction(
-        action: 'تغيير صورة $settingKey',
-        dataType: 'Settings',
-      );
-      if (!mounted) return;
-      _refreshFutures();
-      setState(() {});
+    if (result != null && result.files.single.path != null) {
+      String sourcePath = result.files.single.path!;
+      try {
+        String persistedPath = await SettingsScreen.copyImageToAppStorage(sourcePath);
+        await SettingsService().saveSetting(settingKey, persistedPath);
+        await AuditService().logAction(
+          action: 'تغيير صورة $settingKey',
+          dataType: 'Settings',
+          userName: _currentUsername,
+        );
+        if (!mounted) return;
+        _refreshFutures();
+        setState(() {});
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حفظ صورة الشعار: $e')),
+        );
+      }
     }
   }
 
@@ -1472,6 +1845,33 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                     ),
                   ),
+                  if (user != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.lock_open, color: Colors.orange),
+                      label: const Text('إلغاء القفل الأمني وإعادة تعيين المحاولات'),
+                      onPressed: () async {
+                        final appProvider = Provider.of<AppProvider>(context, listen: false);
+                        final activeAdmin = appProvider.currentUser?.username ?? 'Admin';
+                        await UserService.clearLockout(
+                          user.username,
+                          performedByUsername: activeAdmin,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('تم إلغاء قفل حساب "${user.username}" بنجاح'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        _refreshFutures();
+                        setState(() {});
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1511,6 +1911,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                           role: role,
                           fullName: usernameController.text.trim(),
                         ),
+                        currentUserId: currentUserId,
+                        currentUsername: currentUsername,
                       );
                     } else {
                       await UserService().updateUser(
@@ -1518,7 +1920,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           id: user.id,
                           username: usernameController.text.trim(),
                           password: passwordController.text.isEmpty
-                              ? user.password
+                              ? ''
                               : passwordController.text,
                           role: role,
                           fullName: user.fullName,
@@ -1555,6 +1957,62 @@ class _SettingsScreenState extends State<SettingsScreen>
       usernameController.dispose();
       passwordController.dispose();
     });
+  }
+
+  void _confirmUnlockUser(UserModel user) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.lock_open, color: Colors.orange.shade800),
+            const SizedBox(width: 8),
+            const Text('إلغاء قفل الحساب'),
+          ],
+        ),
+        content: Text(
+          'هل أنت متأكد من إلغاء القفل الأمني لحساب المستخدم "${user.username}" وإعادة تمكينه من تسجيل الدخول فوراً؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange.shade800,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final appProvider = Provider.of<AppProvider>(context, listen: false);
+              final activeAdmin = appProvider.currentUser?.username ?? 'Admin';
+
+              await UserService.clearLockout(
+                user.username,
+                performedByUsername: activeAdmin,
+              );
+
+              if (dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
+
+              if (!mounted) return;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('تم إلغاء قفل حساب "${user.username}" بنجاح'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+
+              _refreshFutures();
+              setState(() {});
+            },
+            child: const Text('إلغاء القفل'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _confirmDeleteUser(UserModel user) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../providers/app_provider.dart';
 import '../../services/patient_service.dart';
 
@@ -57,7 +58,10 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
   }
 
   Future<void> _deletePatient(Map<String, dynamic> patient) async {
-    final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'System';
+    final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+    final activeUser = currentUser?.username ?? 'System';
+    final activeUserId = currentUser?.id;
+    final activeUserRole = currentUser?.role;
     int testCount = patient['test_count'] as int;
     int id = patient['id'] as int;
     String name = patient['name'] as String;
@@ -91,7 +95,12 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
       if (confirm != true) return;
     }
 
-    await _patientService.deletePatient(id, userName: activeUser);
+    await _patientService.deletePatient(
+      id,
+      userName: activeUser,
+      userId: activeUserId,
+      userRole: activeUserRole,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
@@ -106,9 +115,10 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إدارة المرضى (Patients)'),
+        title: Text(l10n?.patients ?? 'إدارة المرضى'),
         actions: [
           IconButton(onPressed: _loadPatients, icon: const Icon(Icons.refresh)),
         ],

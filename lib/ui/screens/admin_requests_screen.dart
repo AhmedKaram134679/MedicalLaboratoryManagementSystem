@@ -1,14 +1,90 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:convert';
 import '../../providers/app_provider.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
 import '../../services/user_service.dart';
 import '../../services/patient_service.dart';
+import '../../services/audit_service.dart';
 import '../../utils/clinical_utils.dart';
 import 'package:intl/intl.dart';
 
 class AdminRequestsScreen extends StatefulWidget {
   const AdminRequestsScreen({super.key});
+
+  /// Safely extracts structured request details from JSON or legacy fallback strings.
+  static Map<String, dynamic> parseDetails(String? detailsStr) {
+    if (detailsStr == null || detailsStr.trim().isEmpty) {
+      return {};
+    }
+    final trimmed = detailsStr.trim();
+    // 1. Try structured JSON decoding first
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map<String, dynamic>) {
+          return decoded;
+        } else if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        // Fall back to legacy string parsing if malformed JSON
+      }
+    }
+
+    // 2. Fallback to parsing legacy key-value formatted strings (e.g. 'patient_test_id:42 - test:CBC')
+    final result = <String, dynamic>{};
+    final ptIdMatch = RegExp(r'patient_test_id:(\d+)').firstMatch(trimmed);
+    if (ptIdMatch != null) {
+      result['patient_test_id'] = int.tryParse(ptIdMatch.group(1)!);
+    }
+    final testMatch = RegExp(r'test:([^\-|}]+)').firstMatch(trimmed);
+    if (testMatch != null) {
+      result['test_name'] = testMatch.group(1)!.trim();
+    }
+    return result;
+  }
+
+  /// Rejects an administrative request with a mandatory rejection reason and records audit tracking.
+  static Future<void> rejectRequest({
+    required int requestId,
+    required String reason,
+    required String performedByUsername,
+    int? performedByUserId,
+    String? requestType,
+    String? targetUsername,
+    UserService? userService,
+    AuditService? auditService,
+  }) async {
+    final cleanReason = reason.trim();
+    if (cleanReason.isEmpty) {
+      throw ArgumentError('سبب رفض الطلب مطلوب ولا يمكن تركه فارغاً');
+    }
+
+    final uService = userService ?? UserService();
+    final aService = auditService ?? AuditService();
+
+    // 1. Update the request status and details in SQLite
+    await uService.updateRequestStatus(
+      requestId,
+      'Rejected',
+      userName: performedByUsername,
+      userId: performedByUserId,
+      rejectionReason: cleanReason,
+    );
+
+    // 2. Explicit audit logging tracking the rejection action and reason
+    final reqTypeStr = requestType ?? 'Request';
+    final targetUserStr = (targetUsername != null && targetUsername.isNotEmpty)
+        ? ' للمستخدم "$targetUsername"'
+        : '';
+
+    await aService.logAction(
+      action: 'رفض الطلب الإداري #$requestId ($reqTypeStr$targetUserStr) - سبب الرفض: $cleanReason',
+      dataType: 'AdminRequests',
+      userName: performedByUsername,
+    );
+  }
 
   @override
   State<AdminRequestsScreen> createState() => _AdminRequestsScreenState();
@@ -47,11 +123,22 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'Admin';
     if (request['request_type'] == 'Password Recovery') {
       _showResetPasswordDialog(request);
+    } else if (request['request_type'] == 'Account Unlock') {
+      final targetUsername = request['username'] as String? ?? '';
+      await UserService.clearLockout(targetUsername, performedByUsername: activeUser);
+      await _userService.updateRequestStatus(request['id'], 'Approved', userName: activeUser);
+      if (!mounted) return;
+      _loadRequests();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم إلغاء قفل حساب "$targetUsername" بنجاح'),
+          backgroundColor: Colors.green,
+        ),
+      );
     } else if (request['request_type'] == 'Unapprove Test') {
-      final details = request['details'] as String? ?? '';
-      final match = RegExp(r'patient_test_id:(\d+)').firstMatch(details);
-      if (match != null) {
-        int ptId = int.parse(match.group(1)!);
+      final details = AdminRequestsScreen.parseDetails(request['details'] as String?);
+      final ptId = details['patient_test_id'] as int?;
+      if (ptId != null) {
         await PatientService().updateTestStatus(ptId, 'Completed', userName: activeUser);
       }
       await _userService.updateRequestStatus(request['id'], 'Approved', userName: activeUser);
@@ -64,11 +151,140 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     }
   }
 
-  Future<void> _handleReject(int requestId) async {
+  Future<void> _handleReject(int requestId, {String? reason, Map<String, dynamic>? request}) async {
     final activeUser = Provider.of<AppProvider>(context, listen: false).currentUser?.username ?? 'Admin';
-    await _userService.updateRequestStatus(requestId, 'Rejected', userName: activeUser);
+    final activeUserId = Provider.of<AppProvider>(context, listen: false).currentUser?.id;
+
+    if (reason == null || reason.trim().isEmpty) {
+      final req = request ?? _requests.firstWhere(
+        (r) => r['id'] == requestId,
+        orElse: () => {'id': requestId, 'request_type': 'Request', 'username': ''},
+      );
+      _showRejectDialog(req);
+      return;
+    }
+
+    await AdminRequestsScreen.rejectRequest(
+      requestId: requestId,
+      reason: reason,
+      performedByUsername: activeUser,
+      performedByUserId: activeUserId,
+      requestType: request?['request_type'],
+      targetUsername: request?['username'],
+      userService: _userService,
+    );
+
     if (!mounted) return;
     _loadRequests();
+  }
+
+  void _showRejectDialog(Map<String, dynamic> request) {
+    final l10n = AppLocalizations.of(context);
+    final reasonController = TextEditingController();
+    String? validationError;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogContextInternal, setDialogState) {
+          final displayType = l10n != null
+              ? _formatRequestType(request['request_type'], l10n)
+              : (request['request_type'] ?? 'Request');
+          final targetUser = request['username'] ?? '';
+          final requestId = request['id'] as int;
+
+          return AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.cancel_outlined, color: Colors.red.shade700),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'رفض الطلب: $displayType',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'يرجى إدخال سبب رفض الطلب للمستخدم "$targetUser" (إلزامي):',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonController,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: 'سبب الرفض *',
+                      hintText: 'اكتب سبب الرفض الإداري هنا...',
+                      errorText: validationError,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (val) {
+                      if (validationError != null && val.trim().isNotEmpty) {
+                        setDialogState(() => validationError = null);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text(l10n?.cancel ?? 'إلغاء'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade700,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  final reason = reasonController.text.trim();
+                  if (reason.isEmpty) {
+                    setDialogState(() {
+                      validationError = 'سبب الرفض مطلوب ولا يمكن تركه فارغاً';
+                    });
+                    return;
+                  }
+
+                  try {
+                    await _handleReject(requestId, reason: reason, request: request);
+
+                    if (dialogCtx.mounted) {
+                      Navigator.of(dialogCtx).pop();
+                    }
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('تم رفض الطلب #$requestId بنجاح'),
+                        backgroundColor: Colors.orange.shade800,
+                      ),
+                    );
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('حدث خطأ أثناء رفض الطلب: $e'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                },
+                child: const Text('تأكيد الرفض'),
+              ),
+            ],
+          );
+        },
+      ),
+    ).whenComplete(() {
+      reasonController.dispose();
+    });
   }
 
   void _showResetPasswordDialog(Map<String, dynamic> request) {
@@ -145,6 +361,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   String _formatRequestType(String? rawType, AppLocalizations l10n) {
     if (rawType == 'Password Recovery') {
       return l10n.passwordRecovery;
+    } else if (rawType == 'Account Unlock') {
+      return 'إلغاء قفل الحساب';
     } else if (rawType == 'Unapprove Test') {
       return l10n.unapproveTest;
     }
@@ -181,20 +399,27 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 final req = _requests[index];
                 final date = DateTime.parse(req['created_at']);
                 final isPasswordRecovery = req['request_type'] == 'Password Recovery';
+                final isAccountUnlock = req['request_type'] == 'Account Unlock';
                 final displayType = _formatRequestType(req['request_type'], l10n);
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: isPasswordRecovery
+                      backgroundColor: isAccountUnlock
+                          ? Colors.teal.withValues(alpha: 0.2)
+                          : isPasswordRecovery
                           ? Colors.orange.withValues(alpha: 0.2)
                           : theme.colorScheme.primary.withValues(alpha: 0.15),
                       child: Icon(
-                        isPasswordRecovery
+                        isAccountUnlock
+                            ? Icons.lock_open
+                            : isPasswordRecovery
                             ? Icons.lock_outlined
                             : Icons.edit_note,
-                        color: isPasswordRecovery
+                        color: isAccountUnlock
+                            ? Colors.teal
+                            : isPasswordRecovery
                             ? Colors.orange
                             : theme.colorScheme.primary,
                       ),
@@ -221,7 +446,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                         IconButton(
                           icon: const Icon(Icons.close, color: Colors.red),
-                          onPressed: () => _handleReject(req['id']),
+                          onPressed: () => _handleReject(req['id'], request: req),
                           tooltip: l10n.reject,
                         ),
                       ],

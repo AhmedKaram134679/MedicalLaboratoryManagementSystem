@@ -5,6 +5,7 @@ import '../utils/clinical_utils.dart';
 import 'audit_service.dart';
 import 'database_service.dart';
 import 'inventory_service.dart';
+import 'user_service.dart';
 import 'app_log.dart';
 
 class PatientService {
@@ -286,16 +287,77 @@ class PatientService {
     );
   }
 
+  /// Verifies caller identity and role against SQLite database.
+  /// Throws [SecurityException] if caller ID or username conflicts with database records.
+  Future<Map<String, dynamic>?> _verifyCaller({
+    int? userId,
+    String? username,
+    bool requireExists = false,
+  }) async {
+    final db = await _dbService.database;
+    Map<String, dynamic>? userRow;
+
+    if (userId != null) {
+      final rows = await db.query('users', where: 'id = ?', whereArgs: [userId]);
+      if (rows.isNotEmpty) {
+        userRow = rows.first;
+      } else if (requireExists) {
+        throw SecurityException('معرف المستخدم المتصل ($userId) غير موجود في قاعدة البيانات.');
+      }
+    }
+
+    if (username != null && username.trim().isNotEmpty && username.trim().toLowerCase() != 'system') {
+      final cleanName = username.trim().toLowerCase();
+      if (userRow != null) {
+        final dbUsername = (userRow['username'] as String?)?.toLowerCase().trim();
+        final dbFullName = (userRow['full_name'] as String?)?.toLowerCase().trim();
+        if (dbUsername != cleanName && dbFullName != cleanName) {
+          throw SecurityException('تعارض أمني: معرف المستخدم ($userId) لا يتطابق مع الاسم المقدم ("$username").');
+        }
+      } else {
+        final rows = await db.query(
+          'users',
+          where: 'LOWER(username) = ? OR LOWER(full_name) = ?',
+          whereArgs: [cleanName, cleanName],
+        );
+        if (rows.isNotEmpty) {
+          userRow = rows.first;
+        } else if (requireExists) {
+          throw SecurityException('المستخدم المتصل ("$username") غير مسجل في قاعدة البيانات.');
+        }
+      }
+    }
+
+    return userRow;
+  }
+
   Future<void> saveTestResults(
     int patientTestId,
     List<Map<String, dynamic>> results, {
     String status = 'Completed',
     String? comment,
     String? userName,
+    int? userId,
   }) async {
+    final caller = await _verifyCaller(
+      userId: userId,
+      username: userName,
+      requireExists: userId != null,
+    );
+    final verifiedUserName = caller?['username'] as String? ?? userName ?? 'System';
+
     final db = await _dbService.database;
 
     await db.transaction((txn) async {
+      // Query current status inside txn prior to mutation
+      final currentPt = await txn.query(
+        'patient_tests',
+        columns: ['status'],
+        where: 'id = ?',
+        whereArgs: [patientTestId],
+      );
+      final currentStatus = currentPt.isNotEmpty ? currentPt.first['status'] as String? : null;
+
       // 1. Atomically check stock within the transaction if moving to Completed
       if (status == 'Completed') {
         final stock = await checkStockAvailability(patientTestId, txn: txn);
@@ -335,18 +397,23 @@ class PatientService {
         whereArgs: [patientTestId],
       );
 
-      // 2. Deduct stock atomically within the transaction if Completed
+      // 2. Deduct or restore stock atomically within the transaction
       if (status == 'Completed') {
         await _inventoryService.deductStockForTest(
           patientTestId,
-          userName: userName,
+          userName: verifiedUserName,
+          txn: txn,
+        );
+      } else if (currentStatus == 'Approved' && status != 'Approved') {
+        await _inventoryService.restoreStockForTest(
+          patientTestId,
+          userName: verifiedUserName,
           txn: txn,
         );
       }
-    });
 
-    try {
-      final pt = await (await _dbService.database).rawQuery('''
+      // 3. Record audit log atomically within the same transaction
+      final pt = await txn.rawQuery('''
         SELECT pt.status, tm.name as test_name
         FROM patient_tests pt
         LEFT JOIN tests_metadata tm ON pt.test_id = tm.id
@@ -356,9 +423,10 @@ class PatientService {
       await AuditService().logAction(
         action: 'حفظ وتحديث نتائج التحليل "$testName" (معرف: $patientTestId، حالة: $status)',
         dataType: 'TestResults',
-        userName: userName ?? 'System',
+        userName: verifiedUserName,
+        txn: txn,
       );
-    } catch (_) {}
+    });
   }
 
   Future<int> countActiveResultsForRemovedTests(
@@ -391,11 +459,55 @@ class PatientService {
     int patientTestId,
     String status, {
     String? userName,
+    int? userId,
+    String? userRole,
   }) async {
+    final caller = await _verifyCaller(
+      userId: userId,
+      username: userName,
+      requireExists: userId != null,
+    );
+
+    // If caller was verified from DB and a claimed userRole was provided, ensure consistency
+    if (caller != null && userRole != null) {
+      final actualRole = caller['role'] as String?;
+      if (actualRole != userRole) {
+        throw SecurityException('تعارض الصلاحيات: الدور المدعى ("$userRole") لا يتطابق مع صلاحية المستخدم في قاعدة البيانات ("$actualRole").');
+      }
+    }
+
     final db = await _dbService.database;
 
     String? oldStatus;
     String? testName;
+
+    final existingPt = await db.rawQuery('''
+      SELECT pt.status, tm.name as test_name
+      FROM patient_tests pt
+      LEFT JOIN tests_metadata tm ON pt.test_id = tm.id
+      WHERE pt.id = ?
+    ''', [patientTestId]);
+
+    if (existingPt.isNotEmpty) {
+      oldStatus = existingPt.first['status'] as String?;
+      testName = existingPt.first['test_name'] as String?;
+    }
+
+    // Unapproval guard: Reverting from Approved to non-Approved requires verified admin privileges
+    if (oldStatus == 'Approved' && status != 'Approved') {
+      if (caller != null) {
+        final callerRole = caller['role'] as String?;
+        if (callerRole != 'admin') {
+          throw StateError('لا يمكن إلغاء اعتماد التحليل بعد اعتماده إلا من قبل المشرف (Admin)');
+        }
+      } else if (userId != null) {
+        throw const SecurityException('معرف المستخدم غير مسجل');
+      } else if (userRole != null && userRole != 'admin') {
+        throw StateError('لا يمكن إلغاء اعتماد التحليل بعد اعتماده إلا من قبل المشرف (Admin)');
+      }
+    }
+
+    final verifiedUserName = caller?['username'] as String? ?? userName ?? 'Admin';
 
     await db.transaction((txn) async {
       final pt = await txn.rawQuery('''
@@ -419,7 +531,14 @@ class PatientService {
         // 2. Deduct stock upon approval atomically within the same txn
         await _inventoryService.deductStockForTest(
           patientTestId,
-          userName: userName,
+          userName: verifiedUserName,
+          txn: txn,
+        );
+      } else if (oldStatus == 'Approved' && status != 'Approved') {
+        // 2b. Restore inventory stock atomically within the same txn upon unapproval / reversion
+        await _inventoryService.restoreStockForTest(
+          patientTestId,
+          userName: verifiedUserName,
           txn: txn,
         );
       }
@@ -430,23 +549,39 @@ class PatientService {
         where: 'id = ?',
         whereArgs: [patientTestId],
       );
-    });
 
-    if (oldStatus != null && oldStatus != status) {
-      if (oldStatus == 'Approved' && status != 'Approved') {
-        await AuditService().logAction(
-          action: 'تنبيه أمني رقابي: تم إلغاء اعتماد التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) وإعادته إلى: $status',
-          dataType: 'PatientTests',
-          userName: userName ?? 'System',
-        );
-      } else {
-        await AuditService().logAction(
-          action: 'تحديث حالة التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) من $oldStatus إلى $status',
-          dataType: 'PatientTests',
-          userName: userName ?? 'System',
-        );
+      // 3. Encompass audit log insertions within the same transaction block
+      if (oldStatus != null && oldStatus != status) {
+        if (oldStatus == 'Approved' && status != 'Approved') {
+          await AuditService().logAction(
+            action: 'تنبيه أمني رقابي: تم إلغاء اعتماد التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) وإعادته إلى: $status',
+            dataType: 'PatientTests',
+            userName: verifiedUserName,
+            txn: txn,
+          );
+        } else {
+          await AuditService().logAction(
+            action: 'تحديث حالة التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) من $oldStatus إلى $status',
+            dataType: 'PatientTests',
+            userName: verifiedUserName,
+            txn: txn,
+          );
+        }
       }
-    }
+    });
+  }
+
+  /// Restores consumed inventory stock for a patient test atomically
+  Future<void> restoreStockForTest(
+    int patientTestId, {
+    String? userName,
+    DatabaseExecutor? txn,
+  }) async {
+    await _inventoryService.restoreStockForTest(
+      patientTestId,
+      userName: userName,
+      txn: txn,
+    );
   }
 
   Future<Map<String, dynamic>> checkStockAvailability(
@@ -516,7 +651,31 @@ class PatientService {
     );
   }
 
-  Future<void> deletePatient(int patientId, {String? userName}) async {
+  Future<void> deletePatient(
+    int patientId, {
+    String? userName,
+    int? userId,
+    String? userRole,
+  }) async {
+    final caller = await _verifyCaller(
+      userId: userId,
+      username: userName,
+      requireExists: userId != null,
+    );
+
+    // If caller was verified from DB and a claimed userRole was provided, ensure it matches DB
+    if (caller != null && userRole != null) {
+      final actualRole = caller['role'] as String?;
+      if (actualRole != userRole) {
+        throw SecurityException('تعارض الصلاحيات: الدور المدعى ("$userRole") لا يتطابق مع صلاحية المستخدم في قاعدة البيانات ("$actualRole").');
+      }
+    } else if (caller == null && userRole != null && userName != null && userName.toLowerCase() != 'system') {
+      // Unverified caller claiming an unverified role without DB record
+      throw SecurityException('تعذر التحقق من هوية وصلاحية المستخدم المتصل ("$userName").');
+    }
+
+    final verifiedUserName = caller?['username'] as String? ?? userName ?? 'System';
+
     final db = await _dbService.database;
     String patientName = '';
     await db.transaction((txn) async {
@@ -543,12 +702,18 @@ class PatientService {
         whereArgs: [patientId],
       );
 
-      // 2. Delete test_results for each patient_test
+      // 2. Delete test_results for each patient_test and restore stock if deducted
       for (var pt in patientTests) {
+        final ptId = pt['id'] as int;
+        await _inventoryService.restoreStockForTest(
+          ptId,
+          userName: verifiedUserName,
+          txn: txn,
+        );
         await txn.delete(
           'test_results',
           where: 'patient_test_id = ?',
-          whereArgs: [pt['id']],
+          whereArgs: [ptId],
         );
       }
 
@@ -571,14 +736,15 @@ class PatientService {
         ''',
         ['$createdDate%', deletedDailyId],
       );
-    });
 
-    if (patientName.isNotEmpty) {
-      await AuditService().logAction(
-        action: 'حذف المريض "$patientName" (رقم المعرف: $patientId) وجميع تحاليله ونتائجه',
-        dataType: 'Patients',
-        userName: userName ?? 'System',
-      );
-    }
+      if (patientName.isNotEmpty) {
+        await AuditService().logAction(
+          action: 'حذف المريض "$patientName" (رقم المعرف: $patientId) وجميع تحاليله ونتائجه',
+          dataType: 'Patients',
+          userName: verifiedUserName,
+          txn: txn,
+        );
+      }
+    });
   }
 }

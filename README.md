@@ -1,4 +1,4 @@
-# LabManagmentSystem
+# LabManagementSystem
 
 A new Flutter project.
 

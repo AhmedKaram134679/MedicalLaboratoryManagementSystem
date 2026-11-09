@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
 import '../../../utils/arabic_utils.dart';
+import '../../../core/localization/app_localizations.dart';
 
 class UrinalysisTemplate {
   final PatientModel patient;
@@ -171,7 +172,7 @@ class UrinalysisTemplate {
             children: [
               _uiInfoItem('Name:', patient.name),
               const SizedBox(width: 10),
-              _uiInfoItem('Sex:', patient.gender),
+              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForUi(patient.gender)),
               const SizedBox(width: 10),
               _uiInfoItem('Age:', ageText),
             ],
@@ -179,7 +180,7 @@ class UrinalysisTemplate {
           const SizedBox(height: 4),
           Row(
             children: [
-              _uiInfoItem('Address:', patient.address ?? ''),
+              _uiInfoItem('Address:', (patient.address != null && patient.address!.trim().isNotEmpty) ? patient.address! : '-'),
               const SizedBox(width: 10),
               _uiInfoItem('Mobile:', patient.phone ?? ''),
               const SizedBox(width: 10),
@@ -197,7 +198,7 @@ class UrinalysisTemplate {
                 flex: 2,
               ),
               const SizedBox(width: 8),
-              _uiInfoItem('PID:', patient.fileNo ?? '', flex: 1),
+              _uiInfoItem('PID:', (patient.fileNo != null && patient.fileNo!.trim().isNotEmpty) ? patient.fileNo! : '-', flex: 1),
             ],
           ),
         ],
@@ -247,6 +248,10 @@ class UrinalysisTemplate {
 
   Widget _buildUITable(BuildContext context) {
     final borderColor = Theme.of(context).colorScheme.outline;
+    final l10n = AppLocalizations.of(context);
+    final testHeader = l10n?.testLabel ?? 'Test';
+    final resultHeader = l10n?.resultLabel ?? 'Result';
+    final refHeader = l10n?.referenceRangeLabel ?? 'Reference Range';
     return Table(
       border: TableBorder(
         top: BorderSide(color: borderColor),
@@ -265,28 +270,28 @@ class UrinalysisTemplate {
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: borderColor)),
           ),
-          children: const [
+          children: [
             Padding(
-              padding: EdgeInsets.all(8),
+              padding: const EdgeInsets.all(8),
               child: Text(
-                'Test',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                testHeader,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(8),
+              padding: const EdgeInsets.all(8),
               child: Text(
-                'Result',
+                resultHeader,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(8),
+              padding: const EdgeInsets.all(8),
               child: Text(
-                'Reference Range',
+                refHeader,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -324,6 +329,8 @@ class UrinalysisTemplate {
   }
 
   List<TableRow> _buildSectionRows(BuildContext context, String sectionTitle, List<String> fields) {
+    final l10n = AppLocalizations.of(context);
+    final displaySectionTitle = getLocalizedSectionTitle(sectionTitle, l10n);
     List<TableRow> rows = [];
     rows.add(
       TableRow(
@@ -331,7 +338,7 @@ class UrinalysisTemplate {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
             child: Text(
-              sectionTitle,
+              displaySectionTitle,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 decoration: TextDecoration.underline,
@@ -369,13 +376,16 @@ class UrinalysisTemplate {
     }
 
     final String refRange = getDefaultRange(fieldName);
-    final style = getSmartColor(value, refRange, context);
+    final defaultTextColor = Theme.of(context).colorScheme.onSurface;
+    final style = getSmartColor(value, refRange, defaultTextColor);
+    final l10n = AppLocalizations.of(context);
+    final displayLabel = getLocalizedParameterName(fieldName, l10n);
 
     return TableRow(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Text(fieldName == 'Castes' ? 'Casts' : fieldName),
+          child: Text(displayLabel),
         ),
         Padding(
           padding: const EdgeInsets.all(4),
@@ -480,7 +490,7 @@ class UrinalysisTemplate {
     final logoPath = labSettings['labLogo'] as String?;
 
     final nameWidget = pw.Text(
-      ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labName)),
+      ClinicalUtils.normalizePdfText(labName),
       style: pw.TextStyle(
         fontSize: 16,
         fontWeight: pw.FontWeight.bold,
@@ -489,12 +499,12 @@ class UrinalysisTemplate {
       textDirection: pw.TextDirection.rtl,
     );
     final addressWidget = pw.Text(
-      ArabicUtils.fix(ClinicalUtils.sanitizePdfText(labAddress)),
+      ClinicalUtils.normalizePdfText(labAddress),
       style: const pw.TextStyle(fontSize: 8.5),
       textDirection: pw.TextDirection.rtl,
     );
     final phoneWidget = pw.Text(
-      ArabicUtils.fix(ClinicalUtils.sanitizePdfText('Tel: $labPhone')),
+      ClinicalUtils.normalizePdfText('Tel: $labPhone'),
       style: const pw.TextStyle(fontSize: 8.5),
       textDirection: pw.TextDirection.rtl,
     );
@@ -595,7 +605,7 @@ class UrinalysisTemplate {
             children: [
               _pdfInfoItem('Name:', patient.name, bold, regular),
               pw.SizedBox(width: 8),
-              _pdfInfoItem('Sex:', patient.gender, bold, regular),
+              _pdfInfoItem('Sex:', ClinicalUtils.formatGenderForPdf(patient.gender), bold, regular),
               pw.SizedBox(width: 8),
               _pdfInfoItem(
                 'Age:',
@@ -608,7 +618,7 @@ class UrinalysisTemplate {
           pw.SizedBox(height: 3),
           pw.Row(
             children: [
-              _pdfInfoItem('Address:', patient.address ?? '', bold, regular),
+              _pdfInfoItem('Address:', (patient.address != null && patient.address!.trim().isNotEmpty) ? patient.address! : '-', bold, regular),
               pw.SizedBox(width: 8),
               _pdfInfoItem('Mobile:', patient.phone ?? '', bold, regular),
               pw.SizedBox(width: 8),
@@ -627,7 +637,7 @@ class UrinalysisTemplate {
                 regular,
               ),
               pw.SizedBox(width: 8),
-              _pdfInfoItem('PID:', patient.fileNo ?? '', bold, regular),
+              _pdfInfoItem('PID:', (patient.fileNo != null && patient.fileNo!.trim().isNotEmpty) ? patient.fileNo! : '-', bold, regular),
             ],
           ),
         ],
@@ -641,7 +651,6 @@ class UrinalysisTemplate {
     pw.Font bold,
     pw.Font regular,
   ) {
-    final sanitizedValue = ClinicalUtils.sanitizePdfText(value);
     return pw.Expanded(
       child: pw.Row(
         children: [
@@ -649,7 +658,7 @@ class UrinalysisTemplate {
           pw.SizedBox(width: 3),
           pw.Expanded(
             child: pw.Text(
-              ArabicUtils.fix(sanitizedValue),
+              ClinicalUtils.normalizePdfText(value),
               style: pw.TextStyle(font: regular, fontSize: 8.5),
               textDirection: pw.TextDirection.rtl,
             ),
@@ -914,7 +923,6 @@ class UrinalysisTemplate {
   }
 
   pw.Widget _buildPdfComment(pw.Font regular, pw.Font bold) {
-    final sanitizedComment = ClinicalUtils.sanitizePdfText(comment!);
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -927,7 +935,7 @@ class UrinalysisTemplate {
             border: pw.Border.all(color: PdfColors.black, width: 0.5),
           ),
           child: pw.Text(
-            ArabicUtils.fix(sanitizedComment),
+            ClinicalUtils.normalizePdfText(comment!),
             style: pw.TextStyle(font: regular, fontSize: 8),
             textDirection: pw.TextDirection.rtl,
           ),
@@ -950,6 +958,82 @@ class UrinalysisTemplate {
   }
 
   // --- Logic ---
+
+  static String getLocalizedParameterName(String field, [AppLocalizations? l10n]) {
+    if (l10n == null) {
+      return field == 'Castes' ? 'Casts' : field;
+    }
+    final normalized = field.trim().toLowerCase();
+    switch (normalized) {
+      case 'volume':
+        return l10n.volume;
+      case 'aspect':
+        return l10n.aspect;
+      case 'color':
+        return l10n.color;
+      case 'deposit':
+        return l10n.deposit;
+      case 'reaction ( ph )':
+      case 'reaction (ph)':
+      case 'reaction ph':
+      case 'reaction':
+        return l10n.reactionPh;
+      case 'sp.gr':
+      case 'sp.gr.':
+      case 'spgr':
+        return l10n.spGr;
+      case 'albumin':
+        return l10n.albumin;
+      case 'glucose':
+        return l10n.glucose;
+      case 'ketone':
+        return l10n.ketone;
+      case 'bilirubin':
+        return l10n.bilirubin;
+      case 'urobilinogen':
+        return l10n.urobilinogen;
+      case 'nitrite':
+        return l10n.nitrite;
+      case 'blood':
+        return l10n.blood;
+      case 'leucocytes':
+      case 'leukocytes':
+        return l10n.leucocytes;
+      case 'pus cells':
+        return l10n.pusCells;
+      case 'rbcs':
+      case 'rbc':
+        return l10n.rbcs;
+      case 'epithelial cells':
+        return l10n.epithelialCells;
+      case 'crystals':
+        return l10n.crystals;
+      case 'castes':
+      case 'casts':
+        return l10n.castes;
+      case 'amorphous':
+        return l10n.amorphous;
+      case 'ova':
+        return l10n.ova;
+      case 'other':
+        return l10n.other;
+      default:
+        return field == 'Castes' ? 'Casts' : field;
+    }
+  }
+
+  static String getLocalizedSectionTitle(String sectionTitle, [AppLocalizations? l10n]) {
+    if (l10n == null) return sectionTitle;
+    final normalized = sectionTitle.trim().toLowerCase();
+    if (normalized.contains('physical')) {
+      return l10n.physicalExamination;
+    } else if (normalized.contains('chemical')) {
+      return l10n.chemicalExamination;
+    } else if (normalized.contains('microscopic')) {
+      return l10n.microscopicExamination;
+    }
+    return sectionTitle;
+  }
 
   static String getDefaultRange(String field) {
     const defaults = {
@@ -979,8 +1063,17 @@ class UrinalysisTemplate {
     return defaults[field] ?? '';
   }
 
-  static TextStyle getSmartColor(String value, String ref, [BuildContext? context]) {
-    return ClinicalUtils.getSmartColor(value, ref, context != null ? Theme.of(context) : null);
+  static TextStyle getSmartColor(String value, String ref, [Color? defaultColor]) {
+    return ClinicalUtils.getSmartColor(value, ref, defaultColor);
+  }
+
+  static pw.TextStyle getPdfSmartStyle(
+    String value,
+    String ref,
+    pw.Font regular,
+    pw.Font bold,
+  ) {
+    return ClinicalUtils.getPdfSmartStyle(value, ref, regular, bold);
   }
 
   pw.TextStyle _getPdfSmartStyle(
@@ -989,17 +1082,6 @@ class UrinalysisTemplate {
     pw.Font regular,
     pw.Font bold,
   ) {
-    final style = getSmartColor(value, ref);
-    final isAbnormal = style.fontWeight == FontWeight.bold ||
-        style.color == Colors.red ||
-        style.color == const Color(0xFFD32F2F) ||
-        style.color == Colors.yellow.shade700 ||
-        style.color == const Color(0xFFFBC02D);
-
-    return pw.TextStyle(
-      color: PdfColors.black,
-      font: isAbnormal ? bold : regular,
-      fontWeight: isAbnormal ? pw.FontWeight.bold : pw.FontWeight.normal,
-    );
+    return ClinicalUtils.getPdfSmartStyle(value, ref, regular, bold);
   }
 }

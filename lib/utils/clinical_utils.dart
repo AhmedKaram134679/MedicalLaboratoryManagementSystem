@@ -1,5 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'arabic_utils.dart';
+import '../core/localization/app_localizations.dart';
 
 /// Utility functions for clinical test evaluations and financial allocations
 class ClinicalUtils {
@@ -123,17 +127,28 @@ class ClinicalUtils {
         .trim();
   }
 
+  /// Unified text normalization for clinical PDF rendering and UI previews:
+  /// Sanitizes invisible control characters, normalizes doctor prefixes,
+  /// and applies Arabic letter reshaping.
+  static String normalizePdfText(String? text) {
+    if (text == null || text.isEmpty) return '';
+    final sanitized = sanitizePdfText(text);
+    return ArabicUtils.fix(sanitized);
+  }
+
   /// Unified smart color evaluator for clinical test values against reference ranges.
   /// Handles numeric intervals, Sp.Gr scale normalization, single-sided inequalities,
   /// qualitative clinical keywords, and theme-aware default color tokens.
   static TextStyle getSmartColor(
     String value,
     String ref, [
-    dynamic context,
+    dynamic contextOrDefaultColor,
   ]) {
-    final Color defaultColor = (context != null)
-        ? (context.colorScheme.onSurface as Color)
-        : const Color(0xFF000000);
+    final Color defaultColor = (contextOrDefaultColor is Color)
+        ? contextOrDefaultColor
+        : (contextOrDefaultColor != null && contextOrDefaultColor.colorScheme != null)
+            ? (contextOrDefaultColor.colorScheme.onSurface as Color)
+            : const Color(0xFF000000);
 
     if (value.isEmpty) return TextStyle(color: defaultColor);
 
@@ -246,14 +261,21 @@ class ClinicalUtils {
         reference == 'few' ||
         reference == '+' ||
         reference == 'acidic' ||
+        reference == 'normal' ||
         reference.contains('normal trace')) {
-      if (reference.contains('normal trace')) {
-        // For Urobilinogen: 'normal trace' or 'trace' is physiological and normal
+      // Urobilinogen clinical standard: physiological presence is (Normal, Normal Trace, Trace).
+      // Complete absence ('Nil', 'Absent') indicates biliary obstruction (e.g. obstructive jaundice) -> abnormal/bold.
+      if (reference.contains('normal trace') || reference == 'normal') {
         if (val == 'normal trace' || val == 'trace' || val == 'normal') {
           return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
         }
+        if (val == 'nil' || val == 'absent') {
+          return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
+        }
       }
 
+      // Leucocytes, Blood, Albumin, Glucose, etc. clinical standard:
+      // When reference is 'nil'/'negative'/'absent', any presence ('trace', '+', 'positive', 'found') is abnormal
       if (val != reference &&
           val != '-' &&
           val != 'normal' &&
@@ -261,9 +283,9 @@ class ClinicalUtils {
           val != 'absent' &&
           val != 'nil') {
         // When reference is 'nil'/'negative' (e.g. Leucocytes, Blood, Albumin),
-        // a finding of 'trace' indicates qualitative marker presence (mild pyuria/hematuria) -> bold
+        // a finding of 'trace' indicates qualitative marker presence (pyuria/leukocyturia/hematuria) -> abnormal bold
         if (val == 'trace' && !reference.contains('normal trace')) {
-          return const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold);
+          return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
         }
         return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
       }
@@ -272,17 +294,97 @@ class ClinicalUtils {
     return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
   }
 
+  /// Unified PDF text style evaluator for clinical test values against reference ranges.
+  /// Renders abnormal values in bold black (PdfColors.black) and normal values in regular weight.
+  static pw.TextStyle getPdfSmartStyle(
+    String value,
+    String ref,
+    pw.Font regular,
+    pw.Font bold,
+  ) {
+    final style = getSmartColor(value, ref);
+    final isAbnormal = style.fontWeight == FontWeight.bold ||
+        style.color == Colors.red ||
+        style.color == const Color(0xFFD32F2F) ||
+        style.color == Colors.yellow.shade700 ||
+        style.color == const Color(0xFFFBC02D);
+
+    return pw.TextStyle(
+      color: PdfColors.black,
+      font: isAbnormal ? bold : regular,
+      fontWeight: isAbnormal ? pw.FontWeight.bold : pw.FontWeight.normal,
+    );
+  }
+
   /// Validates password complexity against the system policy:
-  /// - Minimum 8 characters
   /// - Cannot be 'admin'
+  /// - Minimum 8 characters
   static String? validatePasswordComplexity(String password) {
-    if (password.length < 8) {
-      return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
-    }
     if (password.trim().toLowerCase() == 'admin') {
       return 'لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية';
     }
+    if (password.length < 8) {
+      return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
+    }
     return null;
+  }
+
+  /// Normalizes and formats patient gender consistently for PDF reports (English clinical standard).
+  ///
+  /// Maps various Arabic/English/abbreviated inputs to 'Male', 'Female', or '-' if unknown/empty.
+  static String formatGenderForPdf(String? gender) {
+    if (gender == null) return '-';
+    final normalized = gender.trim().toLowerCase();
+    if (normalized.isEmpty) return '-';
+
+    if (normalized == 'male' ||
+        normalized == 'm' ||
+        normalized == 'ذكر' ||
+        normalized == 'ذكور' ||
+        normalized == 'ولد') {
+      return 'Male';
+    }
+    if (normalized == 'female' ||
+        normalized == 'f' ||
+        normalized == 'أنثى' ||
+        normalized == 'انثى' ||
+        normalized == 'اناث' ||
+        normalized == 'بنت') {
+      return 'Female';
+    }
+
+    return gender.trim();
+  }
+
+  /// Formats patient gender for UI display using AppLocalizations if provided,
+  /// or canonical Arabic/English fallback.
+  static String formatGenderForUi(String? gender, [AppLocalizations? l10n]) {
+    if (gender == null) return '-';
+    final normalized = gender.trim().toLowerCase();
+    if (normalized.isEmpty) return '-';
+
+    final isMale = normalized == 'male' ||
+        normalized == 'm' ||
+        normalized == 'ذكر' ||
+        normalized == 'ذكور' ||
+        normalized == 'ولد';
+    final isFemale = normalized == 'female' ||
+        normalized == 'f' ||
+        normalized == 'أنثى' ||
+        normalized == 'انثى' ||
+        normalized == 'اناث' ||
+        normalized == 'بنت';
+
+    if (l10n != null) {
+      if (isMale) return l10n.male;
+      if (isFemale) return l10n.female;
+      return gender.trim();
+    }
+
+    // Default Arabic fallback when no l10n is available
+    if (isMale) return 'ذكر';
+    if (isFemale) return 'أنثى';
+    return gender.trim();
   }
 }
 

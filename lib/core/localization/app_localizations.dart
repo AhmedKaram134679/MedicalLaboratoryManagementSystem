@@ -224,6 +224,18 @@ abstract class AppLocalizations {
   /// **'Gender'**
   String get gender;
 
+  /// No description provided for @male.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get male;
+
+  /// No description provided for @female.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get female;
+
   /// No description provided for @phone.
   ///
   /// In en, this message translates to:
@@ -619,6 +631,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All Doctors'**
   String get allDoctors;
+
+  /// No description provided for @all.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get all;
+
+  /// No description provided for @allTests.
+  ///
+  /// In en, this message translates to:
+  /// **'All Tests'**
+  String get allTests;
+
+  /// No description provided for @reportType.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Type'**
+  String get reportType;
+
+  /// No description provided for @reportStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Report / Test Status'**
+  String get reportStatus;
+
+  /// No description provided for @ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get ready;
+
+  /// No description provided for @rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get rejected;
+
+  /// No description provided for @filterResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter Results and Analytics'**
+  String get filterResults;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Filters'**
+  String get resetFilters;
+
+  /// No description provided for @financial.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial'**
+  String get financial;
+
+  /// No description provided for @tests.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests'**
+  String get tests;
+
+  /// No description provided for @daily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get daily;
+
+  /// No description provided for @monthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get monthly;
+
+  /// No description provided for @startDateAfterEndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date cannot be after end date'**
+  String get startDateAfterEndDate;
+
+  /// No description provided for @endDateBeforeStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'End date cannot be before start date'**
+  String get endDateBeforeStartDate;
+
+  /// No description provided for @createReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Report'**
+  String get createReport;
+
+  /// No description provided for @reportsAndAnalytics.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports & Analytics'**
+  String get reportsAndAnalytics;
+
+  /// No description provided for @noDataForPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No data available for this period'**
+  String get noDataForPeriod;
+
+  /// No description provided for @noData.
+  ///
+  /// In en, this message translates to:
+  /// **'No data available'**
+  String get noData;
+
+  /// No description provided for @saveCurrentReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Current Report'**
+  String get saveCurrentReport;
+
+  /// No description provided for @editReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Report'**
+  String get editReport;
+
+  /// No description provided for @reportSavedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Report saved successfully'**
+  String get reportSavedSuccess;
+
+  /// No description provided for @reportUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Report updated successfully'**
+  String get reportUpdatedSuccess;
+
+  /// No description provided for @confirmDeleteReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to permanently delete this report?'**
+  String get confirmDeleteReport;
+
+  /// No description provided for @reportDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Report deleted successfully'**
+  String get reportDeletedSuccess;
+
+  /// No description provided for @checkingConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking connection...'**
+  String get checkingConnection;
+
+  /// No description provided for @creatingLocalBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating local backup...'**
+  String get creatingLocalBackup;
+
+  /// No description provided for @uploadingToDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading to Google Drive...'**
+  String get uploadingToDrive;
+
+  /// No description provided for @backupCompletedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup completed successfully.'**
+  String get backupCompletedSuccessfully;
+
+  /// No description provided for @databaseUpgradeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Database Upgrade Required'**
+  String get databaseUpgradeRequired;
+
+  /// No description provided for @databaseUpgradePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer application version requires upgrading the database schema from v{oldVersion} to v{newVersion}.\nAn automatic backup will be created before proceeding.\n\nDo you want to proceed and upgrade the database now?'**
+  String databaseUpgradePrompt(int oldVersion, int newVersion);
+
+  /// No description provided for @databaseUpgradeCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Database upgrade cancelled by user.'**
+  String get databaseUpgradeCancelled;
+
+  /// No description provided for @systemSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'System Settings'**
+  String get systemSettings;
+
+  /// No description provided for @reportCustomization.
+  ///
+  /// In en, this message translates to:
+  /// **'Report Customization'**
+  String get reportCustomization;
+
+  /// No description provided for @preprintedLetterhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Pre-Printed Letterhead'**
+  String get preprintedLetterhead;
+
+  /// No description provided for @items.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String items(int count);
+
+  /// No description provided for @physicalExamination.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical examination:'**
+  String get physicalExamination;
+
+  /// No description provided for @chemicalExamination.
+  ///
+  /// In en, this message translates to:
+  /// **'Chemical examination:'**
+  String get chemicalExamination;
+
+  /// No description provided for @microscopicExamination.
+  ///
+  /// In en, this message translates to:
+  /// **'Microscopic examination:'**
+  String get microscopicExamination;
+
+  /// No description provided for @volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volume;
+
+  /// No description provided for @aspect.
+  ///
+  /// In en, this message translates to:
+  /// **'Aspect'**
+  String get aspect;
+
+  /// No description provided for @color.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get color;
+
+  /// No description provided for @deposit.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit'**
+  String get deposit;
+
+  /// No description provided for @reactionPh.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaction ( PH )'**
+  String get reactionPh;
+
+  /// No description provided for @spGr.
+  ///
+  /// In en, this message translates to:
+  /// **'Sp.Gr'**
+  String get spGr;
+
+  /// No description provided for @albumin.
+  ///
+  /// In en, this message translates to:
+  /// **'Albumin'**
+  String get albumin;
+
+  /// No description provided for @glucose.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose'**
+  String get glucose;
+
+  /// No description provided for @ketone.
+  ///
+  /// In en, this message translates to:
+  /// **'ketone'**
+  String get ketone;
+
+  /// No description provided for @bilirubin.
+  ///
+  /// In en, this message translates to:
+  /// **'Bilirubin'**
+  String get bilirubin;
+
+  /// No description provided for @urobilinogen.
+  ///
+  /// In en, this message translates to:
+  /// **'Urobilinogen'**
+  String get urobilinogen;
+
+  /// No description provided for @nitrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Nitrite'**
+  String get nitrite;
+
+  /// No description provided for @blood.
+  ///
+  /// In en, this message translates to:
+  /// **'Blood'**
+  String get blood;
+
+  /// No description provided for @leucocytes.
+  ///
+  /// In en, this message translates to:
+  /// **'Leucocytes'**
+  String get leucocytes;
+
+  /// No description provided for @pusCells.
+  ///
+  /// In en, this message translates to:
+  /// **'Pus cells'**
+  String get pusCells;
+
+  /// No description provided for @rbcs.
+  ///
+  /// In en, this message translates to:
+  /// **'RBCs'**
+  String get rbcs;
+
+  /// No description provided for @epithelialCells.
+  ///
+  /// In en, this message translates to:
+  /// **'Epithelial Cells'**
+  String get epithelialCells;
+
+  /// No description provided for @crystals.
+  ///
+  /// In en, this message translates to:
+  /// **'Crystals'**
+  String get crystals;
+
+  /// No description provided for @castes.
+  ///
+  /// In en, this message translates to:
+  /// **'Casts'**
+  String get castes;
+
+  /// No description provided for @amorphous.
+  ///
+  /// In en, this message translates to:
+  /// **'Amorphous'**
+  String get amorphous;
+
+  /// No description provided for @ova.
+  ///
+  /// In en, this message translates to:
+  /// **'Ova'**
+  String get ova;
+
+  /// No description provided for @other.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get other;
+
+  /// No description provided for @testLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get testLabel;
+
+  /// No description provided for @resultLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get resultLabel;
+
+  /// No description provided for @referenceRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference Range'**
+  String get referenceRangeLabel;
+
+  /// No description provided for @chemical.
+  ///
+  /// In en, this message translates to:
+  /// **'Chemical'**
+  String get chemical;
+
+  /// No description provided for @tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get tool;
+
+  /// No description provided for @consumable.
+  ///
+  /// In en, this message translates to:
+  /// **'Consumable'**
+  String get consumable;
+
+  /// No description provided for @piece.
+  ///
+  /// In en, this message translates to:
+  /// **'Piece'**
+  String get piece;
+
+  /// No description provided for @box.
+  ///
+  /// In en, this message translates to:
+  /// **'Box'**
+  String get box;
+
+  /// No description provided for @liter.
+  ///
+  /// In en, this message translates to:
+  /// **'Liter'**
+  String get liter;
+
+  /// No description provided for @ml.
+  ///
+  /// In en, this message translates to:
+  /// **'ml'**
+  String get ml;
+
+  /// No description provided for @gram.
+  ///
+  /// In en, this message translates to:
+  /// **'Gram'**
+  String get gram;
 }
 
 class _AppLocalizationsDelegate

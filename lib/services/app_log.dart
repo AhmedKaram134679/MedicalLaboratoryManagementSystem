@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -17,6 +18,9 @@ class AppLog {
 
   /// Maximum rotation files (app.log, app.log.1, app.log.2).
   static const int maxBackupFiles = 3;
+
+  /// Maximum queue capacity for pending log writes to prevent unbounded memory growth.
+  static const int maxPendingQueueCapacity = 1000;
 
   /// Base log filename.
   static const String logFileName = 'app.log';
@@ -105,6 +109,11 @@ class AppLog {
     }
     buffer.writeln();
 
+    // Impose max capacity bound on _pendingWriteQueue to prevent memory exhaustion
+    if (_pendingWriteQueue.length >= maxPendingQueueCapacity) {
+      _pendingWriteQueue.removeAt(0); // Drop oldest unpersisted entry
+    }
+
     _pendingWriteQueue.add(buffer.toString());
     _processWriteQueue();
   }
@@ -132,7 +141,7 @@ class AppLog {
   static Future<void> _appendToFile(String entry) async {
     try {
       final file = await _getCurrentLogFile();
-      final entryBytes = entry.length; // Approximate byte size for utf-8 ASCII/Arabic
+      final entryBytes = utf8.encode(entry).length; // Exact byte size for UTF-8 encoded text
 
       if (await file.exists()) {
         final currentLength = await file.length();
