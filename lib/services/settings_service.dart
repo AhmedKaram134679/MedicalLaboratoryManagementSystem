@@ -4,6 +4,9 @@ import 'database_service.dart';
 class SettingsService {
   final DatabaseService _dbService = DatabaseService();
 
+  // Unified canonical default fallback values
+  static const String defaultLabName = 'Medical Laboratory';
+
   // Unified canonical setting keys
   static const String keyLabName = 'lab_name';
   static const String keyLabPhone = 'lab_phone';
@@ -50,11 +53,11 @@ class SettingsService {
 
   // Report Customization
   /// Determines whether laboratory branding information (name, address, phone, logo)
-  /// should be included in generated reports. Defaults to `true` when unset, unconfigured,
-  /// or when any string value other than explicit `'false'` is stored.
+  /// should be included in generated reports. Defaults to `false` when unset, unconfigured,
+  /// or when any string value other than explicit `'true'` is stored.
   Future<bool> getReportIncludeInfo() async {
     final val = await getSetting(keyReportIncludeInfo);
-    return val != 'false'; // default to true
+    return val == 'true'; // default to false
   }
 
   Future<String> getReportPosLabName() async =>

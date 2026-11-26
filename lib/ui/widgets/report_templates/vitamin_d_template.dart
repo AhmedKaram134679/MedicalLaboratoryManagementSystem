@@ -4,8 +4,10 @@ import 'package:lab_managment_system/utils/clinical_utils.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
+import '../../../services/settings_service.dart';
 import '../../../utils/arabic_utils.dart';
 import '../../../services/app_log.dart';
+import 'lab_report_scope.dart';
 
 class VitaminDTemplate {
   final PatientModel patient;
@@ -37,30 +39,32 @@ class VitaminDTemplate {
   // --- UI Rendering (Flutter) ---
 
   Widget buildUI(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      color: Theme.of(context).cardColor,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildUIHeader(),
-            const SizedBox(height: 20),
-            _buildUIPatientInfo(context),
-            const SizedBox(height: 15),
-            _buildUITitle(context),
-            const SizedBox(height: 20),
-            _buildUITable(context),
-            const SizedBox(height: 40),
-            _buildUISignature(),
-          ],
+    return LabReportScope(
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        color: Colors.white,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildUIHeader(),
+              const SizedBox(height: 20),
+              _buildUIPatientInfo(context),
+              const SizedBox(height: 15),
+              _buildUITitle(context),
+              const SizedBox(height: 20),
+              _buildUITable(context),
+              const SizedBox(height: 40),
+              _buildUISignature(),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildUIHeader() {
-    final bool includeInfo = labSettings['includeLabInfo'] ?? true;
+    final bool includeInfo = labSettings['includeLabInfo'] ?? false;
     if (!includeInfo) return const SizedBox(height: 80);
 
     final logoPath = labSettings['labLogo'] as String?;
@@ -72,7 +76,7 @@ class VitaminDTemplate {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              labSettings['labName'] ?? 'Laboratory Name',
+              labSettings['labName'] ?? SettingsService.defaultLabName,
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -101,7 +105,7 @@ class VitaminDTemplate {
   }
 
   Widget _buildUIPatientInfo(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     final ageText = (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-';
     return Container(
       decoration: BoxDecoration(border: Border.all(color: borderColor)),
@@ -120,7 +124,7 @@ class VitaminDTemplate {
             children: [
               _uiInfoItem('Mobile:', patient.phone ?? '', flex: 3),
               const SizedBox(width: 20),
-              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForUi(patient.gender), flex: 2),
+              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForPdf(patient.gender), flex: 2),
             ],
           ),
           const SizedBox(height: 6),
@@ -163,7 +167,7 @@ class VitaminDTemplate {
   }
 
   Widget _buildUITitle(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
@@ -189,7 +193,7 @@ class VitaminDTemplate {
         : results.map((r) => _buildUIRow(context, r)).toList();
 
     return Table(
-      border: TableBorder.all(color: Theme.of(context).dividerColor),
+      border: TableBorder.all(color: LabReportScope.dividerColor),
       columnWidths: const {
         0: FlexColumnWidth(2.5),
         1: FlexColumnWidth(1.5),
@@ -197,9 +201,9 @@ class VitaminDTemplate {
         3: FlexColumnWidth(2.5),
       },
       children: [
-        TableRow(
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)),
-          children: const [
+        const TableRow(
+          decoration: BoxDecoration(color: LabReportScope.tableHeaderColor),
+          children: [
             Padding(
               padding: EdgeInsets.all(8),
               child: Text(
@@ -308,12 +312,12 @@ class VitaminDTemplate {
   }
 
   TextStyle _getResultStyle(BuildContext context, String value, dynamic minStr, dynamic maxStr) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    if (value.isEmpty) return TextStyle(color: onSurface);
+    const onSurface = LabReportScope.textColor;
+    if (value.isEmpty) return const TextStyle(color: onSurface);
 
     final double? val = double.tryParse(value);
     if (val == null) {
-      return TextStyle(
+      return const TextStyle(
         color: onSurface,
         fontWeight: FontWeight.bold,
       ); // Bold for text mismatch
@@ -332,7 +336,7 @@ class VitaminDTemplate {
       return const TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
     }
 
-    return TextStyle(color: onSurface, fontWeight: FontWeight.normal);
+    return const TextStyle(color: onSurface, fontWeight: FontWeight.normal);
   }
 
   Widget _buildUISignature() {
@@ -399,7 +403,7 @@ class VitaminDTemplate {
         labSettings['use_preprinted_letterhead'] == 'true';
     if (usePreprinted) return pw.SizedBox.shrink();
 
-    final bool includeInfo = labSettings['includeLabInfo'] ?? true;
+    final bool includeInfo = labSettings['includeLabInfo'] ?? false;
     if (!includeInfo) return pw.SizedBox(height: 80);
 
     final logoPath = labSettings['labLogo'] as String?;
@@ -424,7 +428,7 @@ class VitaminDTemplate {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              ClinicalUtils.normalizePdfText(labSettings['labName'] ?? 'Laboratory Name'),
+              ClinicalUtils.normalizePdfText(labSettings['labName'] ?? SettingsService.defaultLabName),
               style: pw.TextStyle(
                 fontSize: 20,
                 fontWeight: pw.FontWeight.bold,
@@ -652,7 +656,9 @@ class VitaminDTemplate {
           alignment: pw.Alignment.center,
           padding: const pw.EdgeInsets.all(8),
           child: pw.Text(
-            r['unit'] ?? (isStandardVitD ? 'ng / ml' : ''),
+            ClinicalUtils.sanitizePdfText(
+              (r['unit'] ?? (isStandardVitD ? 'ng / ml' : '')).toString(),
+            ),
             style: pw.TextStyle(font: regular, fontSize: 11),
           ),
         ),

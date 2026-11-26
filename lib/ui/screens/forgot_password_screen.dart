@@ -27,9 +27,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (_lastLocalSubmitTime != null &&
         DateTime.now().difference(_lastLocalSubmitTime!).inSeconds < 15) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى الانتظار بضع ثوانٍ قبل محاولة إرسال طلب جديد.'),
-          backgroundColor: Colors.orange,
+        SnackBar(
+          content: const Text('يرجى الانتظار بضع ثوانٍ قبل محاولة إرسال طلب جديد.'),
+          backgroundColor: Theme.of(context).colorScheme.tertiary,
         ),
       );
       return;
@@ -69,7 +69,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             children: [
               Icon(
                 e.hasPendingRequest ? Icons.info_outline : Icons.hourglass_top,
-                color: Colors.orange.shade800,
+                color: Theme.of(context).colorScheme.tertiary,
               ),
               const SizedBox(width: 8),
               Text(e.hasPendingRequest ? 'طلب استعادة معلق' : 'تجاوز حد الطلبات'),
@@ -88,9 +88,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
       AppLog.error('ForgotPasswordScreen Error: $e');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر إرسال الطلب في الوقت الحالي. يرجى المحاولة لاحقاً.'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('تعذر إرسال الطلب في الوقت الحالي. يرجى المحاولة لاحقاً.'),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     } finally {
@@ -142,7 +142,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary)
                       : const Text('إرسال الطلب'),
                 ),
                 const SizedBox(height: 16),

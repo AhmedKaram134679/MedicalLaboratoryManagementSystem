@@ -287,48 +287,37 @@ class PatientService {
     );
   }
 
-  /// Verifies caller identity and role against SQLite database.
-  /// Throws [SecurityException] if caller ID or username conflicts with database records.
+  /// Verifies caller identity and role strictly via the authenticated session user ID
+  /// (or explicit [userId] when no session is active) against SQLite `users`.
+  /// Does not trust or compare declared username/full-name strings.
+  /// Throws [SecurityException] if the session/caller ID conflicts or does not exist in DB.
   Future<Map<String, dynamic>?> _verifyCaller({
     int? userId,
-    String? username,
     bool requireExists = false,
   }) async {
+    final sessionUserId = UserService.activeSessionUserId;
+
+    if (sessionUserId != null && userId != null && userId != sessionUserId) {
+      throw SecurityException(
+        'تعارض أمني: معرف المستخدم المتصل ($userId) لا يتطابق مع الجلسة النشطة ($sessionUserId).',
+      );
+    }
+
+    final effectiveUserId = sessionUserId ?? userId;
+    if (effectiveUserId == null) {
+      if (requireExists) {
+        throw const SecurityException('يجب توفر جلسة مستخدم مصادق عليها لتنفيذ هذه العملية.');
+      }
+      return null;
+    }
+
     final db = await _dbService.database;
-    Map<String, dynamic>? userRow;
-
-    if (userId != null) {
-      final rows = await db.query('users', where: 'id = ?', whereArgs: [userId]);
-      if (rows.isNotEmpty) {
-        userRow = rows.first;
-      } else if (requireExists) {
-        throw SecurityException('معرف المستخدم المتصل ($userId) غير موجود في قاعدة البيانات.');
-      }
+    final rows = await db.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
+    if (rows.isEmpty) {
+      throw SecurityException('معرف المستخدم المتصل ($effectiveUserId) غير موجود في قاعدة البيانات.');
     }
 
-    if (username != null && username.trim().isNotEmpty && username.trim().toLowerCase() != 'system') {
-      final cleanName = username.trim().toLowerCase();
-      if (userRow != null) {
-        final dbUsername = (userRow['username'] as String?)?.toLowerCase().trim();
-        final dbFullName = (userRow['full_name'] as String?)?.toLowerCase().trim();
-        if (dbUsername != cleanName && dbFullName != cleanName) {
-          throw SecurityException('تعارض أمني: معرف المستخدم ($userId) لا يتطابق مع الاسم المقدم ("$username").');
-        }
-      } else {
-        final rows = await db.query(
-          'users',
-          where: 'LOWER(username) = ? OR LOWER(full_name) = ?',
-          whereArgs: [cleanName, cleanName],
-        );
-        if (rows.isNotEmpty) {
-          userRow = rows.first;
-        } else if (requireExists) {
-          throw SecurityException('المستخدم المتصل ("$username") غير مسجل في قاعدة البيانات.');
-        }
-      }
-    }
-
-    return userRow;
+    return rows.first;
   }
 
   Future<void> saveTestResults(
@@ -341,7 +330,6 @@ class PatientService {
   }) async {
     final caller = await _verifyCaller(
       userId: userId,
-      username: userName,
       requireExists: userId != null,
     );
     final verifiedUserName = caller?['username'] as String? ?? userName ?? 'System';
@@ -464,7 +452,6 @@ class PatientService {
   }) async {
     final caller = await _verifyCaller(
       userId: userId,
-      username: userName,
       requireExists: userId != null,
     );
 
@@ -659,7 +646,6 @@ class PatientService {
   }) async {
     final caller = await _verifyCaller(
       userId: userId,
-      username: userName,
       requireExists: userId != null,
     );
 

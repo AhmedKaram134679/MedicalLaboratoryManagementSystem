@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'audit_service.dart';
 import 'settings_service.dart';
+import '../utils/service_localization.dart';
 import 'app_log.dart';
 
 class GoogleDriveService {
@@ -91,12 +92,24 @@ class GoogleDriveService {
       final detail = e is Error ? e.toString().split('\n').first : '$e';
       AppLog.error('[$errKeyRead] Failed to read encryption master key from secure storage: $detail');
       throw VaultKeyPersistenceException(
-        'فشل في قراءة مفتاح التشفير الآمن من مخزن النظام المشفر.',
+        'Failed to read secure vault encryption key from system storage.',
         e,
+        ServiceErrorCode.gdriveKeyReadFailed,
       );
     }
 
-    if (storedHex != null && storedHex.length == 64) {
+    if (storedHex != null && storedHex.isNotEmpty) {
+      if (storedHex.length != 64 || !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(storedHex)) {
+        AppLog.error(
+          '[$errKeyRead] Vault master key is corrupted or has invalid format/length (${storedHex.length}). Refusing silent key regeneration; account re-linking required.',
+        );
+        throw const VaultKeyPersistenceException(
+          'Stored vault encryption key is corrupted or has invalid format/length.',
+          null,
+          ServiceErrorCode.gdriveKeyCorrupted,
+        );
+      }
+
       final bytes = <int>[];
       for (int i = 0; i < storedHex.length; i += 2) {
         bytes.add(int.parse(storedHex.substring(i, i + 2), radix: 16));
@@ -120,8 +133,9 @@ class GoogleDriveService {
       final detail = e is Error ? e.toString().split('\n').first : '$e';
       AppLog.error('[$errKeyWrite] Failed to persist encryption master key to secure storage: $detail');
       throw VaultKeyPersistenceException(
-        'فشل في حفظ مفتاح التشفير الآمن في مخزن النظام المشفر. تم إيقاف عمليات الخزنة المشفرة لضمان أمان البيانات.',
+        'Failed to persist secure vault encryption key to system storage.',
         e,
+        ServiceErrorCode.gdriveKeyWriteFailed,
       );
     }
 
@@ -153,7 +167,7 @@ class GoogleDriveService {
       final detail = e is Error ? e.toString().split('\n').first : '$e';
       AppLog.error('[$errEncrypt] Exception during credential encryption: $detail');
       throw VaultEncryptionException(
-        'فشل في تشفير بيانات الاعتماد في الخزنة الآمنة: $e',
+        'Failed to encrypt credentials in secure vault: $e',
         e,
       );
     }
@@ -241,7 +255,8 @@ class GoogleDriveService {
       if (input.startsWith('enc:') || input.startsWith('legacy_')) {
         AppLog.warning('[$errLegacyFormat] Encountered unreadable legacy 0xA5 XOR credentials in Google Drive vault. Re-authentication required.');
         AuditService().logAction(
-          action: 'تحذير: تم اكتشاف بيانات اعتماد مشفرة بالصيغة القديمة (Legacy XOR) في Google Drive وتتطلب إعادة تهيئة',
+          action: AuditActionCode.gdriveLegacyVaultDetected,
+          actionCode: AuditActionCode.gdriveLegacyVaultDetected,
           dataType: 'SecurityAudit',
         );
         throw const LegacyVaultTokenException();
@@ -250,7 +265,8 @@ class GoogleDriveService {
       // Unrecognized format
       AppLog.warning('[$errUnrecognizedFormat] Unrecognized credential encryption format in Google Drive vault.');
       AuditService().logAction(
-        action: 'تحذير أمني: صيغة تشفير غير معروفة في مخزن بيانات Google Drive',
+        action: AuditActionCode.gdriveUnknownFormat,
+        actionCode: AuditActionCode.gdriveUnknownFormat,
         dataType: 'SecurityAudit',
       );
       throw const InvalidVaultFormatException();
@@ -258,7 +274,8 @@ class GoogleDriveService {
       final detail = e.toString().split('\n').first;
       AppLog.warning('[$errTamperDetected] AES-GCM authentication failure in GoogleDriveService: Data tampering detected ($detail)');
       AuditService().logAction(
-        action: 'تحذير أمني: فشل التحقق من صحة بيانات Google Drive المشفرة بـ AES-GCM (اكتشاف تلاعب)',
+        action: AuditActionCode.gdriveAuthTagFailed,
+        actionCode: AuditActionCode.gdriveAuthTagFailed,
         dataType: 'SecurityAudit',
       );
       return null;
@@ -267,7 +284,9 @@ class GoogleDriveService {
       final detail = e is Error ? e.toString().split('\n').first : '$e';
       AppLog.error('[$errDecrypt] Credential decryption error: $detail');
       AuditService().logAction(
-        action: 'فشل فك تشفير بيانات اعتماد Google Drive: $detail',
+        action: AuditActionCode.gdriveDecryptFailed,
+        actionCode: AuditActionCode.gdriveDecryptFailed,
+        params: {'detail': detail},
         dataType: 'SecurityAudit',
       );
       return null;
@@ -407,7 +426,10 @@ class GoogleDriveService {
     final clientSecretStr = await _getSecureValue(_clientSecretKey);
 
     if (clientIdStr == null || clientSecretStr == null) {
-      throw Exception('يجب تهيئة معرف العميل (Client ID) والمفتاح السري أولاً.');
+      throw const GDriveServiceException(
+        ServiceErrorCode.gdriveMissingCredentials,
+        'Google Drive Client ID and Client Secret must be configured first.',
+      );
     }
 
     final clientId = ClientId(clientIdStr, clientSecretStr);
@@ -474,10 +496,20 @@ class GoogleDriveService {
     Function(double)? onProgress,
   }) async {
     final api = await getDriveApi();
-    if (api == null) throw Exception('Google Drive غير متصل أو لم تتم المصادقة بنجاح.');
+    if (api == null) {
+      throw const GDriveServiceException(
+        ServiceErrorCode.gdriveNotConnected,
+        'Google Drive is not connected or not authenticated.',
+      );
+    }
 
     final folderId = await getBackupFolderId();
-    if (folderId == null) throw Exception('لم يتم تحديد مجلد النسخ الاحتياطي في الإعدادات.');
+    if (folderId == null) {
+      throw const GDriveServiceException(
+        ServiceErrorCode.gdriveFolderNotSelected,
+        'Backup folder is not selected in settings.',
+      );
+    }
 
     final driveFile = drive.File()
       ..name = remoteName
@@ -527,7 +559,12 @@ class GoogleDriveService {
     Function(double)? onProgress,
   }) async {
     final api = await getDriveApi();
-    if (api == null) throw Exception('Google Drive غير متصل أو لم تتم المصادقة بنجاح.');
+    if (api == null) {
+      throw const GDriveServiceException(
+        ServiceErrorCode.gdriveNotConnected,
+        'Google Drive is not connected or not authenticated.',
+      );
+    }
 
     final driveFile =
         await api.files.get(
@@ -559,10 +596,21 @@ class GoogleDriveService {
   }
 }
 
+/// Structured exception for Google Drive configuration/connection errors.
+class GDriveServiceException implements Exception {
+  final String code;
+  final String message;
+  const GDriveServiceException(this.code, this.message);
+
+  @override
+  String toString() => message;
+}
+
 /// Base exception class for Google Drive secure vault failures
 abstract class GDriveVaultException implements Exception {
+  final String code;
   final String message;
-  const GDriveVaultException(this.message);
+  const GDriveVaultException(this.message, {required this.code});
 
   @override
   String toString() => message;
@@ -571,24 +619,25 @@ abstract class GDriveVaultException implements Exception {
 /// Thrown when legacy unencrypted or insecure XOR tokens are detected and require re-authentication
 class LegacyVaultTokenException extends GDriveVaultException {
   const LegacyVaultTokenException([
-    super.message = 'تم اكتشاف بيانات اعتماد مخزنة بالصيغة القديمة غير المتوافقة. يرجى إعادة تسجيل الدخول وربط حساب Google Drive من جديد لتحديث التشفير الآمن.',
-  ]);
+    super.message = 'Legacy incompatible vault credentials detected. Please relink your Google Drive account.',
+  ]) : super(code: ServiceErrorCode.gdriveLegacyVaultToken);
 }
 
 /// Thrown when vault credentials cannot be decrypted or are unrecognized
 class InvalidVaultFormatException extends GDriveVaultException {
   const InvalidVaultFormatException([
-    super.message = 'صيغة تشفير بيانات Google Drive غير معروفة أو تالفة. يرجى إعادة ضبط المصادقة في شاشة النسخ الاحتياطي.',
-  ]);
+    super.message = 'Unknown or corrupted Google Drive vault encryption format. Please reset authentication.',
+  ]) : super(code: ServiceErrorCode.gdriveInvalidVaultFormat);
 }
 
 /// Thrown when encryption key persistence or retrieval fails, halting vault operations
 class VaultKeyPersistenceException extends GDriveVaultException {
   final Object? cause;
   const VaultKeyPersistenceException([
-    super.message = 'فشل في حفظ أو استرجاع مفتاح التشفير الآمن من مخزن النظام المشفر. تم إيقاف عمليات الخزنة المشفرة لضمان أمان البيانات.',
+    super.message = 'Failed to persist or retrieve the secure vault encryption key.',
     this.cause,
-  ]);
+    String code = ServiceErrorCode.gdriveKeyWriteFailed,
+  ]) : super(code: code);
 
   @override
   String toString() => cause != null ? '$message (Cause: $cause)' : message;
@@ -598,9 +647,9 @@ class VaultKeyPersistenceException extends GDriveVaultException {
 class VaultEncryptionException extends GDriveVaultException {
   final Object? cause;
   const VaultEncryptionException([
-    super.message = 'فشل في تشفير بيانات الاعتماد في الخزنة الآمنة لـ Google Drive.',
+    super.message = 'Failed to encrypt Google Drive credentials in the secure vault.',
     this.cause,
-  ]);
+  ]) : super(code: ServiceErrorCode.gdriveEncryptionFailed);
 
   @override
   String toString() => cause != null ? '$message (Cause: $cause)' : message;

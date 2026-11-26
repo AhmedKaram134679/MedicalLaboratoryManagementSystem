@@ -41,12 +41,12 @@ class ReportCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: _getTypeColor(report.type).withValues(alpha: 0.1),
+                      color: _getTypeColor(context, report.type).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       _getTypeIcon(report.type),
-                      color: _getTypeColor(report.type),
+                      color: _getTypeColor(context, report.type),
                       size: 24,
                     ),
                   ),
@@ -71,7 +71,7 @@ class ReportCard extends StatelessWidget {
                           '#${report.id}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade600,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontFamily: 'Courier',
                           ),
                         ),
@@ -80,7 +80,7 @@ class ReportCard extends StatelessWidget {
                   ),
 
                   // Status Badge
-                  _buildStatusBadge(report.status, l10n),
+                  _buildStatusBadge(context, report.status, l10n),
                 ],
               ),
               const SizedBox(height: 16),
@@ -92,12 +92,14 @@ class ReportCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildMetaInfo(
+                    context,
                     Icons.calendar_today,
                     DateFormat('yyyy-MM-dd').format(report.generatedAt),
                   ),
-                  _buildMetaInfo(Icons.person_outline, report.generatedBy),
+                  _buildMetaInfo(context, Icons.person_outline, report.generatedBy),
                   if (report.itemCount > 0)
                     _buildMetaInfo(
+                      context,
                       Icons.list_alt,
                       l10n != null ? l10n.items(report.itemCount) : '${report.itemCount} عنصر',
                     ),
@@ -113,21 +115,21 @@ class ReportCard extends StatelessWidget {
                     if (onPrint != null)
                       IconButton(
                         icon: const Icon(Icons.print_outlined, size: 20),
-                        color: Colors.blueGrey,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         tooltip: l10n?.print ?? 'طباعة',
                         onPressed: onPrint,
                       ),
                     if (onEdit != null && report.status == ReportStatus.draft)
                       IconButton(
                         icon: const Icon(Icons.edit_outlined, size: 20),
-                        color: Colors.blue,
+                        color: Theme.of(context).colorScheme.primary,
                         tooltip: l10n?.edit ?? 'تعديل',
                         onPressed: onEdit,
                       ),
                     if (onDelete != null && report.status == ReportStatus.draft)
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 20),
-                        color: Colors.red,
+                        color: Theme.of(context).colorScheme.error,
                         tooltip: l10n?.delete ?? 'حذف',
                         onPressed: onDelete,
                       ),
@@ -141,24 +143,25 @@ class ReportCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusBadge(ReportStatus status, [AppLocalizations? l10n]) {
+  Widget _buildStatusBadge(BuildContext context, ReportStatus status, [AppLocalizations? l10n]) {
+    final colorScheme = Theme.of(context).colorScheme;
     Color color;
     String text;
     switch (status) {
       case ReportStatus.draft:
-        color = Colors.orange;
+        color = colorScheme.tertiary;
         text = l10n?.draft ?? 'مسودة';
         break;
       case ReportStatus.ready:
-        color = Colors.blue;
+        color = colorScheme.primary;
         text = l10n?.ready ?? 'جاهز';
         break;
       case ReportStatus.approved:
-        color = Colors.green;
+        color = colorScheme.secondary;
         text = l10n?.approved ?? 'معتمد';
         break;
       case ReportStatus.rejected:
-        color = Colors.red;
+        color = colorScheme.error;
         text = l10n?.rejected ?? 'مرفوض';
         break;
     }
@@ -181,32 +184,34 @@ class ReportCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMetaInfo(IconData icon, String text) {
+  Widget _buildMetaInfo(BuildContext context, IconData icon, String text) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Row(
       children: [
-        Icon(icon, size: 14, color: Colors.grey),
+        Icon(icon, size: 14, color: muted),
         const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(text, style: TextStyle(fontSize: 12, color: muted)),
       ],
     );
   }
 
-  Color _getTypeColor(ReportType type) {
+  Color _getTypeColor(BuildContext context, ReportType type) {
+    final colorScheme = Theme.of(context).colorScheme;
     switch (type) {
       case ReportType.inventory:
-        return Colors.orange;
+        return colorScheme.tertiary;
       case ReportType.financial:
-        return Colors.green;
+        return colorScheme.secondary;
       case ReportType.tests:
-        return Colors.blue;
+        return colorScheme.primary;
       case ReportType.daily:
-        return Colors.purple;
+        return colorScheme.primary;
       case ReportType.monthly:
-        return Colors.indigo;
+        return colorScheme.secondary;
       case ReportType.custom:
-        return Colors.teal;
+        return colorScheme.tertiary;
       default:
-        return Colors.grey;
+        return colorScheme.onSurfaceVariant;
     }
   }
 

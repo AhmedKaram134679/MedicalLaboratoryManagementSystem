@@ -18,7 +18,12 @@ import '../../models/test_metadata_model.dart';
 import '../../models/audit_log_model.dart';
 import '../../models/user_model.dart';
 import '../../utils/clinical_utils.dart';
+import '../../utils/service_localization.dart';
 import '../../utils/arabic_utils.dart';
+
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -82,6 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   late Future<List<DoctorModel>> _doctorsFuture;
   late Future<List<UserModel>> _usersFuture;
   late Future<Set<String>> _lockedUsersFuture;
+  late Future<List<dynamic>> _usersAndLocksFuture;
   late Future<Map<String, dynamic>> _labInfoFuture;
   late Future<List<AuditLogModel>> _auditLogsFuture;
   final _auditSearchController = TextEditingController();
@@ -104,10 +110,15 @@ class _SettingsScreenState extends State<SettingsScreen>
   void _refreshFutures() {
     _testsFuture = TestService().getAllTestsIncludingInactive();
     _doctorsFuture = DoctorService().getAllDoctors();
-    _usersFuture = UserService().getAllUsers();
-    _lockedUsersFuture = UserService.getLockedUsernames();
+    _refreshUsersFuture();
     _labInfoFuture = SettingsService().getLabProfile();
     _refreshAuditLogs();
+  }
+
+  void _refreshUsersFuture() {
+    _usersFuture = UserService().getAllUsers();
+    _lockedUsersFuture = UserService.getLockedUsernames();
+    _usersAndLocksFuture = Future.wait([_usersFuture, _lockedUsersFuture]);
   }
 
   void _refreshAuditLogs() {
@@ -161,11 +172,11 @@ class _SettingsScreenState extends State<SettingsScreen>
     final isAdmin = Provider.of<AppProvider>(context).isAdmin;
 
     final tabs = <Widget>[
-      const Tab(icon: Icon(Icons.science), text: 'التحاليل'),
-      const Tab(icon: Icon(Icons.person_pin), text: 'الأطباء'),
-      if (isAdmin) const Tab(icon: Icon(Icons.group), text: 'المستخدمين'),
-      const Tab(icon: Icon(Icons.business), text: 'بيانات المعمل'),
-      if (isAdmin) const Tab(icon: Icon(Icons.history), text: 'سجل العمليات'),
+      Tab(icon: const Icon(Icons.science), text: _l10n(context).testsTab),
+      Tab(icon: const Icon(Icons.person_pin), text: _l10n(context).doctorsTab),
+      if (isAdmin) Tab(icon: const Icon(Icons.group), text: _l10n(context).usersTab),
+      Tab(icon: const Icon(Icons.business), text: _l10n(context).labInfoTab),
+      if (isAdmin) Tab(icon: const Icon(Icons.history), text: _l10n(context).auditLogsTab),
     ];
 
     final views = <Widget>[
@@ -208,14 +219,14 @@ class _SettingsScreenState extends State<SettingsScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'قائمة التحاليل المتاحة',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              Text(
+                _l10n(context).availableTestsList,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               ElevatedButton.icon(
                 onPressed: () => _showAddEditTestDialog(),
                 icon: const Icon(Icons.add),
-                label: const Text('إضافة تحليل جديد'),
+                label: Text(_l10n(context).addNewTest),
               ),
             ],
           ),
@@ -229,11 +240,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('تعذر تحميل قائمة التحاليل، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_l10n(context).errorLoadingTestsList, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return const Center(child: Text('لا توجد تحاليل مسجلة حالياً'));
+                  return Center(child: Text(_l10n(context).noTestsRegistered));
                 }
                 final tests = snapshot.data!;
                 return ListView.builder(
@@ -247,22 +258,22 @@ class _SettingsScreenState extends State<SettingsScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (test.isActive == 0)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 8.0),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8.0),
                               child: Chip(
                                 label: Text(
-                                  'غير نشط',
+                                  _l10n(context).inactiveBadge,
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: Colors.white,
+                                    color: Theme.of(context).colorScheme.onPrimary,
                                   ),
                                 ),
-                                backgroundColor: Colors.orange,
+                                backgroundColor: Theme.of(context).colorScheme.tertiary,
                               ),
                             ),
                           IconButton(
-                            icon: const Icon(Icons.list_alt, color: Colors.teal),
-                            tooltip: 'تعديل عناصر التحليل (Test Fields)',
+                            icon: Icon(Icons.list_alt, color: Theme.of(context).colorScheme.secondary),
+                            tooltip: _l10n(context).editTestFieldsTooltip,
                             onPressed: () => _showManageTestFieldsDialog(test),
                           ),
                           IconButton(
@@ -270,7 +281,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                             onPressed: () => _showAddEditTestDialog(test: test),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
+                            icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
                             onPressed: () => _confirmDeleteTest(test),
                           ),
                         ],
@@ -295,14 +306,14 @@ class _SettingsScreenState extends State<SettingsScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'قائمة الأطباء المحولين',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              Text(
+                _l10n(context).referringDoctorsList,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               ElevatedButton.icon(
                 onPressed: () => _showAddEditDoctorDialog(),
                 icon: const Icon(Icons.add),
-                label: const Text('إضافة طبيب جديد'),
+                label: Text(_l10n(context).addNewDoctor),
               ),
             ],
           ),
@@ -316,11 +327,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('تعذر تحميل بيانات الأطباء، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_l10n(context).errorLoadingDoctors, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return const Center(child: Text('لا يوجد أطباء مسجلون حالياً'));
+                  return Center(child: Text(_l10n(context).noDoctorsRegistered));
                 }
                 final doctors = snapshot.data!;
                 return ListView.builder(
@@ -338,7 +349,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                 _showAddEditDoctorDialog(doctor: doctor),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
+                            icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
                             onPressed: () => _confirmDeleteDoctor(doctor),
                           ),
                         ],
@@ -363,32 +374,32 @@ class _SettingsScreenState extends State<SettingsScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'إدارة المستخدمين',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              Text(
+                _l10n(context).usersManagementTitle,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               ElevatedButton.icon(
                 onPressed: () => _showAddEditUserDialog(),
                 icon: const Icon(Icons.person_add),
-                label: const Text('إضافة مستخدم جديد'),
+                label: Text(_l10n(context).addNewUser),
               ),
             ],
           ),
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<List<dynamic>>(
-              future: Future.wait([_usersFuture, _lockedUsersFuture]),
+              future: _usersAndLocksFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('تعذر تحميل قائمة المستخدمين، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_l10n(context).errorLoadingUsersList, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData || (snapshot.data![0] as List<UserModel>).isEmpty) {
-                  return const Center(child: Text('لا يوجد مستخدمون مسجلون حالياً'));
+                  return Center(child: Text(_l10n(context).noUsersRegistered));
                 }
                 final users = snapshot.data![0] as List<UserModel>;
                 final lockedUsernames = snapshot.data![1] as Set<String>;
@@ -400,12 +411,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                     final isLocked = lockedUsernames.contains(user.username.toLowerCase().trim());
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: isLocked ? Colors.orange.shade100 : null,
+                        backgroundColor: isLocked ? Theme.of(context).colorScheme.tertiaryContainer : null,
                         child: Icon(
                           isLocked
                               ? Icons.lock
                               : (user.role == 'admin' ? Icons.security : Icons.person),
-                          color: isLocked ? Colors.orange.shade900 : null,
+                          color: isLocked ? Theme.of(context).colorScheme.onTertiaryContainer : null,
                         ),
                       ),
                       title: Row(
@@ -421,20 +432,20 @@ class _SettingsScreenState extends State<SettingsScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: Colors.orange.shade100,
-                                border: Border.all(color: Colors.orange.shade800),
+                                color: Theme.of(context).colorScheme.tertiaryContainer,
+                                border: Border.all(color: Theme.of(context).colorScheme.tertiary),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.lock_clock, size: 13, color: Colors.orange.shade900),
+                                  Icon(Icons.lock_clock, size: 13, color: Theme.of(context).colorScheme.onTertiaryContainer),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'مقفل مؤقتاً',
+                                    _l10n(context).temporarilyLockedBadge,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: Colors.orange.shade900,
+                                      color: Theme.of(context).colorScheme.onTertiaryContainer,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -452,8 +463,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                         children: [
                           if (isLocked)
                             IconButton(
-                              icon: const Icon(Icons.lock_open, color: Colors.orange),
-                              tooltip: 'إلغاء قفل الحساب',
+                              icon: Icon(Icons.lock_open, color: Theme.of(context).colorScheme.tertiary),
+                              tooltip: _l10n(context).unlockAccount,
                               onPressed: () => _confirmUnlockUser(user),
                             ),
                           IconButton(
@@ -467,8 +478,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                               final isRootAdmin = user.username.toLowerCase() == 'admin';
                               if (isCurrentUser || isRootAdmin) return const SizedBox.shrink();
                               return IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
-                                tooltip: 'حذف المستخدم',
+                                icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
+                                tooltip: _l10n(context).deleteUserTooltip,
                                 onPressed: () => _confirmDeleteUser(user),
                               );
                             },
@@ -498,7 +509,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           if (snapshot.hasError) {
             return Center(
               child: Text(
-                'تعذر تحميل بيانات المعمل، يرجى المحاولة لاحقاً',
+                _l10n(context).errorLoadingLabInfo,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             );
@@ -513,7 +524,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           }
           final logoPath = snapshot.data?[SettingsService.keyLabLogoPath] ?? snapshot.data?['logo'];
 
-          bool includeInfo = snapshot.data?[SettingsService.keyReportIncludeInfo] ?? snapshot.data?['include_info'] ?? true;
+          bool includeInfo = snapshot.data?[SettingsService.keyReportIncludeInfo] ?? snapshot.data?['include_info'] ?? false;
           bool usePreprintedLetterhead = snapshot.data?[SettingsService.keyUsePreprintedLetterhead] ?? false;
           String posName = snapshot.data?[SettingsService.keyReportPosLabName] ?? snapshot.data?['pos_name'] ?? 'top_right';
           String posAddress = snapshot.data?[SettingsService.keyReportPosLabAddress] ?? snapshot.data?['pos_address'] ?? 'top_center';
@@ -527,9 +538,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'بيانات المعمل الأساسية',
-                      style: TextStyle(
+                    Text(
+                      _l10n(context).basicLabInfo,
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
@@ -537,35 +548,35 @@ class _SettingsScreenState extends State<SettingsScreen>
                     const SizedBox(height: 24),
                     TextField(
                       controller: _labNameController,
-                      decoration: const InputDecoration(
-                        labelText: 'اسم المعمل',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.business),
+                      decoration: InputDecoration(
+                        labelText: _l10n(context).labNameLabel,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.business),
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _labPhoneController,
-                      decoration: const InputDecoration(
-                        labelText: 'رقم الهاتف',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.phone),
+                      decoration: InputDecoration(
+                        labelText: _l10n(context).phoneNumber,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.phone),
                       ),
                       keyboardType: TextInputType.phone,
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _labAddressController,
-                      decoration: const InputDecoration(
-                        labelText: 'العنوان',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.location_on),
+                      decoration: InputDecoration(
+                        labelText: _l10n(context).address,
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.location_on),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'شعار المعمل (Logo)',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    Text(
+                      _l10n(context).labLogoLabel,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -596,7 +607,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ElevatedButton.icon(
                           onPressed: () => _pickImage('lab_logo_path'),
                           icon: const Icon(Icons.upload),
-                          label: const Text('اختيار شعار'),
+                          label: Text(_l10n(context).selectLogo),
                         ),
                       ],
                     ),
@@ -609,9 +620,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                     ),
                     SwitchListTile(
-                      title: const Text('تضمين بيانات المعمل في التقرير'),
-                      subtitle: const Text(
-                        'عند التفعيل، سيتم طباعة الاسم والشعار والهاتف في التقرير. عند التعطيل، يترك المكان فارغاً للورق المطبوع مسبقاً.',
+                      title: Text(_l10n(context).includeLabInfoInReport),
+                      subtitle: Text(
+                        _l10n(context).includeLabInfoSubtitle,
                       ),
                       value: includeInfo,
                       onChanged: (val) {
@@ -620,8 +631,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                     SwitchListTile(
                       title: Text(l10n?.preprintedLetterhead ?? 'استخدام ورق ترويسة مطبوع مسبقاً'),
-                      subtitle: const Text(
-                        'عند التفعيل، يترك هامش علوي مقداره 5 سم (141.7 pt) لكليشة الورق وتُحجب الترويسة المضمنة تلقائياً.',
+                      subtitle: Text(
+                        _l10n(context).preprintedLetterheadSubtitle,
                       ),
                       value: usePreprintedLetterhead,
                       onChanged: (val) {
@@ -675,15 +686,15 @@ class _SettingsScreenState extends State<SettingsScreen>
                         _refreshFutures();
                         setState(() {});
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('تم حفظ الإعدادات بنجاح'),
+                          SnackBar(
+                            content: Text(_l10n(context).settingsSavedSuccess),
                           ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size(200, 50),
                       ),
-                      child: const Text('حفظ جميع البيانات'),
+                      child: Text(_l10n(context).saveAllDataAction),
                     ),
                   ],
                 ),
@@ -718,7 +729,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('تم تصدير سجل التدقيق بنجاح إلى: $outputPath'),
-            backgroundColor: Colors.green,
+            backgroundColor: Theme.of(context).colorScheme.secondary,
           ),
         );
       }
@@ -727,7 +738,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('فشل تصدير سجل التدقيق: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     } finally {
@@ -760,11 +771,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                       decoration: InputDecoration(
                         isDense: true,
                         prefixIcon: const Icon(Icons.search, size: 20),
-                        hintText: 'بحث في سجل التدقيق (بالعملية أو اسم المستخدم)...',
+                        hintText: _l10n(context).searchAuditLogHint,
                         suffixIcon: _auditSearchQuery.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear, size: 18),
-                                tooltip: 'مسح البحث',
+                                tooltip: _l10n(context).clearSearchTooltip,
                                 onPressed: () {
                                   _auditSearchController.clear();
                                   setState(() {
@@ -806,17 +817,17 @@ class _SettingsScreenState extends State<SettingsScreen>
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.download, size: 18),
-                    label: const Text('تصدير CSV'),
+                    label: Text(_l10n(context).exportCsvAction),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.refresh),
-                    tooltip: 'تحديث السجلات',
+                    tooltip: _l10n(context).refreshLogs,
                     onPressed: () {
                       setState(() {
                         _refreshAuditLogs();
@@ -846,7 +857,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         padding: EdgeInsets.zero,
                       ),
                       icon: const Icon(Icons.filter_alt_off, size: 16),
-                      label: const Text('إلغاء التصفية', style: TextStyle(fontSize: 12)),
+                      label: Text(_l10n(context).clearFilter, style: const TextStyle(fontSize: 12)),
                       onPressed: () {
                         _auditSearchController.clear();
                         setState(() {
@@ -873,7 +884,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               if (snapshot.hasError) {
                 return Center(
                   child: Text(
-                    'تعذر تحميل سجل العمليات، يرجى المحاولة لاحقاً',
+                    _l10n(context).errorLoadingAuditLogs,
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 );
@@ -916,7 +927,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ).primaryColor.withValues(alpha: 0.1),
                       child: const Icon(Icons.history, size: 20),
                     ),
-                    title: Text(log.action),
+                    title: Text(
+                      ServiceLocalization.translateAuditLog(
+                        log,
+                        l10n: _l10n(context),
+                      ),
+                    ),
                     subtitle: Text(
                       '${log.userName ?? "User"} • ${SettingsScreen.formatAuditTimestamp(log.timestamp)}',
                     ),
@@ -943,7 +959,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('عناصر الصفحة: ', style: TextStyle(fontSize: 13)),
+                  Text(_l10n(context).pageItemsLabel, style: const TextStyle(fontSize: 13)),
                   DropdownButtonHideUnderline(
                     child: DropdownButton<int>(
                       value: _auditPageSize,
@@ -979,7 +995,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.first_page, size: 20),
-                    tooltip: 'الصفحة الأولى',
+                    tooltip: _l10n(context).firstPage,
                     onPressed: _auditCurrentPage > 0
                         ? () {
                             setState(() {
@@ -991,7 +1007,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                   IconButton(
                     icon: const Icon(Icons.chevron_right, size: 20),
-                    tooltip: 'الصفحة السابقة',
+                    tooltip: _l10n(context).previousPage,
                     onPressed: _auditCurrentPage > 0
                         ? () {
                             setState(() {
@@ -1003,7 +1019,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                   IconButton(
                     icon: const Icon(Icons.chevron_left, size: 20),
-                    tooltip: 'الصفحة التالية',
+                    tooltip: _l10n(context).nextPage,
                     onPressed: (_auditCurrentPage + 1) < totalPages
                         ? () {
                             setState(() {
@@ -1015,7 +1031,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                   IconButton(
                     icon: const Icon(Icons.last_page, size: 20),
-                    tooltip: 'الصفحة الأخيرة',
+                    tooltip: _l10n(context).lastPage,
                     onPressed: (_auditCurrentPage + 1) < totalPages
                         ? () {
                             setState(() {
@@ -1066,8 +1082,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   children: [
                     TextFormField(
                       controller: nameController,
-                      decoration: const InputDecoration(labelText: 'اسم التحليل'),
-                      textDirection: TextDirection.rtl,
+                      decoration: InputDecoration(labelText: _l10n(context).testNameLabel),
                       validator: (value) {
                         if (value == null || ArabicUtils.stripDirectionalMarks(value.trim()).isEmpty) {
                           return 'اسم التحليل مطلوب ولا يمكن أن يكون فارغاً';
@@ -1077,34 +1092,23 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                     TextFormField(
                       controller: priceController,
-                      decoration: const InputDecoration(labelText: 'السعر'),
+                      decoration: InputDecoration(labelText: _l10n(context).priceLabel),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'سعر التحليل مطلوب';
-                        }
-                        final parsed = double.tryParse(value.trim());
-                        if (parsed == null || parsed.isNaN || parsed.isInfinite) {
-                          return 'يرجى إدخال قيمة رقمية صحيحة للسعر';
-                        }
-                        if (parsed <= 0) {
-                          return 'يجب أن يكون سعر التحليل أكبر من الصفر';
-                        }
-                        return null;
-                      },
+                      validator: (value) =>
+                          TestService.validatePriceInput(value, AppLocalizations.of(context)),
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       initialValue: selectedTemplateType,
-                      decoration: const InputDecoration(
-                        labelText: 'نوع القالب الطبي (Template Type)',
+                      decoration: InputDecoration(
+                        labelText: _l10n(context).templateTypeLabel,
                         isDense: true,
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'generic', child: Text('عام (Generic Table)')),
-                        DropdownMenuItem(value: 'urine', child: Text('تحليل بول كامل (Urinalysis)')),
-                        DropdownMenuItem(value: 'stool', child: Text('تحليل براز كامل (Stool Analysis)')),
-                        DropdownMenuItem(value: 'vitamin_d', child: Text('فيتامين د (Vitamin D)')),
+                      items: [
+                        DropdownMenuItem(value: 'generic', child: Text(_l10n(context).genericTableTemplate)),
+                        DropdownMenuItem(value: 'urine', child: Text(_l10n(context).urinalysisTemplate)),
+                        DropdownMenuItem(value: 'stool', child: Text(_l10n(context).stoolAnalysisTemplate)),
+                        DropdownMenuItem(value: 'vitamin_d', child: Text(_l10n(context).vitaminDTemplate)),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -1113,9 +1117,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                       },
                     ),
                     const SizedBox(height: 24),
-                    const Text(
-                      'استهلاك المخزون (Inventory Consumption)',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    Text(
+                      _l10n(context).inventoryConsumptionTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const Divider(),
                     ...consumption.map((item) {
@@ -1128,9 +1132,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                             SizedBox(
                               width: 100,
                               child: TextFormField(
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   isDense: true,
-                                  labelText: 'الكمية',
+                                  labelText: _l10n(context).quantityLabel,
                                 ),
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                 initialValue: (item['quantity'] ?? item['quantity_consumed'] ?? 1.0).toString(),
@@ -1154,9 +1158,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.remove_circle_outline,
-                                color: Colors.red,
+                                color: Theme.of(context).colorScheme.error,
                               ),
                               onPressed: () {
                                 setDialogState(() {
@@ -1170,8 +1174,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                     }),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
-                      decoration: const InputDecoration(
-                        labelText: 'إضافة مادة من المخزون',
+                      decoration: InputDecoration(
+                        labelText: _l10n(context).addInventoryConsumptionItem,
                         isDense: true,
                       ),
                       items: allInventory.map((i) {
@@ -1213,7 +1217,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () {
                 Navigator.pop(dialogContext);
               },
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -1221,8 +1225,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                   return;
                 }
                 final name = ArabicUtils.stripDirectionalMarks(nameController.text.trim());
-                final price = double.tryParse(priceController.text.trim()) ?? 0;
-                if (name.isNotEmpty && price > 0) {
+                final parsedPrice = double.tryParse(priceController.text.trim());
+                if (name.isNotEmpty &&
+                    parsedPrice != null &&
+                    !parsedPrice.isNaN &&
+                    !parsedPrice.isInfinite &&
+                    parsedPrice >= 0) {
+                  final double price = parsedPrice;
                   int testId;
                   if (test == null) {
                     testId = await TestService().addTest(
@@ -1260,7 +1269,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   setState(() {});
                 }
               },
-              child: const Text('حفظ'),
+              child: Text(_l10n(context).save),
             ),
           ],
         ),
@@ -1279,14 +1288,14 @@ class _SettingsScreenState extends State<SettingsScreen>
       showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('تنبيه: التحليل مستخدم'),
-          content: const Text(
-            'هذا التحليل مستخدم في سجلات المرضى. لا يمكن حذفه، ولكن يمكنك تعطيله ليكون غير متاح للتسجيلات الجديدة.',
+          title: Text(_l10n(context).warningTestInUse),
+          content: Text(
+            _l10n(context).testInUseDisableHint,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             TextButton(
               onPressed: () async {
@@ -1303,9 +1312,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                 _refreshFutures();
                 setState(() {});
               },
-              child: const Text(
-                'تعطيل التحليل',
-                style: TextStyle(color: Colors.orange),
+              child: Text(
+                _l10n(context).disableTestAction,
+                style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
               ),
             ),
           ],
@@ -1315,12 +1324,12 @@ class _SettingsScreenState extends State<SettingsScreen>
       showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('تأكيد الحذف'),
+          title: Text(_l10n(context).confirmDeleteTitle),
           content: Text('هل أنت متأكد من حذف التحليل "${test.name}"؟'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             TextButton(
               onPressed: () async {
@@ -1337,7 +1346,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 _refreshFutures();
                 setState(() {});
               },
-              child: const Text('حذف', style: TextStyle(color: Colors.red)),
+              child: Text(_l10n(context).delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           ],
         ),
@@ -1357,7 +1366,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         builder: (context, setDialogState) => AlertDialog(
           title: Row(
             children: [
-              const Icon(Icons.list_alt, color: Colors.teal),
+              Icon(Icons.list_alt, color: Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('عناصر فحص: ${test.name} (Test Fields)'),
@@ -1373,13 +1382,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'العناصر المسجلة للتقرير:',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    Text(
+                      _l10n(context).recordedReportItems,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     ElevatedButton.icon(
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('إضافة عنصر جديد'),
+                      label: Text(_l10n(context).addNewField),
                       onPressed: () {
                         _showAddEditFieldSubDialog(
                           testId: test.id!,
@@ -1435,7 +1444,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                     },
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                                    icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error, size: 18),
                                     onPressed: () async {
                                       final isUsed = await testService.isTestFieldUsed(item['id'] as int);
                                       if (!context.mounted) return;
@@ -1443,14 +1452,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         showDialog(
                                           context: context,
                                           builder: (ctx) => AlertDialog(
-                                            title: const Text('تنبيه: عنصر التحليل مستخدم'),
+                                            title: Text(_l10n(context).warningTestFieldInUse),
                                             content: Text(
                                               'لا يمكن حذف العنصر "${item['field_name']}" لأنه مرتبط بنتائج فحوصات سابقة للمرضى.',
                                             ),
                                             actions: [
                                               TextButton(
                                                 onPressed: () => Navigator.pop(ctx),
-                                                child: const Text('حسناً'),
+                                                child: Text(_l10n(context).ok),
                                               ),
                                             ],
                                           ),
@@ -1461,16 +1470,16 @@ class _SettingsScreenState extends State<SettingsScreen>
                                       final bool? confirm = await showDialog<bool>(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
-                                          title: const Text('تأكيد حذف عنصر الفحص'),
+                                          title: Text(_l10n(context).confirmDeleteTestField),
                                           content: Text('هل أنت متأكد من حذف العنصر "${item['field_name']}" من هذا التحليل؟'),
                                           actions: [
                                             TextButton(
                                               onPressed: () => Navigator.pop(ctx, false),
-                                              child: const Text('إلغاء'),
+                                              child: Text(_l10n(context).cancel),
                                             ),
                                             TextButton(
                                               onPressed: () => Navigator.pop(ctx, true),
-                                              child: const Text('حذف', style: TextStyle(color: Colors.red)),
+                                              child: Text(_l10n(context).delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                                             ),
                                           ],
                                         ),
@@ -1510,7 +1519,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           actions: [
             ElevatedButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إغلاق'),
+              child: Text(_l10n(context).close),
             ),
           ],
         ),
@@ -1538,24 +1547,24 @@ class _SettingsScreenState extends State<SettingsScreen>
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'اسم العنصر (Field Name)*',
+                decoration: InputDecoration(
+                  labelText: _l10n(context).fieldNameRequiredLabel,
                   hintText: 'e.g. Hemoglobin, WBC, Color',
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: unitCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'الوحدة (Unit)',
+                decoration: InputDecoration(
+                  labelText: _l10n(context).unitColumn,
                   hintText: 'e.g. g/dL, /cumm, ng/mL',
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: rangeCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'المعدل الطبيعي (Default Range)',
+                decoration: InputDecoration(
+                  labelText: _l10n(context).defaultNormalRange,
                   hintText: 'e.g. 12.0 - 16.0, Negative',
                 ),
               ),
@@ -1567,7 +1576,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             onPressed: () {
               Navigator.pop(subCtx);
             },
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -1588,7 +1597,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               }
               onSaved();
             },
-            child: const Text('حفظ'),
+            child: Text(_l10n(context).save),
           ),
         ],
       ),
@@ -1608,15 +1617,14 @@ class _SettingsScreenState extends State<SettingsScreen>
         title: Text(doctor == null ? 'إضافة طبيب جديد' : 'تعديل اسم الطبيب'),
         content: TextField(
           controller: nameController,
-          decoration: const InputDecoration(labelText: 'اسم الطبيب'),
-          textDirection: TextDirection.rtl,
+          decoration: InputDecoration(labelText: _l10n(context).doctorName),
         ),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
             },
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -1645,7 +1653,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 setState(() {});
               }
             },
-            child: const Text('حفظ'),
+            child: Text(_l10n(context).save),
           ),
         ],
       ),
@@ -1660,20 +1668,20 @@ class _SettingsScreenState extends State<SettingsScreen>
 
     if (isUsed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لا يمكن حذف هذا الطبيب لأنه مرتبط بسجلات مرضى.'),
+        SnackBar(
+          content: Text(_l10n(context).cannotDeleteDoctorLinked),
         ),
       );
     } else {
       showDialog(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('تأكيد الحذف'),
+          title: Text(_l10n(context).confirmDeleteTitle),
           content: Text('هل أنت متأكد من حذف الطبيب "${doctor.name}"؟'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             TextButton(
               onPressed: () async {
@@ -1690,7 +1698,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 _refreshFutures();
                 setState(() {});
               },
-              child: const Text('حذف', style: TextStyle(color: Colors.red)),
+              child: Text(_l10n(context).delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           ],
         ),
@@ -1743,21 +1751,21 @@ class _SettingsScreenState extends State<SettingsScreen>
             flex: 2,
             child: DropdownButtonFormField<String>(
               initialValue: value,
-              items: const [
-                DropdownMenuItem(value: 'top_right', child: Text('أعلى يمين')),
-                DropdownMenuItem(value: 'top_center', child: Text('أعلى وسط')),
-                DropdownMenuItem(value: 'top_left', child: Text('أعلى يسار')),
+              items: [
+                DropdownMenuItem(value: 'top_right', child: Text(_l10n(context).posTopRight)),
+                DropdownMenuItem(value: 'top_center', child: Text(_l10n(context).posTopCenter)),
+                DropdownMenuItem(value: 'top_left', child: Text(_l10n(context).posTopLeft)),
                 DropdownMenuItem(
                   value: 'bottom_right',
-                  child: Text('أسفل يمين'),
+                  child: Text(_l10n(context).posBottomRight),
                 ),
                 DropdownMenuItem(
                   value: 'bottom_center',
-                  child: Text('أسفل وسط'),
+                  child: Text(_l10n(context).posBottomCenter),
                 ),
                 DropdownMenuItem(
                   value: 'bottom_left',
-                  child: Text('أسفل يسار'),
+                  child: Text(_l10n(context).posBottomLeft),
                 ),
               ],
               onChanged: onChanged,
@@ -1797,8 +1805,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                   TextField(
                     controller: usernameController,
                     readOnly: user != null, // Read-only if editing
-                    decoration: const InputDecoration(
-                      labelText: 'اسم المستخدم',
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).username,
                     ),
                   ),
                   if (!isRootAdmin || isCurrentAdminTheRootAdmin) ...[
@@ -1812,17 +1820,17 @@ class _SettingsScreenState extends State<SettingsScreen>
                       obscureText: true,
                     ),
                   ] else ...[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
                       child: Text(
-                        'لا يمكن تعديل كلمة مرور المشرف الرئيسي إلا عبر حسابه مباشرة.',
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                        _l10n(context).cannotEditRootAdminPassword,
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                       ),
                     ),
                   ],
                   const SizedBox(height: 16),
                   InputDecorator(
-                    decoration: const InputDecoration(labelText: 'الصلاحية'),
+                    decoration: InputDecoration(labelText: _l10n(context).roleLabel),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: role,
@@ -1848,8 +1856,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                   if (user != null) ...[
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.lock_open, color: Colors.orange),
-                      label: const Text('إلغاء القفل الأمني وإعادة تعيين المحاولات'),
+                      icon: Icon(Icons.lock_open, color: Theme.of(context).colorScheme.tertiary),
+                      label: Text(_l10n(context).unlockSecurityAndResetAttempts),
                       onPressed: () async {
                         final appProvider = Provider.of<AppProvider>(context, listen: false);
                         final activeAdmin = appProvider.currentUser?.username ?? 'Admin';
@@ -1864,7 +1872,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('تم إلغاء قفل حساب "${user.username}" بنجاح'),
-                            backgroundColor: Colors.green,
+                            backgroundColor: Theme.of(context).colorScheme.secondary,
                           ),
                         );
                         _refreshFutures();
@@ -1880,13 +1888,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                 onPressed: () {
                   Navigator.pop(dialogContext);
                 },
-                child: const Text('إلغاء'),
+                child: Text(_l10n(context).cancel),
               ),
               ElevatedButton(
                 onPressed: () async {
                   if (usernameController.text.trim().isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('اسم المستخدم مطلوب')),
+                      SnackBar(content: Text(_l10n(context).usernameRequired)),
                     );
                     return;
                   }
@@ -1943,11 +1951,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                   } catch (e) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+                      SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error),
                     );
                   }
                 },
-                child: const Text('حفظ'),
+                child: Text(_l10n(context).save),
               ),
             ],
           );
@@ -1965,9 +1973,9 @@ class _SettingsScreenState extends State<SettingsScreen>
       builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.lock_open, color: Colors.orange.shade800),
+            Icon(Icons.lock_open, color: Theme.of(context).colorScheme.tertiary),
             const SizedBox(width: 8),
-            const Text('إلغاء قفل الحساب'),
+            Text(_l10n(context).unlockAccount),
           ],
         ),
         content: Text(
@@ -1976,12 +1984,12 @@ class _SettingsScreenState extends State<SettingsScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange.shade800,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.tertiary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
             onPressed: () async {
               final appProvider = Provider.of<AppProvider>(context, listen: false);
@@ -2001,14 +2009,14 @@ class _SettingsScreenState extends State<SettingsScreen>
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('تم إلغاء قفل حساب "${user.username}" بنجاح'),
-                  backgroundColor: Colors.green,
+                  backgroundColor: Theme.of(context).colorScheme.secondary,
                 ),
               );
 
               _refreshFutures();
               setState(() {});
             },
-            child: const Text('إلغاء القفل'),
+            child: Text(_l10n(context).unlockAction),
           ),
         ],
       ),
@@ -2019,12 +2027,12 @@ class _SettingsScreenState extends State<SettingsScreen>
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('تأكيد الحذف'),
+        title: Text(_l10n(context).confirmDeleteTitle),
         content: Text('هل أنت متأكد من حذف المستخدم "${user.username}"؟'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           TextButton(
             onPressed: () async {
@@ -2046,20 +2054,20 @@ class _SettingsScreenState extends State<SettingsScreen>
 
               if (success) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('تم حذف المستخدم بنجاح')),
+                  SnackBar(content: Text(_l10n(context).userDeletedSuccess)),
                 );
                 _refreshFutures();
                 setState(() {});
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('لا يمكن حذف هذا المستخدم (المشرف الرئيسي admin أو المسؤول الوحيد أو الحساب النشط)'),
-                    backgroundColor: Colors.red,
+                  SnackBar(
+                    content: Text(_l10n(context).cannotDeleteProtectedUser),
+                    backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                 );
               }
             },
-            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            child: Text(_l10n(context).delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),

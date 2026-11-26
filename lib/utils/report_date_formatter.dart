@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../services/app_log.dart';
 
 /// Unified date formatting utility for summary reports, analytics, preview screens, and PDF generation.
 class ReportDateFormatter {
@@ -22,7 +23,8 @@ class ReportDateFormatter {
     if (dateStr == null || dateStr.trim().isEmpty) return null;
     try {
       return _isoDateFormat.parse(dateStr.trim().split('T')[0]);
-    } catch (_) {
+    } catch (e) {
+      AppLog.warning('[ReportDateFormatter.tryParseDate] Falling back to DateTime.tryParse for "$dateStr": $e');
       return DateTime.tryParse(dateStr);
     }
   }

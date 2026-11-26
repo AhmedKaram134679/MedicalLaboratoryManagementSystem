@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../providers/app_provider.dart';
 import '../../models/patient_model.dart';
 import '../../models/test_metadata_model.dart';
@@ -13,6 +14,10 @@ import '../../services/pdf_service.dart';
 import '../../models/doctor_model.dart';
 import '../../services/doctor_service.dart';
 import '../../services/app_log.dart';
+
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class PatientRegistrationScreen extends StatefulWidget {
   final int? editPatientId;
@@ -224,7 +229,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'تسجيل مريض جديد',
+                  _l10n(context).registration,
                   style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -277,7 +282,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'البيانات الأساسية',
+              _l10n(context).basicInfoSection,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 20),
@@ -289,7 +294,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                     key: Key('daily_id_$_nextDailyId'),
                     readOnly: true,
                     decoration: InputDecoration(
-                      labelText: 'Patient ID (Daily)',
+                      labelText: AppLocalizations.of(context)?.patientDailyId ?? 'Patient ID (Daily)',
                       border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.tag),
                       fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
@@ -300,10 +305,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 Expanded(
                   child: TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم المريض',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.person),
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).patientNameLabel,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.person),
                     ),
                     validator: (v) => v!.isEmpty ? 'يرجى إدخال الاسم' : null,
                   ),
@@ -325,10 +330,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 Expanded(
                   child: TextFormField(
                     controller: _ageController,
-                    decoration: const InputDecoration(
-                      labelText: 'السن',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.calendar_today),
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).ageLabel,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.calendar_today),
                     ),
                     keyboardType: TextInputType.number,
                     validator: (v) {
@@ -346,18 +351,18 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _safeGender,
-                    decoration: const InputDecoration(
-                      labelText: 'النوع',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).typeLabel,
+                      border: const OutlineInputBorder(),
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: 'Male',
-                        child: Text('Male (ذكر)'),
+                        child: Text(_l10n(context).maleWithArabic),
                       ),
                       DropdownMenuItem(
                         value: 'Female',
-                        child: Text('Female (أنثى)'),
+                        child: Text(_l10n(context).femaleWithArabic),
                       ),
                     ],
                     onChanged: (v) {
@@ -373,25 +378,25 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 Expanded(
                   child: DropdownButtonFormField<int?>(
                     initialValue: _selectedDoctorId,
-                    decoration: const InputDecoration(
-                      labelText: 'الطبيب المحوّل',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.medical_services_outlined),
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).referringDoctorLabel,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.medical_services_outlined),
                     ),
                     isExpanded: true,
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('لا يوجد')),
+                      DropdownMenuItem(value: null, child: Text(_l10n(context).noneLabel)),
                       ..._doctors.map(
                         (d) =>
                             DropdownMenuItem(value: d.id, child: Text(ArabicUtils.formatDoctorName(d.name))),
                       ),
-                      const DropdownMenuItem(
+                      DropdownMenuItem(
                         value: -1,
                         child: Row(
                           children: [
-                            Icon(Icons.add, size: 18),
-                            SizedBox(width: 8),
-                            Text('إضافة طبيب جديد'),
+                            const Icon(Icons.add, size: 18),
+                            const SizedBox(width: 8),
+                            Text(_l10n(context).addNewDoctor),
                           ],
                         ),
                       ),
@@ -417,10 +422,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                     child: TextFormField(
                       controller: _newDoctorController,
                       decoration: InputDecoration(
-                        labelText: 'اسم الطبيب الجديد',
+                        labelText: _l10n(context).newDoctorName,
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
-                          icon: const Icon(Icons.check, color: Colors.green),
+                          icon: Icon(Icons.check, color: Theme.of(context).colorScheme.secondary),
                           onPressed: () async {
                             if (_newDoctorController.text.isNotEmpty) {
                               final id = await DoctorService().addDoctor(
@@ -445,10 +450,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             const SizedBox(height: 16),
             TextFormField(
               controller: _phoneController,
-              decoration: const InputDecoration(
-                labelText: 'رقم الهاتف',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.phone),
+              decoration: InputDecoration(
+                labelText: _l10n(context).phoneNumber,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.phone),
               ),
               keyboardType: TextInputType.phone,
               validator: validatePhoneNumber,
@@ -456,10 +461,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             const SizedBox(height: 16),
             TextFormField(
               controller: _addressController,
-              decoration: const InputDecoration(
-                labelText: 'العنوان (Address)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.location_on_outlined),
+              decoration: InputDecoration(
+                labelText: _l10n(context).addressWithEnglish,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.location_on_outlined),
               ),
             ),
             const SizedBox(height: 8),
@@ -473,10 +478,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             const SizedBox(height: 16),
             TextFormField(
               controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'ملاحظات طبية (Clinical Notes)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.note_alt_outlined),
+              decoration: InputDecoration(
+                labelText: _l10n(context).clinicalNotesLabel,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.note_alt_outlined),
                 alignLabelWithHint: true,
               ),
               maxLines: 3,
@@ -500,7 +505,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'التحاليل المطلوبة',
+              _l10n(context).requestedTestsLabel,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 20),
@@ -542,14 +547,14 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                             _selectedTests[index]?.price.toString() ?? '0',
                         key: Key('price_${_selectedTests[index]?.id}_$index'),
                         readOnly: true,
-                        decoration: const InputDecoration(
-                          labelText: 'السعر',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: _l10n(context).priceLabel,
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                       onPressed: () => setState(() {
                         _selectedTests.removeAt(index);
                         _calculateTotal();
@@ -570,7 +575,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                     vertical: 16,
                   ),
                 ),
-                label: const Text('إضافة تحليل (Add Test)'),
+                label: Text(_l10n(context).addTestAction),
               ),
             ),
           ],
@@ -603,7 +608,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
-            Text('ملخص الحساب', style: Theme.of(context).textTheme.titleLarge),
+            Text(_l10n(context).billingSummaryTitle, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 20),
             _buildSummaryRow(
               'إجمالي التحاليل (Total)',
@@ -612,9 +617,9 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             const SizedBox(height: 12),
             TextFormField(
               controller: _discountController,
-              decoration: const InputDecoration(
-                labelText: 'الخصم',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _l10n(context).discount,
+                border: const OutlineInputBorder(),
               ),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
@@ -640,9 +645,9 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             const Divider(height: 32),
             TextFormField(
               controller: _paidController,
-              decoration: const InputDecoration(
-                labelText: 'المدفوع',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _l10n(context).paid,
+                border: const OutlineInputBorder(),
               ),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
@@ -666,14 +671,14 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                       : '0.00 (خالص)',
               isBold: true,
               color: remaining > 0
-                  ? Colors.red
+                  ? Theme.of(context).colorScheme.error
                   : overpayment > 0
-                      ? Colors.green
+                      ? Theme.of(context).colorScheme.secondary
                       : Theme.of(context).colorScheme.onSurface,
             ),
             const SizedBox(height: 12),
             CheckboxListTile(
-              title: const Text('طباعة إيصال (Print Receipt)'),
+              title: Text(_l10n(context).printReceiptAction),
               value: _isPrintingReceipt,
               onChanged: (v) => setState(() => _isPrintingReceipt = v!),
               contentPadding: EdgeInsets.zero,
@@ -686,7 +691,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 onPressed: _savePatient,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).primaryColor,
-                  foregroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -714,7 +719,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
       if (_selectedTests.where((t) => t != null).isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('يرجى اختيار تحليل واحد على الأقل')),
+          SnackBar(content: Text(_l10n(context).selectAtLeastOneTest)),
         );
         return;
       }
@@ -726,7 +731,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         if (parsedAge == null || parsedAge < 0 || parsedAge > 150) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('يرجى إدخال سن صحيح (0 - 150)')),
+            SnackBar(content: Text(_l10n(context).enterValidAgeRange)),
           );
           return;
         }
@@ -754,7 +759,8 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         List<Map<String, dynamic>> testsToSync = [];
 
         final parsedDiscount = double.tryParse(_discountController.text.trim());
-        final double globalDiscount = (parsedDiscount != null && parsedDiscount >= 0) ? parsedDiscount : 0.0;
+        final double rawDiscount = (parsedDiscount != null && parsedDiscount >= 0) ? parsedDiscount : 0.0;
+        final double globalDiscount = _total > 0 ? rawDiscount.clamp(0.0, _total) : 0.0;
         final parsedPaid = double.tryParse(_paidController.text.trim());
         final double globalPaid = (parsedPaid != null && parsedPaid >= 0) ? parsedPaid : 0.0;
 
@@ -789,11 +795,11 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             final bool? proceed = await showDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
-                title: const Row(
+                title: Row(
                   children: [
-                    Icon(Icons.warning_amber_rounded, color: Colors.orange),
-                    SizedBox(width: 8),
-                    Text('تأكيد تعديل الفحوصات'),
+                    Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.tertiary),
+                    const SizedBox(width: 8),
+                    Text(_l10n(context).confirmModifyTests),
                   ],
                 ),
                 content: Text(
@@ -802,12 +808,12 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('إلغاء'),
+                    child: Text(_l10n(context).cancel),
                   ),
                   ElevatedButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                    child: const Text('نعم، احذف وتابع'),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+                    child: Text(_l10n(context).yesDeleteAndContinue),
                   ),
                 ],
               ),
@@ -897,7 +903,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
 
             if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تم الحفظ وجاري الطباعة...')),
+              SnackBar(content: Text(_l10n(context).savedAndPrinting)),
             );
           } catch (e) {
             AppLog.error('Printing error: $e');
@@ -910,8 +916,8 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         } else {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('تم حفظ بيانات المريض والتحاليل بنجاح'),
+            SnackBar(
+              content: Text(_l10n(context).patientAndTestsSaved),
             ),
           );
         }

@@ -89,7 +89,12 @@ class StatisticsService {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getAlerts() async {
+  Future<List<Map<String, dynamic>>> getAlerts({
+    int pendingTestsLimit = 50,
+    int pendingTestsOffset = 0,
+  }) async {
+    final int boundedLimit = pendingTestsLimit.clamp(1, 200);
+    final int boundedOffset = pendingTestsOffset < 0 ? 0 : pendingTestsOffset;
     final db = await _dbService.database;
     List<Map<String, dynamic>> alerts = [];
 
@@ -140,14 +145,18 @@ class StatisticsService {
       final totalDraftStatus = countResult.isNotEmpty ? (countResult.first['draft_count'] as int? ?? 0) : 0;
       final totalCompletedStatus = countResult.isNotEmpty ? (countResult.first['completed_count'] as int? ?? 0) : 0;
 
-      final pendingTests = await db.rawQuery('''
+      final pendingTests = await db.rawQuery(
+        '''
         SELECT pt.id, pt.patient_id, pt.status, p.name as patient_name, tm.name as test_name
         FROM patient_tests pt
         JOIN patients p ON pt.patient_id = p.id
         JOIN tests_metadata tm ON pt.test_id = tm.id
         WHERE pt.status IN ('Pending', 'Draft', 'Completed')
         ORDER BY pt.updated_at DESC
-      ''');
+        LIMIT ? OFFSET ?
+      ''',
+        [boundedLimit, boundedOffset],
+      );
 
       for (var test in pendingTests) {
         String status = (test['status'] as String?) ?? 'Pending';

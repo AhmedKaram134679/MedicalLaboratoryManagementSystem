@@ -1,21 +1,26 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'app_log.dart';
 
+import '../core/localization/app_localizations.dart';
 import '../models/audit_log_model.dart';
 import '../utils/clinical_utils.dart';
+import '../utils/service_localization.dart';
 import 'database_service.dart';
 
 class AuditAlert {
+  final String code;
   final int failureCount;
   final String message;
   final DateTime timestamp;
   final dynamic lastError;
 
   const AuditAlert({
+    this.code = ServiceErrorCode.auditPersistenceFailure,
     required this.failureCount,
     required this.message,
     required this.timestamp,
@@ -67,8 +72,9 @@ class AuditService {
     _consecutiveFailureCount = count;
     if (count >= failureThreshold) {
       _failureAlertNotifier.value = AuditAlert(
+        code: ServiceErrorCode.auditPersistenceFailure,
         failureCount: count,
-        message: 'تحذير رقابي حرج: فشل تسجيل سجلات التدقيق والرقابة ($count مرات متتالية)! يرجى التحقق من سلامة قاعدة البيانات.',
+        message: 'Critical audit persistence failure ($count consecutive failures).',
         timestamp: DateTime.now(),
       );
     } else {
@@ -78,6 +84,10 @@ class AuditService {
 
   static void _triggerVisualAlert(AuditAlert alert) {
     onVisualAlertRequired?.call(alert);
+
+    final navCtx = navigatorKey?.currentContext;
+    final l10n = navCtx != null ? AppLocalizations.of(navCtx) : null;
+    final displayMsg = ServiceLocalization.translateAuditAlert(alert, l10n: l10n);
 
     // 1. Try displaying via global ScaffoldMessengerState key
     final messenger = messengerKey?.currentState;
@@ -91,7 +101,7 @@ class AuditService {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  alert.message,
+                  displayMsg,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -120,7 +130,7 @@ class AuditService {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      alert.message,
+                      displayMsg,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -140,6 +150,8 @@ class AuditService {
 
   Future<void> logAction({
     required String action,
+    String? actionCode,
+    Map<String, dynamic>? params,
     String? userName,
     String? dataType,
     DatabaseExecutor? txn,
@@ -149,6 +161,8 @@ class AuditService {
       await executor.insert('audit_logs', {
         'user_name': userName ?? 'System',
         'action': action,
+        if (actionCode != null) 'action_code': actionCode,
+        if (params != null) 'params': jsonEncode(params),
         'data_type': dataType,
         'timestamp': DateTime.now().toIso8601String(),
       });
@@ -172,8 +186,9 @@ class AuditService {
 
       if (_consecutiveFailureCount >= failureThreshold) {
         final alert = AuditAlert(
+          code: ServiceErrorCode.auditPersistenceFailure,
           failureCount: _consecutiveFailureCount,
-          message: 'تحذير رقابي حرج: فشل تسجيل سجلات التدقيق والرقابة ($_consecutiveFailureCount مرات متتالية)! يرجى التحقق من سلامة قاعدة البيانات.',
+          message: 'Critical audit persistence failure ($_consecutiveFailureCount consecutive failures).',
           timestamp: DateTime.now(),
           lastError: e,
         );
@@ -325,7 +340,8 @@ class AuditService {
         return p.join(p.dirname(db.path), 'audit_archives');
       }
       return Directory.systemTemp.createTempSync('mlms_audit_archives').path;
-    } catch (_) {
+    } catch (e) {
+      AppLog.warning('[AuditService._resolveDefaultArchiveDirectory] Falling back to system temp directory: $e');
       return Directory.systemTemp.createTempSync('mlms_audit_archives').path;
     }
   }
@@ -402,16 +418,29 @@ class AuditService {
     return '"${sanitized.replaceAll('"', '""')}"';
   }
 
-  /// Exports audit logs formatted as standard CSV with formula injection sanitization
-  Future<String> exportLogsAsCsv({int limit = 1000, String? searchQuery}) async {
-    final logs = await getAllLogs(limit: limit, searchQuery: searchQuery);
+  /// Exports audit logs formatted as standard CSV with formula injection sanitization,
+  /// including a sanitized `Details` column, pagination via [offset], and an explicit
+  /// truncation indicator when [limit] is reached with additional records remaining.
+  Future<String> exportLogsAsCsv({
+    int limit = 1000,
+    int offset = 0,
+    String? searchQuery,
+  }) async {
+    final logs = await getAllLogs(limit: limit, offset: offset, searchQuery: searchQuery);
+    final totalCount = await getLogsCount(searchQuery: searchQuery);
     final buffer = StringBuffer();
-    buffer.writeln('ID,Timestamp,User,Action,DataType');
+    buffer.writeln('ID,Timestamp,User,Action,DataType,Details');
     for (final log in logs) {
       final safeUser = sanitizeCsvCell(log.userName);
       final safeAction = sanitizeCsvCell(log.action);
       final safeType = sanitizeCsvCell(log.dataType);
-      buffer.writeln('${log.id},"${log.timestamp}",$safeUser,$safeAction,$safeType');
+      final safeDetails = sanitizeCsvCell(log.details);
+      buffer.writeln('${log.id},"${log.timestamp}",$safeUser,$safeAction,$safeType,$safeDetails');
+    }
+    if (offset + logs.length < totalCount) {
+      buffer.writeln(
+        '# TRUNCATED: Showing ${logs.length} of $totalCount records (offset: $offset, limit: $limit). Use pagination offset to export remaining records.',
+      );
     }
     return buffer.toString();
   }

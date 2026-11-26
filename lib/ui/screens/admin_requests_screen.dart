@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'dart:convert';
 import '../../providers/app_provider.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
+import '../../services/app_log.dart';
 import '../../services/user_service.dart';
 import '../../services/patient_service.dart';
 import '../../services/audit_service.dart';
@@ -27,8 +28,9 @@ class AdminRequestsScreen extends StatefulWidget {
         } else if (decoded is Map) {
           return Map<String, dynamic>.from(decoded);
         }
-      } catch (_) {
-        // Fall back to legacy string parsing if malformed JSON
+      } catch (e) {
+        // Documented fallback: parse legacy key-value format when JSON decoding fails
+        AppLog.warning('[AdminRequestsScreen.parseDetails] Malformed JSON in details, falling back to legacy parser: $e');
       }
     }
 
@@ -132,7 +134,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تم إلغاء قفل حساب "$targetUsername" بنجاح'),
-          backgroundColor: Colors.green,
+          backgroundColor: Theme.of(context).colorScheme.secondary,
         ),
       );
     } else if (request['request_type'] == 'Unapprove Test') {
@@ -196,7 +198,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           return AlertDialog(
             title: Row(
               children: [
-                Icon(Icons.cancel_outlined, color: Colors.red.shade700),
+                Icon(Icons.cancel_outlined, color: Theme.of(context).colorScheme.error),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -241,8 +243,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red.shade700,
-                  foregroundColor: Colors.white,
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 ),
                 onPressed: () async {
                   final reason = reasonController.text.trim();
@@ -263,7 +265,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('تم رفض الطلب #$requestId بنجاح'),
-                        backgroundColor: Colors.orange.shade800,
+                        backgroundColor: Theme.of(context).colorScheme.tertiary,
                       ),
                     );
                   } catch (e) {
@@ -271,7 +273,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('حدث خطأ أثناء رفض الطلب: $e'),
-                        backgroundColor: Colors.red,
+                        backgroundColor: Theme.of(context).colorScheme.error,
                       ),
                     );
                   }
@@ -344,7 +346,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   } catch (e) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+                      SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error),
                     );
                   }
               }
@@ -407,9 +409,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: isAccountUnlock
-                          ? Colors.teal.withValues(alpha: 0.2)
+                          ? Theme.of(context).colorScheme.secondary.withValues(alpha: 0.2)
                           : isPasswordRecovery
-                          ? Colors.orange.withValues(alpha: 0.2)
+                          ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.2)
                           : theme.colorScheme.primary.withValues(alpha: 0.15),
                       child: Icon(
                         isAccountUnlock
@@ -418,9 +420,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             ? Icons.lock_outlined
                             : Icons.edit_note,
                         color: isAccountUnlock
-                            ? Colors.teal
+                            ? Theme.of(context).colorScheme.secondary
                             : isPasswordRecovery
-                            ? Colors.orange
+                            ? Theme.of(context).colorScheme.tertiary
                             : theme.colorScheme.primary,
                       ),
                     ),
@@ -440,12 +442,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.check, color: Colors.green),
+                          icon: Icon(Icons.check, color: Theme.of(context).colorScheme.secondary),
                           onPressed: () => _handleApprove(req),
                           tooltip: l10n.approve,
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, color: Colors.red),
+                          icon: Icon(Icons.close, color: Theme.of(context).colorScheme.error),
                           onPressed: () => _handleReject(req['id'], request: req),
                           tooltip: l10n.reject,
                         ),

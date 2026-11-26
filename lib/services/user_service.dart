@@ -1,433 +1,286 @@
-import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:crypto/crypto.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/user_model.dart';
-import '../utils/clinical_utils.dart';
-import 'database_service.dart';
-import 'audit_service.dart';
+import '../utils/service_localization.dart';
 import 'app_log.dart';
+import 'audit_service.dart';
+import 'database_service.dart';
+import 'lockout_service.dart';
+import 'password_hasher.dart';
+import 'recovery_request_service.dart';
 
-/// Top-level parameter container for PBKDF2 compute isolate offloading
-class _Pbkdf2HashParams {
-  final String password;
-  final String? salt;
-  final int iterations;
-  final bool embedSalt;
-
-  const _Pbkdf2HashParams({
-    required this.password,
-    this.salt,
-    required this.iterations,
-    this.embedSalt = true,
-  });
-}
-
-/// Pure top-level worker for compute() isolate execution
-String _executePbkdf2Hash(_Pbkdf2HashParams params) {
-  return UserService.hashPassword(
-    params.password,
-    salt: params.salt,
-    iterations: params.iterations,
-    embedSalt: params.embedSalt,
-  );
-}
-
-class _LegacyCheckParams {
-  final String password;
-  final String salt;
-  final String storedHash;
-
-  const _LegacyCheckParams({
-    required this.password,
-    required this.salt,
-    required this.storedHash,
-  });
-}
-
-bool _executeLegacyHashCheck(_LegacyCheckParams params) {
-  final p = params.password;
-  final s = params.salt;
-  final stored = params.storedHash;
-
-  final candidatePseudo = UserService.hashPasswordPseudoPbkdf2(p, salt: s);
-  if (UserService.verifyHash(candidatePseudo, stored)) return true;
-
-  if (!stored.startsWith('pbkdf2_\$')) {
-    final candidateSingleIteration = UserService.hashPasswordSingleIteration(p, salt: s);
-    final candidateLegacyNoDelimiter = UserService.hashPasswordLegacyNoDelimiter(p, salt: s);
-    final candidateLegacy = UserService.hashPasswordLegacy(p);
-    final candidateOldStatic = UserService.hashPasswordOldStatic(p);
-    final candidateOldStaticNoDelim = UserService.hashPasswordLegacyNoDelimiter(p);
-
-    if (UserService.verifyHash(candidateSingleIteration, stored) ||
-        UserService.verifyHash(candidateLegacyNoDelimiter, stored) ||
-        UserService.verifyHash(candidateLegacy, stored) ||
-        UserService.verifyHash(candidateOldStatic, stored) ||
-        UserService.verifyHash(candidateOldStaticNoDelim, stored)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/// Structured inspection details of a stored password hash
-class StoredHashInfo {
-  final bool isModern;
-  final bool isPbkdf2;
-  final int iterations;
-  final String? salt;
-  final String digest;
-  final bool needsUpgrade;
-
-  const StoredHashInfo({
-    required this.isModern,
-    required this.isPbkdf2,
-    required this.iterations,
-    required this.salt,
-    required this.digest,
-    required this.needsUpgrade,
-  });
-}
+export 'lockout_service.dart';
+export 'password_hasher.dart';
+export 'recovery_request_service.dart';
 
 class UserService {
   final DatabaseService _dbService = DatabaseService();
 
-  static const int defaultIterations = 210000;
-  static const int legacyDefaultIterations = 10000;
-  static int hashIterations = defaultIterations;
-  static const int _derivedKeyBytes = 32;
+  /// Service-side authenticated session user ID synced with [AppProvider] login/logout.
+  /// Authoritative for role checks so untrusted caller names/parameters cannot bypass RBAC.
+  static int? _activeSessionUserId;
 
-  // Account Lockout Policy
-  static const int maxFailedAttempts = 5;
-  static const int initialLockoutMinutes = 15;
-  static const int maxLockoutMinutes = 1440; // Upper bound ceiling: 24 hours (1,440 minutes)
-  static const int maxLockoutMultiplier = maxLockoutMinutes ~/ initialLockoutMinutes; // 96x multiplier ceiling
-  // In-memory cache backed by persistent app_settings storage for restarts: username -> _LockoutRecord
-  static final Map<String, _LockoutRecord> _lockoutRegistry = {};
-  // In-memory suspended accounts cache backed by persistent app_settings storage: lowercase username
-  static final Set<String> _suspendedAccounts = {};
+  static int? get activeSessionUserId => _activeSessionUserId;
 
-  // Password Recovery Rate Limiting & Throttling Policy
-  static int maxRecoveryRequestsPerHour = 3;
-  static int maxDeviceRecoveryRequestsPerHour = 5;
-  static int deviceCooldownSeconds = 60;
-  // In-memory throttling registries
-  static final Map<String, List<DateTime>> _userRecoveryAttempts = {};
-  static final Map<String, List<DateTime>> _deviceRecoveryAttempts = {};
+  static const String keyPendingLegacyHashesCount = 'pending_legacy_hash_migrations_count';
+  static const String keyLegacyHashesRetired = 'legacy_hash_formats_retired';
 
-  /// Clears in-memory lockout cache to simulate fresh application restarts (for testing)
-  @visibleForTesting
-  static void clearLockoutMemoryCacheForTesting() {
-    _lockoutRegistry.clear();
-  }
-
-  /// Clears in-memory recovery rate limits and restores default thresholds (for testing)
-  @visibleForTesting
-  static void clearRecoveryRateLimits() {
-    _userRecoveryAttempts.clear();
-    _deviceRecoveryAttempts.clear();
-    maxRecoveryRequestsPerHour = 3;
-    maxDeviceRecoveryRequestsPerHour = 5;
-    deviceCooldownSeconds = 60;
-  }
-
-  /// Generates a cryptographically secure random salt of [length] bytes (default 16 bytes = 32 hex chars)
-  static String generateRandomSalt([int length = 16]) {
-    final random = Random.secure();
-    final bytes = List<int>.generate(length, (_) => random.nextInt(256));
-    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  }
-
-  /// Validates password complexity against system policy:
-  /// - Minimum 8 characters
-  /// - Cannot be 'admin'
-  static String? validatePasswordComplexity(String password) =>
-      ClinicalUtils.validatePasswordComplexity(password);
-
-  /// Parses and inspects stored hash format: modern 4-part, legacy 3-part PBKDF2, or legacy single-iteration
-  static StoredHashInfo parseStoredHash(String storedHash) {
-    if (storedHash.startsWith('pbkdf2_\$')) {
-      final parts = storedHash.split('\$');
-      // Format 1: Modern 4-part: ['pbkdf2_', 'i<iterations>', '<salt>', '<digest>']
-      if (parts.length >= 4) {
-        final iterStr = parts[1].startsWith('i') ? parts[1].substring(1) : parts[1];
-        final iter = int.tryParse(iterStr) ?? defaultIterations;
-        final salt = parts[2];
-        final digest = parts[3];
-        final isHexRandomSalt = salt.length >= 32 && RegExp(r'^[0-9a-fA-F]{32,}$').hasMatch(salt);
-        final isModern = iter >= defaultIterations && isHexRandomSalt;
-        return StoredHashInfo(
-          isModern: isModern,
-          isPbkdf2: true,
-          iterations: iter,
-          salt: salt,
-          digest: digest,
-          needsUpgrade: !isModern,
-        );
+  /// Counts accounts in `users` whose stored password hash is not modern PBKDF2
+  /// (`!parseStoredHash(password).isModern`).
+  Future<int> countAccountsNeedingHashUpgrade({DatabaseExecutor? txn}) async {
+    final db = txn ?? await _dbService.database;
+    final rows = await db.query('users', columns: ['password']);
+    int pending = 0;
+    for (final row in rows) {
+      final stored = (row['password'] as String?) ?? '';
+      if (!parseStoredHash(stored).isModern) {
+        pending++;
       }
-      // Format 2: Legacy 3-part: ['pbkdf2_', 'i<iterations>', '<digest>']
-      if (parts.length == 3) {
-        final iterStr = parts[1].startsWith('i') ? parts[1].substring(1) : parts[1];
-        final iter = int.tryParse(iterStr) ?? legacyDefaultIterations;
-        final digest = parts[2];
-        return StoredHashInfo(
-          isModern: false,
-          isPbkdf2: true,
-          iterations: iter,
-          salt: null,
-          digest: digest,
-          needsUpgrade: true,
-        );
+    }
+    return pending;
+  }
+
+  /// Recalculates and persists the count of accounts needing hash upgrade in `app_settings`.
+  /// Automatically marks legacy hash formats as retired (`legacy_hash_formats_retired = 'true'`)
+  /// once at least one user exists and zero accounts require migration.
+  Future<int> refreshLegacyHashMigrationStatus({DatabaseExecutor? txn}) async {
+    final db = txn ?? await _dbService.database;
+    final rows = await db.query('users', columns: ['password']);
+    int pending = 0;
+    for (final row in rows) {
+      final stored = (row['password'] as String?) ?? '';
+      if (!parseStoredHash(stored).isModern) {
+        pending++;
       }
     }
 
-    // Format 3: Legacy single-iteration (64-char hex) or pseudo-PBKDF2
-    return StoredHashInfo(
-      isModern: false,
-      isPbkdf2: false,
-      iterations: 1,
-      salt: null,
-      digest: storedHash,
-      needsUpgrade: true,
-    );
+    final bool shouldRetire = rows.isNotEmpty && pending == 0;
+    try {
+      await db.insert(
+        'app_settings',
+        {'key': keyPendingLegacyHashesCount, 'value': pending.toString()},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await db.insert(
+        'app_settings',
+        {'key': keyLegacyHashesRetired, 'value': shouldRetire ? 'true' : 'false'},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (e) {
+      AppLog.warning('Unable to persist legacy hash migration counter in app_settings: $e');
+    }
+
+    return pending;
   }
 
-  /// Standard PBKDF2-HMAC-SHA256 key derivation with per-user salt token (embedded in 4-part format by default)
+  /// Returns `true` when legacy hash formats have been retired (zero accounts need migration).
+  Future<bool> areLegacyHashFormatsRetired({DatabaseExecutor? txn}) async {
+    final pending = await countAccountsNeedingHashUpgrade(txn: txn);
+    if (pending > 0) return false;
+    final db = txn ?? await _dbService.database;
+    try {
+      final rows = await db.query(
+        'app_settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [keyLegacyHashesRetired],
+      );
+      if (rows.isNotEmpty && rows.first['value'] == 'true') {
+        return true;
+      }
+    } catch (_) {
+      // Minimal test schema without app_settings
+    }
+    return false;
+  }
+
+  static void setActiveSessionUserId(int? userId) {
+    _activeSessionUserId = userId;
+  }
+
+  // --- PasswordHasher compatibility delegates ---
+  static const int defaultIterations = PasswordHasher.defaultIterations;
+  static const int legacyDefaultIterations = PasswordHasher.legacyDefaultIterations;
+  static int get hashIterations => PasswordHasher.hashIterations;
+  static set hashIterations(int value) => PasswordHasher.hashIterations = value;
+
+  static String generateRandomSalt([int length = 16]) =>
+      PasswordHasher.generateRandomSalt(length);
+
+  static String? validatePasswordComplexity(String password) =>
+      PasswordHasher.validatePasswordComplexity(password);
+
+  static StoredHashInfo parseStoredHash(String storedHash) =>
+      PasswordHasher.parseStoredHash(storedHash);
+
   static String hashPassword(
     String password, {
     String? salt,
     int? iterations,
     bool embedSalt = true,
-  }) {
-    final effectiveIterations = iterations ?? hashIterations;
-    final String effectiveSalt;
-    if (salt != null && salt.isNotEmpty) {
-      effectiveSalt = salt.toLowerCase().trim();
-    } else {
-      effectiveSalt = generateRandomSalt();
-    }
+  }) =>
+      PasswordHasher.hashPassword(
+        password,
+        salt: salt,
+        iterations: iterations,
+        embedSalt: embedSalt,
+      );
 
-    final saltBytes = utf8.encode(effectiveSalt);
-    final passwordBytes = utf8.encode(password);
-
-    // Standard PBKDF2-HMAC-SHA256 derivation:
-    // U_1 = PRF(Password, Salt || INT_32_BE(1))
-    // U_k = PRF(Password, U_{k-1})
-    // F = U_1 ^ U_2 ^ ... ^ U_c
-    final hmac = Hmac(sha256, passwordBytes);
-    final initialBlock = <int>[...saltBytes, 0, 0, 0, 1];
-    var u = hmac.convert(initialBlock).bytes;
-    final f = List<int>.from(u);
-
-    for (int i = 1; i < effectiveIterations; i++) {
-      u = hmac.convert(u).bytes;
-      for (int k = 0; k < f.length; k++) {
-        f[k] ^= u[k];
-      }
-    }
-
-    final derivedBytes = f.sublist(0, _derivedKeyBytes);
-    final hexDigest = derivedBytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    if (embedSalt) {
-      return 'pbkdf2_\$i$effectiveIterations\$$effectiveSalt\$$hexDigest';
-    } else {
-      return 'pbkdf2_\$i$effectiveIterations\$$hexDigest';
-    }
-  }
-
-  /// Offload PBKDF2 cryptographic derivations via compute() to prevent UI thread freezing
   static Future<String> hashPasswordAsync(
     String password, {
     String? salt,
     int? iterations,
     bool embedSalt = true,
-  }) async {
-    return await compute(
-      _executePbkdf2Hash,
-      _Pbkdf2HashParams(
-        password: password,
+  }) =>
+      PasswordHasher.hashPasswordAsync(
+        password,
         salt: salt,
-        iterations: iterations ?? hashIterations,
+        iterations: iterations,
         embedSalt: embedSalt,
-      ),
-    );
-  }
-
-  /// Check whether an account is currently locked out (evaluates in-memory cache and persistent app_settings database records)
-  static Future<bool> isAccountLocked(String username) async {
-    final key = username.toLowerCase().trim();
-    final record = _lockoutRegistry[key];
-    if (record?.lockoutUntil != null) {
-      if (DateTime.now().isBefore(record!.lockoutUntil!)) {
-        return true;
-      } else {
-        // Cooldown expired: reset lockout status but keep record clean
-        _lockoutRegistry.remove(key);
-        try {
-          final db = await DatabaseService().database;
-          await db.delete('app_settings', where: 'key = ?', whereArgs: ['lockout_$key']);
-        } catch (e) {
-          AppLog.warning('Failed to delete expired lockout setting for $key: $e');
-        }
-        return false;
-      }
-    }
-
-    // Check persistent storage in app_settings
-    try {
-      final db = await DatabaseService().database;
-      final rows = await db.query('app_settings', where: 'key = ?', whereArgs: ['lockout_$key']);
-      if (rows.isNotEmpty) {
-        final lockUntilStr = rows.first['value'] as String?;
-        if (lockUntilStr != null) {
-          final lockUntil = DateTime.tryParse(lockUntilStr);
-          if (lockUntil != null && DateTime.now().isBefore(lockUntil)) {
-            // Restore to memory cache along with persisted multiplier
-            final multRows = await db.query('app_settings', where: 'key = ?', whereArgs: ['lockout_mult_$key']);
-            int mult = 1;
-            if (multRows.isNotEmpty) {
-              final parsedMult = int.tryParse(multRows.first['value'] as String? ?? '1') ?? 1;
-              mult = min(parsedMult, maxLockoutMultiplier);
-            }
-            final restored = _LockoutRecord();
-            restored.failedAttempts = maxFailedAttempts;
-            restored.lockoutMultiplier = mult;
-            restored.lockoutUntil = lockUntil;
-            _lockoutRegistry[key] = restored;
-            return true;
-          } else {
-            await db.delete('app_settings', where: 'key IN (?, ?)', whereArgs: ['lockout_$key', 'lockout_mult_$key']);
-          }
-        }
-      }
-    } catch (e) {
-      AppLog.warning('Failed to query lockout setting for $key: $e');
-    }
-
-    return false;
-  }
-
-  /// Gets remaining lockout duration for a locked account in minutes
-  static Future<int> getRemainingLockoutMinutes(String username) async {
-    final key = username.toLowerCase().trim();
-    final record = _lockoutRegistry[key];
-    if (record?.lockoutUntil != null) {
-      final diffSeconds = record!.lockoutUntil!.difference(DateTime.now()).inSeconds;
-      return diffSeconds > 0 ? (diffSeconds / 60).ceil() : 0;
-    }
-
-    // Fallback to checking persisted record
-    try {
-      final db = await DatabaseService().database;
-      final rows = await db.query('app_settings', where: 'key = ?', whereArgs: ['lockout_$key']);
-      if (rows.isNotEmpty) {
-        final lockUntilStr = rows.first['value'] as String?;
-        if (lockUntilStr != null) {
-          final lockUntil = DateTime.tryParse(lockUntilStr);
-          if (lockUntil != null) {
-            final diffSeconds = lockUntil.difference(DateTime.now()).inSeconds;
-            return diffSeconds > 0 ? (diffSeconds / 60).ceil() : 0;
-          }
-        }
-      }
-    } catch (e) {
-      AppLog.warning('Failed to query remaining lockout duration for $key: $e');
-    }
-
-    return 0;
-  }
-
-  /// Checks whether an account is suspended administratively
-  static Future<bool> isAccountSuspended(String username) async {
-    final key = username.toLowerCase().trim();
-    if (_suspendedAccounts.contains(key)) {
-      return true;
-    }
-
-    try {
-      final db = await DatabaseService().database;
-      final rows = await db.query(
-        'app_settings',
-        where: 'key = ?',
-        whereArgs: ['suspended_$key'],
       );
-      if (rows.isNotEmpty && rows.first['value'] == 'true') {
-        _suspendedAccounts.add(key);
-        return true;
-      }
-    } catch (e) {
-      AppLog.warning('Failed to query suspended status for $key: $e');
-    }
 
-    return false;
-  }
+  static bool verifyHash(String calculated, String stored) =>
+      PasswordHasher.verifyHash(calculated, stored);
 
-  /// Sets administrative suspension status for an account.
-  /// Throws [StateError] if attempting to suspend the last remaining active unlocked administrator.
+  static Future<bool> verifyPasswordDirectly(
+    String password,
+    String storedHash, {
+    String? username,
+    String? saltOverride,
+  }) =>
+      PasswordHasher.verifyPasswordDirectly(
+        password,
+        storedHash,
+        username: username,
+        saltOverride: saltOverride,
+      );
+
+  static String hashPasswordSingleIteration(String password, {String? salt}) =>
+      PasswordHasher.hashPasswordSingleIteration(password, salt: salt);
+
+  static String hashPasswordPseudoPbkdf2(
+    String password, {
+    String? salt,
+    int iterations = legacyDefaultIterations,
+  }) =>
+      PasswordHasher.hashPasswordPseudoPbkdf2(password, salt: salt, iterations: iterations);
+
+  static String hashPasswordLegacy(String password) =>
+      PasswordHasher.hashPasswordLegacy(password);
+
+  static String hashPasswordOldStatic(String password) =>
+      PasswordHasher.hashPasswordOldStatic(password);
+
+  static String hashPasswordLegacyNoDelimiter(String password, {String? salt}) =>
+      PasswordHasher.hashPasswordLegacyNoDelimiter(password, salt: salt);
+
+  // --- LockoutService compatibility delegates ---
+  static const int maxFailedAttempts = LockoutService.maxFailedAttempts;
+  static const int initialLockoutMinutes = LockoutService.initialLockoutMinutes;
+  static const int maxLockoutMinutes = LockoutService.maxLockoutMinutes;
+  static const int maxLockoutMultiplier = LockoutService.maxLockoutMultiplier;
+
+  @visibleForTesting
+  static void clearLockoutMemoryCacheForTesting() =>
+      LockoutService.clearLockoutMemoryCacheForTesting();
+
+  @visibleForTesting
+  static void clearSuspendedCache() => LockoutService.clearSuspendedCache();
+
+  static Future<bool> isAccountLocked(String username) =>
+      LockoutService.isAccountLocked(username);
+
+  static Future<int> getRemainingLockoutMinutes(String username) =>
+      LockoutService.getRemainingLockoutMinutes(username);
+
+  static Future<bool> isAccountSuspended(String username) =>
+      LockoutService.isAccountSuspended(username);
+
   static Future<void> setAccountSuspended(
     String username,
     bool suspended, {
     int? callerUserId,
     String? callerUsername,
-  }) async {
-    final key = username.toLowerCase().trim();
-    String? verifiedCaller = callerUsername;
-    if (verifiedCaller == null && callerUserId != null) {
-      try {
-        final callerRow = await UserService().verifyCaller(userId: callerUserId);
-        verifiedCaller = callerRow?['username'] as String?;
-      } catch (e) {
-        AppLog.warning('Failed to verify caller for setAccountSuspended: $e');
-      }
-    }
-    final effectiveAuditUser = verifiedCaller ?? 'Admin';
-
-    if (suspended) {
-      final db = await DatabaseService().database;
-      final targetUser = await db.query('users', where: 'LOWER(username) = ?', whereArgs: [key]);
-      if (targetUser.isNotEmpty && targetUser.first['role'] == 'admin') {
-        final targetId = targetUser.first['id'] as int?;
-        final remaining = await UserService().countActiveUnlockedAdmins(excludingUserId: targetId);
-        if (remaining < 1) {
-          throw StateError('لا يمكن تعطيل حساب المشرف النشط الأخير في النظام');
-        }
-      }
-      _suspendedAccounts.add(key);
-      await db.insert(
-        'app_settings',
-        {'key': 'suspended_$key', 'value': 'true'},
-        conflictAlgorithm: ConflictAlgorithm.replace,
+  }) =>
+      LockoutService.setAccountSuspended(
+        username,
+        suspended,
+        callerUserId: callerUserId,
+        callerUsername: callerUsername,
       );
-      await AuditService().logAction(
-        action: 'تعطيل حساب المستخدم "$username"',
-        dataType: 'Authentication',
-        userName: effectiveAuditUser,
-      );
-    } else {
-      _suspendedAccounts.remove(key);
-      try {
-        final db = await DatabaseService().database;
-        await db.delete('app_settings', where: 'key = ?', whereArgs: ['suspended_$key']);
-      } catch (e) {
-        AppLog.warning('Failed to delete suspended setting for $key: $e');
-      }
-      await AuditService().logAction(
-        action: 'إلغاء تعطيل حساب المستخدم "$username"',
-        dataType: 'Authentication',
-        userName: effectiveAuditUser,
-      );
-    }
-  }
 
-  /// Clears in-memory suspended accounts cache (for testing)
-  @visibleForTesting
-  static void clearSuspendedCache() {
-    _suspendedAccounts.clear();
-  }
+  static Future<void> recordFailedLogin(String username) =>
+      LockoutService.recordFailedLogin(username);
 
-  /// Counts active and unlocked administrators, excluding suspended accounts,
+  static int getLockoutMultiplier(String username) =>
+      LockoutService.getLockoutMultiplier(username);
+
+  static Future<void> clearLockout(String username, {String? performedByUsername}) =>
+      LockoutService.clearLockout(username, performedByUsername: performedByUsername);
+
+  static Future<Set<String>> getLockedUsernames() =>
+      LockoutService.getLockedUsernames();
+
+  // --- RecoveryRequestService compatibility delegates ---
+  static int get maxRecoveryRequestsPerHour =>
+      RecoveryRequestService.maxRecoveryRequestsPerHour;
+  static set maxRecoveryRequestsPerHour(int value) =>
+      RecoveryRequestService.maxRecoveryRequestsPerHour = value;
+
+  static int get maxDeviceRecoveryRequestsPerHour =>
+      RecoveryRequestService.maxDeviceRecoveryRequestsPerHour;
+  static set maxDeviceRecoveryRequestsPerHour(int value) =>
+      RecoveryRequestService.maxDeviceRecoveryRequestsPerHour = value;
+
+  static int get deviceCooldownSeconds =>
+      RecoveryRequestService.deviceCooldownSeconds;
+  static set deviceCooldownSeconds(int value) =>
+      RecoveryRequestService.deviceCooldownSeconds = value;
+
+  static void clearRecoveryRateLimits() =>
+      RecoveryRequestService.clearRecoveryRateLimits();
+
+  final RecoveryRequestService _recoveryService = RecoveryRequestService();
+
+  Future<bool> createAccountUnlockRequest(String username) =>
+      _recoveryService.createAccountUnlockRequest(username);
+
+  Future<bool> createPasswordRecoveryRequest(String username, {String? deviceId}) =>
+      _recoveryService.createPasswordRecoveryRequest(username, deviceId: deviceId);
+
+  Future<void> createUnapproveRequest(
+    String username,
+    int patientTestId,
+    String testName, {
+    int? userId,
+    DatabaseExecutor? txn,
+  }) =>
+      _recoveryService.createUnapproveRequest(
+        username,
+        patientTestId,
+        testName,
+        userId: userId,
+        txn: txn,
+      );
+
+  Future<List<Map<String, dynamic>>> getPendingRequests() =>
+      _recoveryService.getPendingRequests();
+
+  Future<void> updateRequestStatus(
+    int requestId,
+    String status, {
+    String? userName,
+    int? userId,
+    String? rejectionReason,
+  }) =>
+      _recoveryService.updateRequestStatus(
+        requestId,
+        status,
+        userName: userName,
+        userId: userId,
+        rejectionReason: rejectionReason,
+      );
+
   /// accounts locked due to failed login attempts, or an optional excluded user ID.
   Future<int> countActiveUnlockedAdmins({int? excludingUserId}) async {
     final db = await _dbService.database;
@@ -469,86 +322,7 @@ class UserService {
     return activeCount;
   }
 
-  /// Constant-time digest comparison to prevent timing attacks
-  static bool verifyHash(String calculated, String stored) {
-    if (calculated.length != stored.length) return false;
-    int diff = 0;
-    for (int i = 0; i < calculated.length; i++) {
-      diff |= calculated.codeUnitAt(i) ^ stored.codeUnitAt(i);
-    }
-    return diff == 0;
-  }
 
-  /// Verifies a candidate plaintext [password] against a [storedHash] using constant-time [verifyHash].
-  /// Does NOT increment failed login attempt counters or affect lockout state.
-  static Future<bool> verifyPasswordDirectly(
-    String password,
-    String storedHash, {
-    String? username,
-    String? saltOverride,
-  }) async {
-    if (storedHash.isEmpty) return false;
-
-    final hashInfo = parseStoredHash(storedHash);
-    if (hashInfo.isPbkdf2) {
-      if (hashInfo.salt != null && hashInfo.salt!.isNotEmpty) {
-        final candidate = await hashPasswordAsync(
-          password,
-          salt: hashInfo.salt,
-          iterations: hashInfo.iterations,
-          embedSalt: true,
-        );
-        if (verifyHash(candidate, storedHash)) {
-          return true;
-        }
-      } else if (username != null && username.isNotEmpty) {
-        final candidate = await hashPasswordAsync(
-          password,
-          salt: username.trim(),
-          iterations: hashInfo.iterations,
-          embedSalt: false,
-        );
-        if (verifyHash(candidate, storedHash)) {
-          return true;
-        }
-        if (saltOverride != null && saltOverride.isNotEmpty) {
-          final candidateOverride = await hashPasswordAsync(
-            password,
-            salt: saltOverride,
-            iterations: hashInfo.iterations,
-            embedSalt: false,
-          );
-          if (verifyHash(candidateOverride, storedHash)) {
-            return true;
-          }
-        }
-      }
-    }
-
-    final legacyMatch = await compute(
-      _executeLegacyHashCheck,
-      _LegacyCheckParams(
-        password: password,
-        salt: username?.trim() ?? '',
-        storedHash: storedHash,
-      ),
-    );
-    if (legacyMatch) return true;
-
-    if (saltOverride != null && saltOverride.trim().isNotEmpty) {
-      final legacyMatchOverride = await compute(
-        _executeLegacyHashCheck,
-        _LegacyCheckParams(
-          password: password,
-          salt: saltOverride.trim(),
-          storedHash: storedHash,
-        ),
-      );
-      if (legacyMatchOverride) return true;
-    }
-
-    return false;
-  }
 
   /// Verifies a user's current password directly against their stored database hash using [verifyHash].
   /// Completely bypasses login failure attempt counters and account lockout policies to prevent
@@ -595,53 +369,6 @@ class UserService {
     );
   }
 
-  /// Single iteration SHA-256 with delimiter (used in previous format)
-  static String hashPasswordSingleIteration(String password, {String? salt}) {
-    final effectiveSalt = (salt != null && salt.isNotEmpty)
-        ? salt.toLowerCase().trim()
-        : 'mlms_secure_salt_2026';
-    final bytes = utf8.encode('$password::$effectiveSalt');
-    return sha256.convert(bytes).toString();
-  }
-
-  /// Legacy pseudo-PBKDF2 format (sha256 initial + HMAC stretch with salt as key)
-  static String hashPasswordPseudoPbkdf2(String password, {String? salt, int iterations = legacyDefaultIterations}) {
-    final effectiveSalt = (salt != null && salt.isNotEmpty)
-        ? salt.toLowerCase().trim()
-        : 'mlms_secure_salt_2026';
-    
-    var currentBytes = utf8.encode('$password::$effectiveSalt');
-    var digest = sha256.convert(currentBytes);
-
-    final hmacKey = utf8.encode(effectiveSalt);
-    final hmac = Hmac(sha256, hmacKey);
-    for (int i = 1; i < iterations; i++) {
-      digest = hmac.convert(digest.bytes);
-    }
-
-    return 'pbkdf2_\$i$iterations\$${digest.toString()}';
-  }
-
-  /// Legacy static salt hashing used in previous builds
-  static String hashPasswordLegacy(String password) {
-    final bytes = utf8.encode('$password::mlms_salt_${password.length}_dynamic');
-    return sha256.convert(bytes).toString();
-  }
-
-  /// Old fallback static salt
-  static String hashPasswordOldStatic(String password) {
-    final bytes = utf8.encode('$password::mlms_secure_salt_2026');
-    return sha256.convert(bytes).toString();
-  }
-
-  /// Legacy formula without delimiter: sha256(password + salt)
-  static String hashPasswordLegacyNoDelimiter(String password, {String? salt}) {
-    final effectiveSalt = (salt != null && salt.isNotEmpty)
-        ? salt.toLowerCase().trim()
-        : 'mlms_secure_salt_2026';
-    final bytes = utf8.encode('$password$effectiveSalt');
-    return sha256.convert(bytes).toString();
-  }
 
   Future<void> clearForcePasswordChange(int userId) async {
     final db = await _dbService.database;
@@ -675,16 +402,14 @@ class UserService {
     final db = await _dbService.database;
     final normalizedUsername = user.username.trim().toLowerCase();
 
-    // Verify caller credentials against DB if provided
-    Map<String, dynamic>? caller;
-    if (effectiveCallerId != null || effectiveCallerName != null) {
-      caller = await verifyCaller(
-        userId: effectiveCallerId,
-        username: effectiveCallerName,
-        requireExists: effectiveCallerId != null,
-      );
-    }
-    final auditUser = caller?['username'] as String? ?? effectiveCallerName ?? 'Admin';
+    // Unconditional admin role verification against SQLite users by session/caller ID
+    // (never skipped when caller info is omitted)
+    final caller = await _requireAdmin(
+      callerUserId: effectiveCallerId,
+      callerUsername: effectiveCallerName,
+      requireUserId: true,
+    );
+    final auditUser = caller['username'] as String? ?? 'Admin';
 
     // Check for case-insensitive duplicate username
     final existing = await db.query(
@@ -693,7 +418,7 @@ class UserService {
       whereArgs: [normalizedUsername],
     );
     if (existing.isNotEmpty) {
-      throw ArgumentError('اسم المستخدم "${user.username}" مسجل بالفعل في النظام (غير حساس لحالة الأحرف).');
+      throw ArgumentError('${ServiceErrorCode.duplicateUsername}: Username "${user.username}" already exists.');
     }
 
     // Enforce password complexity validation prior to hashing
@@ -714,7 +439,9 @@ class UserService {
 
     final id = await db.insert('users', userMap);
     await AuditService().logAction(
-      action: 'إضافة مستخدم جديد: "${user.username}" بصلاحية "${user.role}"',
+      action: AuditActionCode.userAdded,
+      actionCode: AuditActionCode.userAdded,
+      params: {'username': user.username, 'role': user.role},
       dataType: 'Users',
       userName: auditUser,
     );
@@ -722,6 +449,7 @@ class UserService {
   }
 
   /// Verifies caller identity against SQLite database.
+  /// Prefers the service-side [_activeSessionUserId] when active and rejects mismatched caller IDs/names.
   /// Throws [SecurityException] if caller is not found (when [requireExists] is true) or if caller ID and username conflict.
   Future<Map<String, dynamic>?> verifyCaller({
     int? userId,
@@ -732,12 +460,20 @@ class UserService {
     final db = txn ?? await _dbService.database;
     Map<String, dynamic>? userRow;
 
-    if (userId != null) {
-      final rows = await db.query('users', where: 'id = ?', whereArgs: [userId]);
+    if (_activeSessionUserId != null && userId != null && userId != _activeSessionUserId) {
+      throw SecurityException(
+        'Caller userId ($userId) does not match active session ($_activeSessionUserId).', code: ServiceErrorCode.sessionUserMismatch,
+      );
+    }
+
+    final effectiveUserId = _activeSessionUserId ?? userId;
+
+    if (effectiveUserId != null) {
+      final rows = await db.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
       if (rows.isNotEmpty) {
         userRow = rows.first;
-      } else if (requireExists) {
-        throw SecurityException('معرف المستخدم المتصل ($userId) غير مسجل في قاعدة البيانات.');
+      } else if (requireExists || _activeSessionUserId != null) {
+        throw SecurityException('Caller userId ($effectiveUserId) not found in database.', code: ServiceErrorCode.callerIdNotFound);
       }
     }
 
@@ -746,19 +482,50 @@ class UserService {
       if (userRow != null) {
         final dbName = (userRow['username'] as String?)?.toLowerCase().trim();
         if (dbName != cleanName) {
-          throw SecurityException('تعارض أمني: معرف المستخدم ($userId) لا يتطابق مع اسم المستخدم المقدم ("$username").');
+          throw SecurityException('Caller userId ($effectiveUserId) does not match username ("$username").', code: ServiceErrorCode.callerIdentityMismatch);
         }
       } else {
         final rows = await db.query('users', where: 'LOWER(username) = ?', whereArgs: [cleanName]);
         if (rows.isNotEmpty) {
           userRow = rows.first;
         } else if (requireExists) {
-          throw SecurityException('المستخدم المتصل ("$username") غير مسجل في قاعدة البيانات.');
+          throw SecurityException('Caller username ("$username") not found in database.', code: ServiceErrorCode.callerUsernameNotFound);
         }
       }
     }
 
     return userRow;
+  }
+
+  /// Strictly enforces that the active session (or verified caller in DB) holds the 'admin' role.
+  /// Reads the caller's role directly from SQLite by session user ID and never exempts a passed 'admin' string.
+  Future<Map<String, dynamic>> _requireAdmin({
+    int? callerUserId,
+    String? callerUsername,
+    bool requireUserId = false,
+    DatabaseExecutor? txn,
+  }) async {
+    if (requireUserId && _activeSessionUserId == null && callerUserId == null) {
+      throw const SecurityException('Authenticated admin session ID is required.', code: ServiceErrorCode.adminSessionRequired);
+    }
+
+    final caller = await verifyCaller(
+      userId: callerUserId,
+      username: callerUsername,
+      requireExists: true,
+      txn: txn,
+    );
+
+    if (caller == null) {
+      throw const SecurityException('Admin login is required for this operation.', code: ServiceErrorCode.adminLoginRequired);
+    }
+
+    final callerRole = (caller['role'] as String?)?.trim().toLowerCase();
+    if (callerRole != 'admin') {
+      throw const SecurityException('Only administrators can perform this operation.', code: ServiceErrorCode.adminRoleRequired);
+    }
+
+    return caller;
   }
 
   Future<void> updateUser(
@@ -769,22 +536,34 @@ class UserService {
     int? callerUserId,
     String? callerUsername,
   }) async {
-    final effectiveCallerId = currentUserId ?? callerUserId;
+    final effectiveCallerId = _activeSessionUserId ?? currentUserId ?? callerUserId;
     final effectiveCallerName = currentUsername ?? callerUsername;
     final db = await _dbService.database;
     final userMap = user.toMap();
 
-    // Verify caller credentials against DB if provided
-    Map<String, dynamic>? caller;
-    if (effectiveCallerId != null || effectiveCallerName != null) {
-      caller = await verifyCaller(
-        userId: effectiveCallerId,
-        username: effectiveCallerName,
-        requireExists: effectiveCallerId != null,
-      );
+    // Mandatory database identity & role verification (never skipped when caller is absent)
+    if (effectiveCallerId == null) {
+      throw const SecurityException('Authenticated user ID is required to update user data.', code: ServiceErrorCode.authenticatedUserRequired);
     }
-    final verifiedCallerUsername = caller?['username'] as String? ?? effectiveCallerName;
-    final verifiedCallerRole = caller?['role'] as String?;
+
+    final caller = await verifyCaller(
+      userId: currentUserId ?? callerUserId,
+      username: effectiveCallerName,
+      requireExists: true,
+    );
+    if (caller == null) {
+      throw const SecurityException('Could not verify caller identity in database.', code: ServiceErrorCode.callerVerificationFailed);
+    }
+
+    final verifiedCallerId = caller['id'] as int?;
+    final verifiedCallerUsername = caller['username'] as String?;
+    final verifiedCallerRole = (caller['role'] as String?)?.trim().toLowerCase();
+
+    // Updating another user strictly requires the 'admin' role verified from SQLite
+    final isSelfUpdate = verifiedCallerId != null && user.id != null && verifiedCallerId == user.id;
+    if (!isSelfUpdate && verifiedCallerRole != 'admin') {
+      throw const SecurityException('Only administrators can modify other users.', code: ServiceErrorCode.adminRequiredToEditOthers);
+    }
 
     // Enforce password complexity validation if a new plaintext password is provided
     if (user.password.isNotEmpty && !isPasswordAlreadyHashed) {
@@ -806,33 +585,33 @@ class UserService {
       if (isDefaultAdmin) {
         // Prevent renaming the root admin account
         if (user.username.toLowerCase().trim() != 'admin') {
-          throw StateError('لا يمكن تعديل اسم المستخدم الخاص بالمشرف الرئيسي (admin)');
+          throw StateError('${ServiceErrorCode.cannotRenameRootAdmin}: Root admin username cannot be modified.');
         }
         // Prevent role downgrade of root admin
         if (user.role != 'admin') {
-          throw StateError('لا يمكن تعديل أو تخفيض صلاحيات المشرف الرئيسي (admin)');
+          throw StateError('${ServiceErrorCode.cannotDemoteRootAdmin}: Root admin role cannot be modified or demoted.');
         }
         // Prevent non-root admin from changing root admin password
         if (verifiedCallerUsername != null && verifiedCallerUsername.toLowerCase().trim() != 'admin') {
           if (user.password.isNotEmpty && !isPasswordAlreadyHashed) {
-            throw StateError('لا يمكن تغيير كلمة مرور المشرف الرئيسي إلا بواسطة الحساب نفسه');
+            throw StateError('${ServiceErrorCode.rootAdminSelfPasswordOnly}: Root admin password can only be changed by the root admin account.');
           }
         }
       }
 
       // Role modification guard: only admin can modify user roles
-      if (caller != null && verifiedCallerRole != 'admin' && existingRole != user.role) {
-        throw const SecurityException('غير مصرح: تعديل صلاحيات المستخدمين مقتصر على المشرف (Admin)');
+      if (verifiedCallerRole != 'admin' && existingRole != user.role) {
+        throw const SecurityException('Unauthorized: Only administrators can modify user roles.', code: ServiceErrorCode.adminRequiredToChangeRole);
       }
 
       // Check if user is being downgraded from admin
       if (existingRole == 'admin' && user.role != 'admin') {
-        if (caller != null && verifiedCallerRole != 'admin') {
-          throw const SecurityException('فقط المشرف يمكنه تعديل أو تخفيض صلاحيات المشرفين');
+        if (verifiedCallerRole != 'admin') {
+          throw const SecurityException('Only administrators can modify or demote admin accounts.', code: ServiceErrorCode.adminRequiredToDemoteAdmin);
         }
         final remainingActiveAdmins = await countActiveUnlockedAdmins(excludingUserId: user.id);
         if (remainingActiveAdmins < 1) {
-          throw StateError('لا يمكن تخفيض صلاحية المشرف الأخير في النظام');
+          throw StateError('${ServiceErrorCode.cannotDemoteLastAdmin}: Cannot demote the last active administrator.');
         }
       }
 
@@ -847,7 +626,7 @@ class UserService {
           whereArgs: [user.username.trim().toLowerCase(), user.id],
         );
         if (existingWithNewName.isNotEmpty) {
-          throw ArgumentError('اسم المستخدم "${user.username}" مسجل بالفعل لمستخدم آخر (غير حساس لحالة الأحرف).');
+          throw ArgumentError('${ServiceErrorCode.duplicateUsername}: Username "${user.username}" is already registered to another user.');
         }
       }
 
@@ -909,14 +688,18 @@ class UserService {
       // Audit logs
       if (existingUsername.isNotEmpty && existingUsername != user.username) {
         await AuditService().logAction(
-          action: 'تعديل اسم المستخدم من "$existingUsername" إلى "${user.username}"',
+          action: AuditActionCode.userRenamed,
+          actionCode: AuditActionCode.userRenamed,
+          params: {'oldUsername': existingUsername, 'newUsername': user.username},
           dataType: 'Users',
           userName: verifiedCallerUsername ?? 'Admin',
         );
       }
       if (existingRole != user.role) {
         await AuditService().logAction(
-          action: 'تعديل صلاحية المستخدم "${user.username}" من "$existingRole" إلى "${user.role}"',
+          action: AuditActionCode.userRoleChanged,
+          actionCode: AuditActionCode.userRoleChanged,
+          params: {'username': user.username, 'oldRole': existingRole, 'newRole': user.role},
           dataType: 'Users',
           userName: verifiedCallerUsername ?? 'Admin',
         );
@@ -936,28 +719,38 @@ class UserService {
     );
   }
 
-  /// Deletes a user dynamically preventing self-deletion, non-admin deletion of root admin, or deletion of the last admin
+  /// Deletes a user dynamically preventing self-deletion, non-admin deletion, or deletion of the last admin.
+  /// Enforces an unconditional database admin role check strictly by session/caller user ID
+  /// (never relies on passed caller names and never skips when caller ID is omitted).
   Future<bool> deleteUser(int id, {int? currentUserId, String? currentUsername}) async {
     final db = await _dbService.database;
 
-    // 1. Prevent self-deletion
-    if (currentUserId != null && id == currentUserId) {
+    // Reject session/caller ID mismatch
+    if (_activeSessionUserId != null &&
+        currentUserId != null &&
+        currentUserId != _activeSessionUserId) {
       return false;
     }
 
-    // Verify caller credentials against DB if provided
-    final caller = await verifyCaller(
-      userId: currentUserId,
-      username: currentUsername,
-      requireExists: currentUserId != null,
-    );
+    final effectiveCallerId = _activeSessionUserId ?? currentUserId;
+    if (effectiveCallerId == null) {
+      return false;
+    }
 
-    // If caller was verified from DB, also check self-deletion against verified caller ID or username
-    if (caller != null) {
-      final callerId = caller['id'] as int?;
-      if (callerId != null && callerId == id) {
-        return false;
-      }
+    // 1. Prevent self-deletion
+    if (id == effectiveCallerId) {
+      return false;
+    }
+
+    // Unconditional DB role lookup strictly by caller ID
+    final callerRows = await db.query('users', where: 'id = ?', whereArgs: [effectiveCallerId]);
+    if (callerRows.isEmpty) {
+      return false;
+    }
+    final caller = callerRows.first;
+    final callerRole = (caller['role'] as String?)?.trim().toLowerCase();
+    if (callerRole != 'admin') {
+      return false;
     }
 
     final targetUser = await db.query('users', where: 'id = ?', whereArgs: [id]);
@@ -965,12 +758,6 @@ class UserService {
 
     final targetUsername = (targetUser.first['username'] as String?) ?? '';
     final targetRole = targetUser.first['role'] as String?;
-    final callerRole = caller?['role'] as String?;
-
-    // If caller is verified from DB and is not an admin, block deletion of other users
-    if (caller != null && callerRole != 'admin') {
-      return false;
-    }
 
     // 2. Prevent deleting the last remaining active Administrator
     if (targetRole == 'admin') {
@@ -980,21 +767,15 @@ class UserService {
       }
     }
 
-    // 3. Immutability guard for the default 'admin' account:
-    // Can only be deleted by another verified user holding the 'admin' role
-    if (targetUsername.toLowerCase() == 'admin') {
-      if (callerRole != 'admin') {
-        return false;
-      }
-    }
-
     final deletedRows = await db.delete('users', where: 'id = ?', whereArgs: [id]);
     if (deletedRows > 0) {
       await clearLockout(targetUsername);
       await setAccountSuspended(targetUsername, false);
-      final auditUserName = caller?['username'] as String? ?? currentUsername ?? 'Admin';
+      final auditUserName = (caller['username'] as String?) ?? 'Admin';
       await AuditService().logAction(
-        action: 'حذف المستخدم "$targetUsername" ذو الصلاحية "$targetRole"',
+        action: AuditActionCode.userDeleted,
+        actionCode: AuditActionCode.userDeleted,
+        params: {'username': targetUsername, 'role': targetRole},
         dataType: 'Users',
         userName: auditUserName,
       );
@@ -1022,7 +803,9 @@ class UserService {
     // 0. Check account suspended state
     if (await isAccountSuspended(cleanUsername)) {
       await AuditService().logAction(
-        action: 'محاولة تسجيل دخول مرفوضة لحساب معطل: "$cleanUsername"',
+        action: AuditActionCode.loginRejectedSuspended,
+        actionCode: AuditActionCode.loginRejectedSuspended,
+        params: {'username': cleanUsername},
         dataType: 'Authentication',
         userName: cleanUsername,
       );
@@ -1033,12 +816,14 @@ class UserService {
     if (await isAccountLocked(cleanUsername)) {
       final remainingMins = await getRemainingLockoutMinutes(cleanUsername);
       await AuditService().logAction(
-        action: 'محاولة تسجيل دخول مرفوضة لحساب مقفل مؤقتاً: "$cleanUsername" (متبقي $remainingMins دقيقة)',
+        action: AuditActionCode.loginRejectedLocked,
+        actionCode: AuditActionCode.loginRejectedLocked,
+        params: {'username': cleanUsername, 'remainingMinutes': remainingMins},
         dataType: 'Authentication',
         userName: cleanUsername,
       );
       throw AccountLockedException(
-        'تم قفل هذا الحساب مؤقتاً بسبب تكرار محاولات الدخول الخاطئة. يرجى الانتظار $remainingMins دقيقة قبل المحاولة مجدداً.',
+        'Account is temporarily locked due to repeated failed login attempts. Retry in $remainingMins minute(s).',
         remainingMinutes: remainingMins,
       );
     }
@@ -1119,36 +904,35 @@ class UserService {
     }
 
     if (!isMatch) {
-      // Lazy-evaluation: offload pseudo-PBKDF2 and legacy candidates to background isolate worker
-      final legacyMatch = await compute(
-        _executeLegacyHashCheck,
-        _LegacyCheckParams(
+      // Guard legacy format retirement: once zero accounts require migration and
+      // legacy_hash_formats_retired == 'true', skip legacy hash fallback completely.
+      final legacyRetired = await areLegacyHashFormatsRetired();
+      if (!legacyRetired) {
+        // Lazy-evaluation: offload pseudo-PBKDF2 and legacy candidates to background isolate worker
+        final legacyMatch = await PasswordHasher.verifyLegacyHashAsync(
           password: password,
           salt: cleanUsername,
           storedHash: storedHash,
-        ),
-      );
-      if (legacyMatch) {
-        isMatch = true;
-        needsUpgrade = true;
-      } else if (renameOldSalt != null && renameOldSalt.isNotEmpty) {
-        final legacyMatchOldSalt = await compute(
-          _executeLegacyHashCheck,
-          _LegacyCheckParams(
+        );
+        if (legacyMatch) {
+          isMatch = true;
+          needsUpgrade = true;
+        } else if (renameOldSalt != null && renameOldSalt.isNotEmpty) {
+          final legacyMatchOldSalt = await PasswordHasher.verifyLegacyHashAsync(
             password: password,
             salt: renameOldSalt,
             storedHash: storedHash,
-          ),
-        );
-        if (legacyMatchOldSalt) {
-          isMatch = true;
-          needsUpgrade = true;
+          );
+          if (legacyMatchOldSalt) {
+            isMatch = true;
+            needsUpgrade = true;
+          }
         }
       }
     }
 
     if (!isMatch) {
-      await _recordFailedLoginAttempt(cleanUsername);
+      await LockoutService.recordFailedLogin(cleanUsername);
       return null;
     }
 
@@ -1181,12 +965,17 @@ class UserService {
         AppLog.warning('Failed to delete obsolete user_salt for ${userRow['id']}: $e');
       }
       await AuditService().logAction(
-        action: 'ترقية تجزئة كلمة المرور للمستخدم "$cleanUsername" إلى معيار PBKDF2 الحديث ($defaultIterations تكرار)',
+        action: AuditActionCode.passwordHashUpgraded,
+        actionCode: AuditActionCode.passwordHashUpgraded,
+        params: {'username': cleanUsername, 'iterations': defaultIterations},
         dataType: 'SecurityAudit',
         userName: cleanUsername,
       );
       updatedRow['password'] = newHash;
     }
+
+    // Track accounts needing hash upgrade and auto-retire legacy formats when count hits 0
+    await refreshLegacyHashMigrationStatus();
 
     final isDefaultAdmin = lowerUsername == 'admin';
     final isUsernameEqualToPassword = lowerUsername == password.trim().toLowerCase();
@@ -1212,352 +1001,7 @@ class UserService {
     return UserModel.fromMap(updatedRow);
   }
 
-  /// Records a failed login attempt (exposed for tests)
-  @visibleForTesting
-  static Future<void> recordFailedLogin(String username) => _recordFailedLoginAttempt(username);
 
-  /// Returns the current lockout multiplier for an account (exposed for tests)
-  @visibleForTesting
-  static int getLockoutMultiplier(String username) {
-    final key = username.toLowerCase().trim();
-    return _lockoutRegistry[key]?.lockoutMultiplier ?? 0;
-  }
-
-  /// Records a failed login attempt, triggers lockout policy after 5 failures with exponential cooldown
-  static Future<void> _recordFailedLoginAttempt(String username) async {
-    final key = username.toLowerCase().trim();
-    // Ensure existing persisted multiplier is considered if memory record was empty
-    if (!_lockoutRegistry.containsKey(key)) {
-      await isAccountLocked(key);
-    }
-    final record = _lockoutRegistry[key] ?? _LockoutRecord();
-    record.failedAttempts += 1;
-    record.lastFailureTime = DateTime.now();
-
-    if (record.failedAttempts >= maxFailedAttempts) {
-      final nextMultiplier = (record.lockoutMultiplier <= 0) ? 1 : record.lockoutMultiplier * 2;
-      record.lockoutMultiplier = min(nextMultiplier, maxLockoutMultiplier);
-      final durationMinutes = min(initialLockoutMinutes * record.lockoutMultiplier, maxLockoutMinutes);
-      final lockoutDuration = Duration(minutes: durationMinutes);
-      record.lockoutUntil = DateTime.now().add(lockoutDuration);
-
-      await AuditService().logAction(
-        action: 'قفل أمني للحساب "$username" بعد ${record.failedAttempts} محاولات دخول فاشلة متتالية لمدة ${lockoutDuration.inMinutes} دقيقة',
-        dataType: 'SecurityAudit',
-        userName: username,
-      );
-
-      // Persist lockout timestamp and multiplier into app_settings to survive restarts
-      try {
-        final db = await DatabaseService().database;
-        await db.insert('app_settings', {
-          'key': 'lockout_$key',
-          'value': record.lockoutUntil!.toIso8601String(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-        await db.insert('app_settings', {
-          'key': 'lockout_mult_$key',
-          'value': record.lockoutMultiplier.toString(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-      } catch (e) {
-        AppLog.error('Lockout persistence error: $e');
-      }
-    } else {
-      await AuditService().logAction(
-        action: 'فشل محاولة تسجيل دخول للحساب "$username" (المحاولة ${record.failedAttempts} من $maxFailedAttempts)',
-        dataType: 'SecurityAudit',
-        userName: username,
-      );
-    }
-
-    _lockoutRegistry[key] = record;
-  }
-
-  /// Reset lockout state for administrative overrides, unlocking, or testing.
-  /// If [performedByUsername] is provided, records a structured security audit log entry.
-  static Future<void> clearLockout(String username, {String? performedByUsername}) async {
-    final key = username.toLowerCase().trim();
-    _lockoutRegistry.remove(key);
-    try {
-      final db = await DatabaseService().database;
-      await db.delete('app_settings', where: 'key IN (?, ?)', whereArgs: ['lockout_$key', 'lockout_mult_$key']);
-    } catch (e) {
-      AppLog.warning('Failed to delete lockout settings for $key: $e');
-    }
-
-    if (performedByUsername != null && performedByUsername.isNotEmpty) {
-      await AuditService().logAction(
-        action: 'إلغاء القفل الأمني لحساب المستخدم "$username"',
-        dataType: 'SecurityAudit',
-        userName: performedByUsername,
-      );
-    }
-  }
-
-  /// Returns a set of all currently locked usernames (normalized to lowercase),
-  /// merging both the in-memory cache and persistent app_settings database storage.
-  static Future<Set<String>> getLockedUsernames() async {
-    final locked = <String>{};
-    final now = DateTime.now();
-
-    // Check in-memory cache
-    _lockoutRegistry.forEach((key, record) {
-      if (record.lockoutUntil != null && now.isBefore(record.lockoutUntil!)) {
-        locked.add(key);
-      }
-    });
-
-    // Check persistent app_settings records in database
-    try {
-      final db = await DatabaseService().database;
-      final rows = await db.query(
-        'app_settings',
-        where: "key LIKE 'lockout_%' AND key NOT LIKE 'lockout_mult_%'",
-      );
-      for (final row in rows) {
-        final keyStr = row['key'] as String;
-        final rawUser = keyStr.replaceFirst('lockout_', '');
-        final lockUntilStr = row['value'] as String?;
-        if (lockUntilStr != null) {
-          final lockUntil = DateTime.tryParse(lockUntilStr);
-          if (lockUntil != null && now.isBefore(lockUntil)) {
-            locked.add(rawUser.toLowerCase().trim());
-          }
-        }
-      }
-    } catch (e) {
-      AppLog.warning('Failed to query locked usernames from app_settings: $e');
-    }
-
-    return locked;
-  }
-
-  /// Creates an administrative account unlock request from a locked user
-  Future<bool> createAccountUnlockRequest(String username) async {
-    final db = await _dbService.database;
-    final cleanUsername = username.trim();
-    final userCheck = await db.query(
-      'users',
-      where: 'LOWER(username) = ?',
-      whereArgs: [cleanUsername.toLowerCase()],
-    );
-    if (userCheck.isEmpty) {
-      return false;
-    }
-    await db.insert('admin_requests', {
-      'username': userCheck.first['username'] ?? cleanUsername,
-      'request_type': 'Account Unlock',
-      'created_at': DateTime.now().toIso8601String(),
-      'status': 'Pending',
-    });
-    await AuditService().logAction(
-      action: 'طلب إلغاء قفل الحساب للمستخدم "$cleanUsername"',
-      dataType: 'Authentication',
-      userName: cleanUsername,
-    );
-    return true;
-  }
-
-  /// Creates a password recovery request imposing rate limiting, per-device/username throttling, and request caps.
-  /// Throws [PasswordRecoveryRateLimitException] if rate limits or request caps are exceeded.
-  Future<bool> createPasswordRecoveryRequest(String username, {String? deviceId}) async {
-    final cleanUsername = username.trim();
-    final normUser = cleanUsername.toLowerCase();
-    final effectiveDevice = (deviceId != null && deviceId.isNotEmpty) ? deviceId.trim().toLowerCase() : 'local_device';
-    final now = DateTime.now();
-
-    // 1. Per-device rapid-request cooldown check (minimum deviceCooldownSeconds between attempts)
-    final deviceAttempts = _deviceRecoveryAttempts[effectiveDevice] ?? [];
-    deviceAttempts.removeWhere((t) => now.difference(t).inHours >= 1);
-    if (deviceCooldownSeconds > 0 && deviceAttempts.isNotEmpty) {
-      final lastDeviceAttempt = deviceAttempts.last;
-      final diffSeconds = now.difference(lastDeviceAttempt).inSeconds;
-      if (diffSeconds < deviceCooldownSeconds) {
-        final waitSec = deviceCooldownSeconds - diffSeconds;
-        throw PasswordRecoveryRateLimitException(
-          'يرجى الانتظار $waitSec ثانية قبل إرسال طلب جديد من هذا الجهاز.',
-          remainingMinutes: (waitSec / 60).ceil(),
-        );
-      }
-    }
-
-    // 2. Per-device hourly request cap check
-    if (deviceAttempts.length >= maxDeviceRecoveryRequestsPerHour) {
-      final oldestAttempt = deviceAttempts.first;
-      final remainingMins = 60 - now.difference(oldestAttempt).inMinutes;
-      throw PasswordRecoveryRateLimitException(
-        'تم تجاوز الحد الأقصى لطلبات استعادة كلمة المرور من هذا الجهاز ($maxDeviceRecoveryRequestsPerHour طلبات في الساعة). يرجى الانتظار $remainingMins دقيقة.',
-        remainingMinutes: remainingMins > 0 ? remainingMins : 1,
-      );
-    }
-
-    final db = await _dbService.database;
-    final userCheck = await db.query(
-      'users',
-      where: 'LOWER(username) = ?',
-      whereArgs: [normUser],
-    );
-
-    // If user does not exist, record device attempt to prevent user enumeration flooding, then return false
-    if (userCheck.isEmpty) {
-      deviceAttempts.add(now);
-      _deviceRecoveryAttempts[effectiveDevice] = deviceAttempts;
-      return false;
-    }
-
-    // 3. Per-username pending request cap: block duplicate pending recovery requests
-    final pending = await db.query(
-      'admin_requests',
-      where: 'LOWER(username) = ? AND request_type = ? AND status = ?',
-      whereArgs: [normUser, 'Password Recovery', 'Pending'],
-    );
-    if (pending.isNotEmpty) {
-      throw const PasswordRecoveryRateLimitException(
-        'يوجد طلب استعادة كلمة مرور معلق بالفعل لهذا الحساب لدى إدارة المختبر.',
-        hasPendingRequest: true,
-      );
-    }
-
-    // 4. Per-username hourly request cap: maximum requests per rolling 1 hour
-    final oneHourAgo = now.subtract(const Duration(hours: 1)).toIso8601String();
-    final recentDbRequests = await db.query(
-      'admin_requests',
-      where: 'LOWER(username) = ? AND request_type = ? AND created_at >= ?',
-      whereArgs: [normUser, 'Password Recovery', oneHourAgo],
-      orderBy: 'created_at ASC',
-    );
-
-    final userAttempts = _userRecoveryAttempts[normUser] ?? [];
-    userAttempts.removeWhere((t) => now.difference(t).inHours >= 1);
-
-    final totalUserAttempts = max(recentDbRequests.length, userAttempts.length);
-    if (totalUserAttempts >= maxRecoveryRequestsPerHour) {
-      DateTime oldestTime = now;
-      if (recentDbRequests.isNotEmpty) {
-        oldestTime = DateTime.tryParse(recentDbRequests.first['created_at'] as String? ?? '') ?? now;
-      } else if (userAttempts.isNotEmpty) {
-        oldestTime = userAttempts.first;
-      }
-      final remainingMins = 60 - now.difference(oldestTime).inMinutes;
-      throw PasswordRecoveryRateLimitException(
-        'تم تجاوز الحد الأقصى المسموح به لطلبات استعادة كلمة المرور لهذا الحساب ($maxRecoveryRequestsPerHour طلبات في الساعة). يرجى الانتظار $remainingMins دقيقة.',
-        remainingMinutes: remainingMins > 0 ? remainingMins : 1,
-      );
-    }
-
-    // Record success in throttle registries
-    deviceAttempts.add(now);
-    _deviceRecoveryAttempts[effectiveDevice] = deviceAttempts;
-    userAttempts.add(now);
-    _userRecoveryAttempts[normUser] = userAttempts;
-
-    await db.insert('admin_requests', {
-      'username': userCheck.first['username'] ?? cleanUsername,
-      'request_type': 'Password Recovery',
-      'created_at': now.toIso8601String(),
-      'status': 'Pending',
-    });
-    await AuditService().logAction(
-      action: 'طلب استعادة كلمة مرور للمستخدم "$cleanUsername"',
-      dataType: 'Authentication',
-      userName: cleanUsername,
-    );
-    return true;
-  }
-
-  Future<void> createUnapproveRequest(
-    String username,
-    int patientTestId,
-    String testName, {
-    int? userId,
-    DatabaseExecutor? txn,
-  }) async {
-    final cleanUsername = username.trim();
-    final cleanTestName = testName.trim();
-    final executor = txn ?? await _dbService.database;
-
-    final caller = await verifyCaller(
-      userId: userId,
-      username: cleanUsername,
-      requireExists: false,
-      txn: txn,
-    );
-    final verifiedUsername = caller?['username'] as String? ?? (cleanUsername.isNotEmpty ? cleanUsername : 'User');
-
-    await executor.insert('admin_requests', {
-      'username': verifiedUsername,
-      'request_type': 'Unapprove Test',
-      'details': jsonEncode({
-        'patient_test_id': patientTestId,
-        'test_name': cleanTestName,
-      }),
-      'created_at': DateTime.now().toIso8601String(),
-      'status': 'Pending',
-    });
-
-    await AuditService().logAction(
-      action: 'طلب إلغاء اعتماد نتيجة الفحص "$cleanTestName" (رقم #$patientTestId)',
-      dataType: 'AdminRequests',
-      userName: verifiedUsername,
-      txn: txn,
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getPendingRequests() async {
-    final db = await _dbService.database;
-    return await db.query(
-      'admin_requests',
-      where: 'status = ?',
-      whereArgs: ['Pending'],
-      orderBy: 'created_at DESC',
-    );
-  }
-
-  Future<void> updateRequestStatus(
-    int requestId,
-    String status, {
-    String? userName,
-    int? userId,
-    String? rejectionReason,
-  }) async {
-    final caller = await verifyCaller(
-      userId: userId,
-      username: userName,
-      requireExists: userId != null,
-    );
-    final verifiedUserName = caller?['username'] as String? ?? userName ?? 'Admin';
-
-    final db = await _dbService.database;
-    final requestRows = await db.query('admin_requests', where: 'id = ?', whereArgs: [requestId]);
-    final requestInfo = requestRows.isNotEmpty ? requestRows.first : null;
-    final reqType = requestInfo?['request_type'] ?? 'Request';
-    final targetUser = requestInfo?['username'] ?? '';
-
-    final updateData = <String, dynamic>{'status': status};
-    if (rejectionReason != null && rejectionReason.trim().isNotEmpty) {
-      final cleanReason = rejectionReason.trim();
-      final existingDetails = requestInfo?['details'] as String?;
-      updateData['details'] = (existingDetails != null && existingDetails.isNotEmpty)
-          ? '$existingDetails | سبب الرفض: $cleanReason'
-          : 'سبب الرفض: $cleanReason';
-    }
-
-    await db.update(
-      'admin_requests',
-      updateData,
-      where: 'id = ?',
-      whereArgs: [requestId],
-    );
-
-    final reasonSuffix = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
-        ? ' (سبب الرفض: ${rejectionReason.trim()})'
-        : '';
-
-    await AuditService().logAction(
-      action: 'تحديث حالة الطلب #$requestId ($reqType للمستخدم "$targetUser") إلى: $status$reasonSuffix',
-      dataType: 'AdminRequests',
-      userName: verifiedUserName,
-    );
-  }
 
   Future<void> resetUserPassword(
     String username,
@@ -1574,48 +1018,46 @@ class UserService {
 
     final db = await _dbService.database;
 
-    // Verify performing caller identity and permissions against database
+    // Verify performing caller identity and admin role strictly against database (no 'admin' string bypass)
     Map<String, dynamic>? caller;
-    if (performedByUserId != null || (performedByUsername != null && performedByUsername.isNotEmpty)) {
-      caller = await verifyCaller(
-        userId: performedByUserId,
-        username: performedByUsername,
-        requireExists: performedByUserId != null || (performedByUsername != null && performedByUsername.toLowerCase() != 'admin'),
+    if (_activeSessionUserId != null ||
+        performedByUserId != null ||
+        (performedByUsername != null && performedByUsername.isNotEmpty)) {
+      caller = await _requireAdmin(
+        callerUserId: performedByUserId,
+        callerUsername: performedByUsername,
       );
-
-      // If caller exists in DB, ensure caller has admin role
-      if (caller != null) {
-        final callerRole = caller['role'] as String?;
-        if (callerRole != 'admin') {
-          throw const SecurityException('فقط المشرف (Admin) يمكنه إعادة تعيين كلمات المرور للمستخدمين');
-        }
-      } else if (performedByUsername != null && performedByUsername.toLowerCase() != 'admin') {
-        // Caller claimed a non-default username that does not exist in the database
-        throw SecurityException('المستخدم القائم بالعملية ("$performedByUsername") غير مسجل في قاعدة البيانات');
-      }
     }
 
-    final verifiedCallerName = caller?['username'] as String? ?? performedByUsername;
+    final verifiedCallerName = caller?['username'] as String?;
 
     // Default admin protection guard: only root admin can reset root admin
     if (username.toLowerCase() == 'admin' &&
         verifiedCallerName != null &&
         verifiedCallerName.toLowerCase() != 'admin') {
-      throw StateError('لا يمكن إعادة تعيين كلمة مرور المشرف الرئيسي إلا من حسابه الخاص');
+      throw StateError('${ServiceErrorCode.rootAdminSelfPasswordOnly}: Root admin password can only be reset from their own account.');
     }
 
     final effectiveSalt = (salt != null && salt.isNotEmpty)
         ? salt
         : generateRandomSalt();
     final hashed = await hashPasswordAsync(newPassword, salt: effectiveSalt, iterations: defaultIterations);
+
+    // Compute force_password_change using the username-equals-password rule (case-insensitive, trimmed)
+    // matching addUser and updateUser for non-default accounts
+    final normalizedUsername = username.trim().toLowerCase();
+    final isNonDefault = normalizedUsername != 'admin';
+    final isUsernameEqualToPassword = normalizedUsername == newPassword.trim().toLowerCase();
+    final forceChange = (isNonDefault && isUsernameEqualToPassword) ? 1 : 0;
+
     final count = await db.update(
       'users',
       {
         'password': hashed,
-        'force_password_change': 0,
+        'force_password_change': forceChange,
       },
       where: 'LOWER(username) = ?',
-      whereArgs: [username.toLowerCase().trim()],
+      whereArgs: [normalizedUsername],
     );
 
     if (count > 0) {
@@ -1633,7 +1075,9 @@ class UserService {
       // Clear any active lockout and reset counters on administrative password reset
       await clearLockout(username);
       await AuditService().logAction(
-        action: 'إعادة تعيين كلمة المرور للمستخدم "$username" وإلغاء أي قفل أمني نشط',
+        action: AuditActionCode.passwordResetByAdmin,
+        actionCode: AuditActionCode.passwordResetByAdmin,
+        params: {'username': username},
         dataType: 'SecurityAudit',
         userName: verifiedCallerName ?? 'Admin',
       );
@@ -1641,55 +1085,17 @@ class UserService {
   }
 }
 
-/// Internal helper class tracking login attempts and lockout timestamps
-class _LockoutRecord {
-  int failedAttempts = 0;
-  int lockoutMultiplier = 0;
-  DateTime? lastFailureTime;
-  DateTime? lockoutUntil;
-}
-
-/// Thrown when an account is temporarily locked due to excessive failed attempts
-class AccountLockedException implements Exception {
-  final String message;
-  final int remainingMinutes;
-
-  AccountLockedException(this.message, {required this.remainingMinutes});
-
-  @override
-  String toString() => message;
-}
 
 /// Thrown when an unauthorized caller or identity spoofing is detected
 class SecurityException implements Exception {
+  final String code;
   final String message;
-  const SecurityException(this.message);
-
-  @override
-  String toString() => 'SecurityException: $message';
-}
-
-/// Thrown when an account has been suspended administratively
-class AccountSuspendedException implements Exception {
-  final String message;
-  const AccountSuspendedException([this.message = 'هذا الحساب معطل حالياً من قبل الإدارة. يرجى مراجعة المسؤول.']);
-
-  @override
-  String toString() => message;
-}
-
-/// Thrown when password recovery requests exceed rate limits, caps, or device throttle thresholds
-class PasswordRecoveryRateLimitException implements Exception {
-  final String message;
-  final int remainingMinutes;
-  final bool hasPendingRequest;
-
-  const PasswordRecoveryRateLimitException(
+  const SecurityException(
     this.message, {
-    this.remainingMinutes = 0,
-    this.hasPendingRequest = false,
+    this.code = ServiceErrorCode.adminRoleRequired,
   });
 
   @override
-  String toString() => message;
+  String toString() => 'SecurityException [$code]: $message';
 }
+

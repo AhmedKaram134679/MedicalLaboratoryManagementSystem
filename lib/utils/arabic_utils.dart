@@ -33,11 +33,20 @@ class ArabicUtils {
     return trimmed;
   }
 
-  /// Formats summary report titles to prevent bidirectional hyphen/slash/number inversion.
+  /// Sanitizes a report title for database persistence, search, and export by
+  /// stripping invisible bidirectional control characters (RLM/LRM/zero-width)
+  /// and normalizing reversed doctor prefixes without embedding RLM marks.
+  static String sanitizeReportTitleForStorage(String title) {
+    if (title.isEmpty) return '';
+    return stripDirectionalMarks(title).replaceAll('.د', 'د.').trim();
+  }
+
+  /// Formats summary report titles strictly for UI display to prevent
+  /// bidirectional hyphen/slash/number inversion. Never store the output in SQLite.
   static String formatReportTitle(String title) {
     if (title.isEmpty) return title;
-    String fixed = title.replaceAll('.د', 'د.');
-    return '$rlm$fixed$rlm';
+    final clean = sanitizeReportTitleForStorage(title);
+    return '$rlm$clean$rlm';
   }
 
   /// Map of Arabic characters to their directional variants:

@@ -10,6 +10,10 @@ import '../../services/database_service.dart';
 import '../../providers/app_provider.dart';
 import '../../services/app_log.dart';
 
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
+
 class BackupManagementScreen extends StatefulWidget {
   const BackupManagementScreen({super.key});
 
@@ -23,27 +27,27 @@ class BackupManagementScreen extends StatefulWidget {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
+        icon: Icon(
           Icons.lock_reset_rounded,
-          color: Colors.orange,
+          color: Theme.of(context).colorScheme.tertiary,
           size: 48,
         ),
-        title: const Text(
-          'تحديث أمان الاتصال بـ Google Drive',
+        title: Text(
+          _l10n(context).updateGoogleDriveSecurityTitle,
           textAlign: TextAlign.center,
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'تم اكتشاف بيانات اعتماد مخزنة بصيغة أمان قديمة (Legacy Vault Token).',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              _l10n(context).legacyVaultTokenDetected,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'لحماية بيانات المعمل وضمان أمان النسخ الاحتياطية السحابية، يتطلب النظام إعادة ربط حساب Google Drive لتحديث التشفير إلى المعيار الحديث (AES-GCM 256-bit).',
-              style: TextStyle(fontSize: 13),
+            Text(
+              _l10n(context).legacyVaultRelinkExplanation,
+              style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
             Builder(
@@ -52,17 +56,17 @@ class BackupManagementScreen extends StatefulWidget {
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.orange.withValues(alpha: 0.15) : Colors.orange.withValues(alpha: 0.1),
+                    color: isDark ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.15) : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1),
                     border: Border.all(
-                      color: isDark ? Colors.orange.withValues(alpha: 0.4) : Colors.orange.withValues(alpha: 0.3),
+                      color: isDark ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4) : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.3),
                     ),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.info_outline, color: Colors.orange, size: 20),
-                      SizedBox(width: 8),
-                      Expanded(
+                      Icon(Icons.info_outline, color: Theme.of(context).colorScheme.tertiary, size: 20),
+                      const SizedBox(width: 8),
+                      const Expanded(
                         child: Text(
                           'يرجى الضغط على "إعادة ربط الحساب الآن" لإعادة المصادقة.',
                           style: TextStyle(fontSize: 12),
@@ -78,7 +82,7 @@ class BackupManagementScreen extends StatefulWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('لاحقاً'),
+            child: Text(_l10n(context).laterAction),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
@@ -90,7 +94,7 @@ class BackupManagementScreen extends StatefulWidget {
               onRelink?.call();
             },
             icon: const Icon(Icons.link),
-            label: const Text('إعادة ربط الحساب الآن'),
+            label: Text(_l10n(context).relinkAccountNow),
           ),
         ],
       ),
@@ -399,7 +403,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حفظ إعدادات الجدولة بنجاح')),
+        SnackBar(content: Text(_l10n(context).scheduleSettingsSaved)),
       );
     }
   }
@@ -472,7 +476,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.error_outline, color: Colors.white),
+                Icon(Icons.error_outline, color: Theme.of(context).colorScheme.onPrimary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -482,7 +486,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 ),
               ],
             ),
-            backgroundColor: Colors.red.shade800,
+            backgroundColor: Theme.of(context).colorScheme.error,
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 6),
           ),
@@ -509,7 +513,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إدارة النسخ الاحتياطي السحابي (Google Drive)'),
+        title: Text(_l10n(context).cloudBackupManagementTitle),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -539,11 +543,11 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
   Widget _buildConnectionStatus() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = _isConnected
-        ? (isDark ? Colors.green.withValues(alpha: 0.15) : Colors.green.withValues(alpha: 0.1))
-        : (isDark ? Colors.orange.withValues(alpha: 0.15) : Colors.orange.withValues(alpha: 0.1));
+        ? (isDark ? Theme.of(context).colorScheme.secondary.withValues(alpha: 0.15) : Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1))
+        : (isDark ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.15) : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1));
     final cardBorder = _isConnected
-        ? (isDark ? Colors.green.withValues(alpha: 0.4) : Colors.green.withValues(alpha: 0.3))
-        : (isDark ? Colors.orange.withValues(alpha: 0.4) : Colors.orange.withValues(alpha: 0.3));
+        ? (isDark ? Theme.of(context).colorScheme.secondary.withValues(alpha: 0.4) : Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3))
+        : (isDark ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4) : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.3));
 
     return Card(
       color: cardBg,
@@ -554,7 +558,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
       child: ListTile(
         leading: Icon(
           _isConnected ? Icons.cloud_done : Icons.cloud_off,
-          color: _isConnected ? Colors.green : Colors.orange,
+          color: _isConnected ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.tertiary,
           size: 40,
         ),
         title: Text(
@@ -580,13 +584,13 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('إعداد Google Drive API'),
+        title: Text(_l10n(context).setupGoogleDriveApi),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'يرجى إدخال بيانات مشروع Google Cloud Console الخاص بك.',
-              style: TextStyle(fontSize: 12),
+            Text(
+              _l10n(context).enterGoogleCloudCredentialsPrompt,
+              style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -611,7 +615,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
             onPressed: () {
               Navigator.pop(dialogContext);
             },
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -634,13 +638,13 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(msg),
-                    backgroundColor: Colors.red.shade800,
+                    backgroundColor: Theme.of(context).colorScheme.error,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
               }
             },
-            child: const Text('ربط الحساب'),
+            child: Text(_l10n(context).connectAccountAction),
           ),
         ],
       ),
@@ -654,9 +658,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'عمليات يدوية',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        Text(
+          _l10n(context).manualOperationsSection,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
         Row(
@@ -685,13 +689,13 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(msg),
-                              backgroundColor: Colors.red.shade800,
+                              backgroundColor: Theme.of(context).colorScheme.error,
                             ),
                           );
                         }
                       },
                 icon: const Icon(Icons.backup),
-                label: const Text('نسخ احتياطي الآن'),
+                label: Text(_l10n(context).backupNowAction),
                 style: ButtonStyle(
                   padding: WidgetStateProperty.all(const EdgeInsets.all(20)),
                   backgroundColor: WidgetStateProperty.all(Theme.of(context).colorScheme.primary),
@@ -713,9 +717,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SwitchListTile(
-              title: const Text(
-                'تفعيل النسخ الاحتياطي التلقائي',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              title: Text(
+                _l10n(context).enableAutoBackup,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               value: _autoEnabled,
               onChanged: (v) => setState(() => _autoEnabled = v),
@@ -726,7 +730,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 children: [
                   Expanded(
                     child: ListTile(
-                      title: const Text('تكرار النسخ'),
+                      title: Text(_l10n(context).backupFrequency),
                       subtitle: DropdownButton<String>(
                         value: _frequency,
                         isExpanded: true,
@@ -741,7 +745,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                   ),
                   Expanded(
                     child: ListTile(
-                      title: const Text('وقت التنفيذ'),
+                      title: Text(_l10n(context).executionTimeLabel),
                       subtitle: TextButton(
                         onPressed: () async {
                           final time = await showTimePicker(
@@ -761,18 +765,18 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
               ),
               if (_frequency == 'Weekly')
                 ListTile(
-                  title: const Text('اليوم في الأسبوع'),
+                  title: Text(_l10n(context).dayOfWeekLabel),
                   subtitle: DropdownButton<int>(
                     value: _dayOfWeek,
                     isExpanded: true,
-                    items: const [
-                      DropdownMenuItem(value: 1, child: Text('الإثنين')),
-                      DropdownMenuItem(value: 2, child: Text('الثلاثاء')),
-                      DropdownMenuItem(value: 3, child: Text('الأربعاء')),
-                      DropdownMenuItem(value: 4, child: Text('الخميس')),
-                      DropdownMenuItem(value: 5, child: Text('الجمعة')),
-                      DropdownMenuItem(value: 6, child: Text('السبت')),
-                      DropdownMenuItem(value: 7, child: Text('الأحد')),
+                    items: [
+                      DropdownMenuItem(value: 1, child: Text(_l10n(context).dayMonday)),
+                      DropdownMenuItem(value: 2, child: Text(_l10n(context).dayTuesday)),
+                      DropdownMenuItem(value: 3, child: Text(_l10n(context).dayWednesday)),
+                      DropdownMenuItem(value: 4, child: Text(_l10n(context).dayThursday)),
+                      DropdownMenuItem(value: 5, child: Text(_l10n(context).dayFriday)),
+                      DropdownMenuItem(value: 6, child: Text(_l10n(context).daySaturday)),
+                      DropdownMenuItem(value: 7, child: Text(_l10n(context).daySunday)),
                     ],
                     onChanged: (v) => setState(() => _dayOfWeek = v!),
                   ),
@@ -782,7 +786,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                   children: [
                     Expanded(
                       child: ListTile(
-                        title: const Text('اليوم في الشهر'),
+                        title: Text(_l10n(context).dayOfMonthLabel),
                         subtitle: DropdownButton<int>(
                           value: _dayOfMonth,
                           isExpanded: true,
@@ -799,14 +803,14 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                     ),
                     Expanded(
                       child: ListTile(
-                        title: const Text('الشهر'),
+                        title: Text(_l10n(context).monthLabel),
                         subtitle: DropdownButton<int>(
                           value: _month,
                           isExpanded: true,
                           items: [
-                            const DropdownMenuItem(
+                            DropdownMenuItem(
                               value: 0,
-                              child: Text('كل شهر'),
+                              child: Text(_l10n(context).everyMonth),
                             ),
                             ...List.generate(
                               12,
@@ -826,7 +830,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
               Center(
                 child: ElevatedButton(
                   onPressed: _saveSchedule,
-                  child: const Text('حفظ إعدادات الجدولة'),
+                  child: Text(_l10n(context).saveScheduleSettings),
                 ),
               ),
             ],
@@ -843,9 +847,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'سجل النسخ السحابية',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Text(
+              _l10n(context).cloudBackupsHistory,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             IconButton(
               onPressed: _loadHistory,
@@ -857,7 +861,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         if (_isLoadingHistory)
           const Center(child: CircularProgressIndicator())
         else if (_backupHistory.isEmpty)
-          const Center(child: Text('لا توجد نسخ احتياطية سحابية حالياً.'))
+          Center(child: Text(_l10n(context).noCloudBackupsYet))
         else
           Table(
             border: TableBorder.all(color: Theme.of(context).dividerColor),
@@ -899,9 +903,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                     Padding(
                       padding: const EdgeInsets.all(4),
                       child: IconButton(
-                        icon: const Icon(Icons.restore, color: Colors.red),
+                        icon: Icon(Icons.restore, color: Theme.of(context).colorScheme.error),
                         onPressed: () => _confirmRestore(file),
-                        tooltip: 'استعادة',
+                        tooltip: _l10n(context).restoreAction,
                       ),
                     ),
                   ],
@@ -917,33 +921,33 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('تحذير شديد (استعادة البيانات)'),
-        content: const Column(
+        title: Text(_l10n(context).criticalRestoreWarning),
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'سيؤدي هذا الإجراء إلى استبدال كافة بيانات النظام الحالية بالنسخة الاحتياطية المختارة.',
+              _l10n(context).restoreOverwriteWarningLine1,
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
-              'هذه العملية لا يمكن التراجع عنها وستفقد أي بيانات لم يتم نسخها.',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              _l10n(context).irreversibleOperationWarning,
+              style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             style: ButtonStyle(
-              backgroundColor: WidgetStateProperty.all(Colors.red),
-              foregroundColor: WidgetStateProperty.all(Colors.white),
+              backgroundColor: WidgetStateProperty.all(Theme.of(context).colorScheme.error),
+              foregroundColor: WidgetStateProperty.all(Theme.of(context).colorScheme.onPrimary),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('تأكيد الاستعادة وتدمير البيانات الحالية'),
+            child: Text(_l10n(context).confirmRestoreOverwriteData),
           ),
         ],
       ),
@@ -969,7 +973,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(msg),
-            backgroundColor: Colors.red.shade800,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -981,15 +985,15 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
-        title: const Text('تحذير: فشل فحص سلامة قاعدة البيانات المستعادة'),
+        icon: Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error, size: 48),
+        title: Text(_l10n(context).integrityCheckFailedTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'تم استرجاع ملف قاعدة البيانات ولكن عند التحقق من سلامة الجداول (PRAGMA integrity_check) تم اكتشاف أخطاء تلف.',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              _l10n(context).integrityCheckFailureDesc,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Builder(
@@ -998,13 +1002,13 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 return Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.red.withValues(alpha: 0.15) : Colors.red.withValues(alpha: 0.08),
-                    border: Border.all(color: isDark ? Colors.red.withValues(alpha: 0.4) : Colors.red.withValues(alpha: 0.3)),
+                    color: isDark ? Theme.of(context).colorScheme.error.withValues(alpha: 0.15) : Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
+                    border: Border.all(color: isDark ? Theme.of(context).colorScheme.error.withValues(alpha: 0.4) : Theme.of(context).colorScheme.error.withValues(alpha: 0.3)),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     'التفاصيل: ${exception.details}',
-                    style: TextStyle(color: isDark ? Colors.red.shade200 : Colors.red.shade900, fontSize: 12),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer, fontSize: 12),
                   ),
                 );
               },
@@ -1015,25 +1019,25 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
               style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'يوصى بشدة بالتراجع فوراً واستعادة نسختك السابقة لتجنب فقدان البيانات أو تعطل النظام.',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            Text(
+              _l10n(context).recommendImmediateRollback,
+              style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء والاحتفاظ بالملف الحالي'),
+            child: Text(_l10n(context).cancelKeepCurrentFile),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
             icon: const Icon(Icons.undo),
-            label: const Text('تراجع واستعادة النسخة السابقة (.bak) الآن'),
+            label: Text(_l10n(context).rollbackRestorePreviousNow),
           ),
         ],
       ),
@@ -1044,9 +1048,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         await _backupService.revertToRollbackCopy();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم استرجاع النسخة السابقة بنجاح. يرجى إعادة تشغيل التطبيق.'),
-            backgroundColor: Colors.green,
+          SnackBar(
+            content: Text(_l10n(context).rollbackSuccessRestart),
+            backgroundColor: Theme.of(context).colorScheme.secondary,
           ),
         );
       } catch (err) {
@@ -1055,7 +1059,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('فشل التراجع: $msg'),
-            backgroundColor: Colors.red.shade800,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -1068,13 +1072,13 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         children: [
           Icon(Icons.help_outline, size: 80, color: Theme.of(context).hintColor),
           const SizedBox(height: 16),
-          const Text(
-            'نظام النسخ الاحتياطي غير مفعل',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          Text(
+            _l10n(context).backupSystemDisabled,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Text(
-            'يجب ربط التطبيق بحساب Google Drive الخاص بالمعمل للتمكن من حفظ واسترجاع البيانات سحابياً.',
+            _l10n(context).mustConnectGoogleDriveDesc,
             textAlign: TextAlign.center,
             style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color ?? Theme.of(context).hintColor),
           ),
@@ -1082,7 +1086,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
           ElevatedButton.icon(
             onPressed: _showConfigDialog,
             icon: const Icon(Icons.settings),
-            label: const Text('إعداد الاتصال الآن'),
+            label: Text(_l10n(context).setupConnectionNow),
           ),
         ],
       ),
@@ -1096,9 +1100,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'مجلد النسخ الاحتياطي',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              _l10n(context).backupFolderLabel,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Row(
@@ -1107,7 +1111,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                   child: Text(
                     _selectedFolderName ?? 'لم يتم اختيار مجلد بعد.',
                     style: TextStyle(
-                      color: _selectedFolderName == null ? Colors.red : null,
+                      color: _selectedFolderName == null ? Theme.of(context).colorScheme.error : null,
                       fontWeight: _selectedFolderName == null
                           ? FontWeight.bold
                           : null,
@@ -1117,7 +1121,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 ElevatedButton.icon(
                   onPressed: _showFolderPicker,
                   icon: const Icon(Icons.folder_open),
-                  label: const Text('اختيار مجلد'),
+                  label: Text(_l10n(context).selectFolder),
                 ),
               ],
             ),
@@ -1143,7 +1147,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
-          backgroundColor: Colors.red.shade800,
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     }
@@ -1155,11 +1159,11 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     showDialog(
       context: context,
       builder: (pickerContext) => AlertDialog(
-        title: const Text('اختر مجلد النسخ الاحتياطي'),
+        title: Text(_l10n(context).selectBackupFolder),
         content: SizedBox(
           width: 400,
           child: folders.isEmpty
-              ? const Center(child: Text('لا توجد مجلدات متاحة.'))
+              ? Center(child: Text(_l10n(context).noFoldersAvailable))
               : ListView.builder(
                   shrinkWrap: true,
                   itemCount: folders.length,
@@ -1185,7 +1189,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(pickerContext),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
         ],
       ),
@@ -1196,9 +1200,9 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'سجل النشاط (آخر 20 عملية)',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        Text(
+          _l10n(context).recentActivityLogs,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
         FutureBuilder<List<Map<String, dynamic>>>(
@@ -1210,13 +1214,13 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
             if (snapshot.hasError) {
               return Center(
                 child: Text(
-                  'تعذر تحميل سجلات النسخ الاحتياطي، يرجى المحاولة لاحقاً',
+                  _l10n(context).errorLoadingBackupLogs,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               );
             }
             if (!snapshot.hasData || snapshot.data!.isEmpty) {
-              return const Center(child: Text('لا توجد سجلات حالياً.'));
+              return Center(child: Text(_l10n(context).noLogsCurrently));
             }
 
             final logs = snapshot.data!;
@@ -1236,7 +1240,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 return ListTile(
                   leading: Icon(
                     isSuccess ? Icons.check_circle : Icons.error,
-                    color: isSuccess ? Colors.green : Colors.red,
+                    color: isSuccess ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.error,
                   ),
                   title: Text(
                     log['trigger_type'] == 'scheduled'
@@ -1251,8 +1255,8 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                       if (log['error_message'] != null)
                         Text(
                           'خطأ: ${log['error_message']}',
-                          style: const TextStyle(
-                            color: Colors.red,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
                             fontSize: 12,
                           ),
                         ),
@@ -1261,7 +1265,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                   trailing: Text(
                     isSuccess ? 'نجح' : 'فشل',
                     style: TextStyle(
-                      color: isSuccess ? Colors.green : Colors.red,
+                      color: isSuccess ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.error,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

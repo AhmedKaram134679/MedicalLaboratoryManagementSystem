@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'arabic_utils.dart';
 import '../core/localization/app_localizations.dart';
+import '../services/app_log.dart';
 
 /// Utility functions for clinical test evaluations and financial allocations
 class ClinicalUtils {
@@ -63,7 +64,9 @@ class ClinicalUtils {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLog.warning('[ClinicalUtils.isResultAbnormal] Failed to parse numeric range "$range" for value "$value": $e');
+    }
     return false;
   }
 
@@ -142,23 +145,24 @@ class ClinicalUtils {
   static TextStyle getSmartColor(
     String value,
     String ref, [
-    dynamic contextOrDefaultColor,
+    Color? defaultColor,
   ]) {
-    final Color defaultColor = (contextOrDefaultColor is Color)
-        ? contextOrDefaultColor
-        : (contextOrDefaultColor != null && contextOrDefaultColor.colorScheme != null)
-            ? (contextOrDefaultColor.colorScheme.onSurface as Color)
-            : const Color(0xFF000000);
+    final Color resolvedColor = defaultColor ?? const Color(0xFF000000);
 
-    if (value.isEmpty) return TextStyle(color: defaultColor);
+    if (value.isEmpty) return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
 
     final val = value.trim().toLowerCase();
     final reference = ref.trim().toLowerCase();
 
+    // Explicit guard for empty or placeholder dash values before numeric parsing/comparison
+    if (val.isEmpty || val == '-' || val == '--' || val == '—' || val == '–') {
+      return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
+    }
+
     // 1. Sp.Gr Scale Normalization (e.g. "1.025" -> 1025 vs "1015 - 1025")
     if (reference.contains('1015') || reference.contains('1025')) {
       if (val == '-' || val == 'normal' || val.isEmpty) {
-        return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+        return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
       }
       double? spNum = double.tryParse(val);
       if (spNum != null) {
@@ -171,7 +175,7 @@ class ClinicalUtils {
         if (spNum > 1025) {
           return const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold); // red
         }
-        return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+        return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
       }
     }
 
@@ -184,7 +188,7 @@ class ClinicalUtils {
         if (numVal < threshold) {
           return const TextStyle(color: Color(0xFFFBC02D), fontWeight: FontWeight.bold);
         }
-        return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+        return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
       }
     }
 
@@ -193,7 +197,8 @@ class ClinicalUtils {
       try {
         final rawParts = reference
             .split('-')
-            .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()) ?? 0.0)
+            .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()))
+            .whereType<double>()
             .toList();
 
         if (rawParts.length >= 2) {
@@ -203,7 +208,8 @@ class ClinicalUtils {
           if (val.contains('-')) {
             final valParts = val
                 .split('-')
-                .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()) ?? 0.0)
+                .map((e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()))
+                .whereType<double>()
                 .toList();
 
             if (valParts.length >= 2) {
@@ -211,7 +217,7 @@ class ClinicalUtils {
               final double userMax = valParts[0] > valParts[1] ? valParts[0] : valParts[1];
 
               if (userMin >= min && userMax <= max) {
-                return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+                return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
               }
               if (userMax > max) {
                 return const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold);
@@ -224,7 +230,7 @@ class ClinicalUtils {
             final double? numVal = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '').trim());
             if (numVal != null) {
               if (numVal >= min && numVal <= max) {
-                return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+                return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
               }
               if (numVal < min) {
                 return const TextStyle(color: Color(0xFFFBC02D), fontWeight: FontWeight.bold);
@@ -235,15 +241,23 @@ class ClinicalUtils {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLog.warning('[ClinicalUtils.getSmartColor] Failed to evaluate numeric range "$reference" for value "$val": $e');
+      }
     }
 
-    // 4. Special Keywords for High / Abnormal Values
-    final highAbnormalRegex = RegExp(r'\b(many|plenty|numerous|over\s+\d+)|>\s*\d+', caseSensitive: false);
-    if (highAbnormalRegex.hasMatch(val) ||
+    // 4a. Numeric over / greater-than thresholds -> bold red (high abnormal)
+    final numericOverRegex = RegExp(r'\bover\s+\d+|>\s*\d+', caseSensitive: false);
+    if (numericOverRegex.hasMatch(val)) {
+      return const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold);
+    }
+
+    // 4b. Qualitative abnormal keywords -> bold default text color
+    final qualitativeAbnormalRegex = RegExp(r'\b(many|plenty|numerous)\b', caseSensitive: false);
+    if (qualitativeAbnormalRegex.hasMatch(val) ||
         (RegExp(r'\bfound\b', caseSensitive: false).hasMatch(val) &&
             !RegExp(r'\bnot\s+found\b', caseSensitive: false).hasMatch(val))) {
-      return const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold);
+      return TextStyle(color: resolvedColor, fontWeight: FontWeight.bold);
     }
 
     // 5. Qualitative / Textual comparison
@@ -267,10 +281,10 @@ class ClinicalUtils {
       // Complete absence ('Nil', 'Absent') indicates biliary obstruction (e.g. obstructive jaundice) -> abnormal/bold.
       if (reference.contains('normal trace') || reference == 'normal') {
         if (val == 'normal trace' || val == 'trace' || val == 'normal') {
-          return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+          return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
         }
         if (val == 'nil' || val == 'absent') {
-          return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
+          return TextStyle(color: resolvedColor, fontWeight: FontWeight.bold);
         }
       }
 
@@ -285,13 +299,13 @@ class ClinicalUtils {
         // When reference is 'nil'/'negative' (e.g. Leucocytes, Blood, Albumin),
         // a finding of 'trace' indicates qualitative marker presence (pyuria/leukocyturia/hematuria) -> abnormal bold
         if (val == 'trace' && !reference.contains('normal trace')) {
-          return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
+          return TextStyle(color: resolvedColor, fontWeight: FontWeight.bold);
         }
-        return TextStyle(color: defaultColor, fontWeight: FontWeight.bold);
+        return TextStyle(color: resolvedColor, fontWeight: FontWeight.bold);
       }
     }
 
-    return TextStyle(color: defaultColor, fontWeight: FontWeight.normal);
+    return TextStyle(color: resolvedColor, fontWeight: FontWeight.normal);
   }
 
   /// Unified PDF text style evaluator for clinical test values against reference ranges.

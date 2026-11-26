@@ -7,6 +7,10 @@ import '../../services/app_log.dart';
 import '../../core/localization/app_localizations.dart';
 import 'report_preview_screen.dart';
 
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
+
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
 
@@ -179,13 +183,13 @@ class InventoryScreenState extends State<InventoryScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'إدارة المخزون - Inventory Management',
+              _l10n(context).inventoryManagementTitle,
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             Text(
-              'متابعة الكواشف والمستلزمات الطبية',
+              _l10n(context).trackReagentsAndSupplies,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
               ),
@@ -198,10 +202,10 @@ class InventoryScreenState extends State<InventoryScreen> {
               ElevatedButton.icon(
                 onPressed: () => _showItemDialog(),
                 icon: const Icon(Icons.add),
-                label: const Text('إضافة مادة جديدة'),
+                label: Text(_l10n(context).addNewInventoryItem),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 15,
@@ -212,14 +216,14 @@ class InventoryScreenState extends State<InventoryScreen> {
             IconButton(
               onPressed: _printReport,
               icon: const Icon(Icons.print),
-              tooltip: 'طباعة التقرير',
+              tooltip: _l10n(context).printReportAction,
               style: IconButton.styleFrom(backgroundColor: theme.colorScheme.surface),
             ),
             const SizedBox(width: 12),
             IconButton(
               onPressed: _loadData,
               icon: const Icon(Icons.refresh),
-              tooltip: 'تحديث',
+              tooltip: _l10n(context).refresh,
               style: IconButton.styleFrom(backgroundColor: theme.colorScheme.surface),
             ),
           ],
@@ -265,21 +269,21 @@ class InventoryScreenState extends State<InventoryScreen> {
         _buildSummaryCard(
           'آمن (Safe)',
           safe.toString(),
-          Colors.green,
+          Theme.of(context).colorScheme.secondary,
           Icons.check_circle,
         ),
         const SizedBox(width: 16),
         _buildSummaryCard(
           'تحذير (Warning)',
           warning.toString(),
-          Colors.orange,
+          Theme.of(context).colorScheme.tertiary,
           Icons.warning,
         ),
         const SizedBox(width: 16),
         _buildSummaryCard(
           'حرج (Critical)',
           critical.toString(),
-          Colors.red,
+          Theme.of(context).colorScheme.error,
           Icons.error,
         ),
       ],
@@ -359,47 +363,47 @@ class InventoryScreenState extends State<InventoryScreen> {
             headingRowColor: WidgetStateProperty.all(
               Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
             ),
-            columns: const [
+            columns: [
               DataColumn(
                 label: Text(
-                  'اسم المادة',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).itemNameLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               DataColumn(
                 label: Text(
-                  'النوع',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).typeLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               DataColumn(
                 label: Text(
-                  'الكمية',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).quantityLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               DataColumn(
                 label: Text(
-                  'الحد الأدنى',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).minThresholdLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               DataColumn(
                 label: Text(
-                  'تاريخ الصلاحية',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).expiryDateLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               DataColumn(
                 label: Text(
-                  'الحالة',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).status,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               DataColumn(
                 label: Text(
-                  'الإجراءات',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  _l10n(context).actionsColumn,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -408,13 +412,13 @@ class InventoryScreenState extends State<InventoryScreen> {
               Color rowColor = Colors.transparent;
               if (item['status'] == 'Critical') {
                 rowColor = isDark
-                    ? Colors.red.withValues(alpha: 0.18)
-                    : Colors.red.withValues(alpha: 0.08);
+                    ? Theme.of(context).colorScheme.error.withValues(alpha: 0.18)
+                    : Theme.of(context).colorScheme.error.withValues(alpha: 0.08);
               }
               if (item['status'] == 'Warning') {
                 rowColor = isDark
-                    ? Colors.orange.withValues(alpha: 0.18)
-                    : Colors.orange.withValues(alpha: 0.08);
+                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.18)
+                    : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08);
               }
 
               final l10n = AppLocalizations.of(context);
@@ -436,18 +440,18 @@ class InventoryScreenState extends State<InventoryScreen> {
                       children: [
                         if (isAdmin)
                           IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.edit,
-                              color: Colors.blue,
+                              color: Theme.of(context).colorScheme.primary,
                               size: 20,
                             ),
                             onPressed: () => _showItemDialog(item: item),
                           ),
                         if (isAdmin)
                           IconButton(
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete,
-                              color: Colors.red,
+                              color: Theme.of(context).colorScheme.error,
                               size: 20,
                             ),
                             onPressed: () => _confirmDelete(item),
@@ -466,8 +470,8 @@ class InventoryScreenState extends State<InventoryScreen> {
 
   Widget _buildStatusChip(String status) {
     Color color = status == 'Critical'
-        ? Colors.red
-        : (status == 'Warning' ? Colors.orange : Colors.green);
+        ? Theme.of(context).colorScheme.error
+        : (status == 'Warning' ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.secondary);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -490,12 +494,12 @@ class InventoryScreenState extends State<InventoryScreen> {
     final tickerText = _alerts.join('   |   ');
     return Container(
       height: 40,
-      color: Colors.red.shade700,
+      color: Theme.of(context).colorScheme.error,
       child: _Marquee(
         child: Text(
           tickerText,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onPrimary,
             fontWeight: FontWeight.bold,
             fontSize: 14,
           ),
@@ -565,7 +569,7 @@ class InventoryScreenState extends State<InventoryScreen> {
           children: [
             Icon(
               item == null ? Icons.add_box : Icons.edit,
-              color: Colors.blue.shade700,
+              color: Theme.of(context).colorScheme.primary,
               size: 28,
             ),
             const SizedBox(width: 12),
@@ -579,9 +583,9 @@ class InventoryScreenState extends State<InventoryScreen> {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.info_outline, color: Colors.blue),
+              icon: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
               onPressed: () => _showDataEntryHelp(),
-              tooltip: 'إرشادات إدخال البيانات',
+              tooltip: _l10n(context).dataEntryGuidelines,
             ),
           ],
         ),
@@ -599,10 +603,10 @@ class InventoryScreenState extends State<InventoryScreen> {
                   _buildFieldLabel('اسم المادة (Item Name) *'),
                   TextFormField(
                     controller: nameController,
-                    decoration: const InputDecoration(
-                      hintText: 'مثال: Urine Container',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.inventory_2_outlined),
+                    decoration: InputDecoration(
+                      hintText: _l10n(context).exampleUrineContainer,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.inventory_2_outlined),
                       isDense: true,
                     ),
                     validator: (v) =>
@@ -783,7 +787,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '* الحقول المميزة مطلوبة لضمان عمل نظام التنبيهات.',
+                    _l10n(context).requiredFieldsAlertNote,
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
@@ -800,7 +804,7 @@ class InventoryScreenState extends State<InventoryScreen> {
               Navigator.pop(dialogContext);
             },
             child: Text(
-              'إلغاء',
+              _l10n(context).cancel,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
@@ -857,10 +861,10 @@ class InventoryScreenState extends State<InventoryScreen> {
                 _loadData();
                 ScaffoldMessenger.of(
                   context,
-                ).showSnackBar(const SnackBar(content: Text('تم الحفظ بنجاح')));
+                ).showSnackBar(SnackBar(content: Text(_l10n(context).savedSuccessfully)));
               }
             },
-            child: const Text('حفظ'),
+            child: Text(_l10n(context).save),
           ),
         ],
       ),
@@ -893,7 +897,7 @@ class InventoryScreenState extends State<InventoryScreen> {
           children: [
             Icon(Icons.help_outline, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
-            const Text('إرشادات إدخال بيانات المخزون'),
+            Text(_l10n(context).inventoryEntryGuidelines),
           ],
         ),
         content: const SingleChildScrollView(
@@ -931,7 +935,7 @@ class InventoryScreenState extends State<InventoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('فهمت'),
+            child: Text(_l10n(context).understoodAction),
           ),
         ],
       ),
@@ -942,12 +946,12 @@ class InventoryScreenState extends State<InventoryScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('تأكيد الحذف'),
+        title: Text(_l10n(context).confirmDeleteTitle),
         content: Text('هل أنت متأكد من حذف "${item['item_name']}"؟'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           TextButton(
             onPressed: () async {
@@ -971,21 +975,21 @@ class InventoryScreenState extends State<InventoryScreen> {
                 showDialog(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('تعذر الحذف'),
+                    title: Text(_l10n(context).deleteFailedTitle),
                     content: Text(
                       e.toString().replaceAll('Exception: ', ''),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('حسناً'),
+                        child: Text(_l10n(context).ok),
                       ),
                     ],
                   ),
                 );
               }
             },
-            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            child: Text(_l10n(context).delete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),

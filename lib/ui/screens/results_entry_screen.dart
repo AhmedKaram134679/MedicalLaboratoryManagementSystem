@@ -13,8 +13,11 @@ import '../widgets/report_templates/stool_template.dart';
 import '../../services/settings_service.dart';
 import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
-import '../../services/app_log.dart';
 import '../../core/localization/app_localizations.dart';
+
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class ResultsEntryScreen extends StatefulWidget {
   final Map<String, dynamic>? navigationData;
@@ -298,14 +301,14 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       final bool? proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('تحذير: تغييرات غير محفوظة'),
-          content: const Text(
-            'يرجى حفظ ما قمت به أولاً قبل الانتقال إلى مريض آخر.',
+          title: Text(_l10n(context).warningUnsavedChanges),
+          content: Text(
+            _l10n(context).saveBeforeSwitchingPatient,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('إغلاق'),
+              child: Text(_l10n(context).close),
             ),
           ],
         ),
@@ -332,18 +335,18 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         final bool? confirm = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('تغييرات غير محفوظة'),
-            content: const Text(
-              'لديك بيانات لم يتم حفظها. هل تريد المغادرة دون حفظ؟',
+            title: Text(_l10n(context).unsavedChangesTitle),
+            content: Text(
+              _l10n(context).unsavedDataLeavePrompt,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('البقاء'),
+                child: Text(_l10n(context).stayAction),
               ),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('مغادرة دون حفظ'),
+                child: Text(_l10n(context).leaveWithoutSaving),
               ),
             ],
           ),
@@ -360,8 +363,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
             // Main Workspace (Center)
             Expanded(
               child: _selectedPatient == null
-                  ? const Center(
-                      child: Text('يرجى اختيار مريض من القائمة للبدء'),
+                  ? Center(
+                      child: Text(_l10n(context).selectPatientToStart),
                     )
                   : _buildResultsWorkspace(),
             ),
@@ -398,14 +401,14 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'مرضى اليوم',
+                      _l10n(context).todayPatientsLabel,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     IconButton(
                       icon: const Icon(Icons.refresh),
                       onPressed: _loadPatients,
-                      tooltip: 'تحديث القائمة',
+                      tooltip: _l10n(context).refreshList,
                     ),
                   ],
                 ),
@@ -473,16 +476,16 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: isComplete
-            ? (isDark ? Colors.green.withValues(alpha: 0.18) : Colors.green.withValues(alpha: 0.1))
-            : (isDark ? Colors.orange.withValues(alpha: 0.18) : Colors.orange.withValues(alpha: 0.1)),
+            ? (isDark ? Theme.of(context).colorScheme.secondary.withValues(alpha: 0.18) : Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1))
+            : (isDark ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.18) : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         status,
         style: TextStyle(
           color: isComplete
-              ? (isDark ? Colors.green.shade300 : Colors.green.shade800)
-              : (isDark ? Colors.orange.shade300 : Colors.orange.shade800),
+              ? (isDark ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.secondary)
+              : (isDark ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.tertiary),
           fontSize: 10,
           fontWeight: FontWeight.bold,
         ),
@@ -507,7 +510,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               if (snapshot.hasError) {
                 return Center(
                   child: Text(
-                    'تعذر تحميل تحاليل المريض، يرجى المحاولة لاحقاً',
+                    _l10n(context).errorLoadingPatientTests,
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 );
@@ -517,8 +520,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               }
               final tests = snapshot.data!;
               if (tests.isEmpty) {
-                return const Center(
-                  child: Text('لا توجد تحاليل مسجلة لهذا المريض'),
+                return Center(
+                  child: Text(_l10n(context).noTestsForPatient),
                 );
               }
 
@@ -643,17 +646,17 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         if (isApproved)
           Container(
             width: double.infinity,
-            color: Colors.blue.shade800,
+            color: Theme.of(context).colorScheme.primary,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 24),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.lock, color: Colors.white, size: 16),
-                SizedBox(width: 12),
+                Icon(Icons.lock, color: Theme.of(context).colorScheme.onPrimary, size: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'تم اعتماد هذه النتيجة وهي الآن مقفلة. التعديل متاح للمسؤولين فقط.',
+                    _l10n(context).resultApprovedLockedBanner,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
@@ -683,7 +686,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         if (snapshot.hasError) {
           return Center(
             child: Text(
-              'تعذر تحميل حقول التحليل، يرجى المحاولة لاحقاً',
+              _l10n(context).errorLoadingTestFields,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           );
@@ -753,29 +756,29 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
           ),
           child: SingleChildScrollView(
             child: DataTable(
-              columns: const [
+              columns: [
                 DataColumn(
                   label: Text(
-                    'الفحص',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    _l10n(context).examLabel,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
                 DataColumn(
                   label: Text(
-                    'النتيجة (Result)',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    _l10n(context).resultColumn,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
                 DataColumn(
                   label: Text(
-                    'الوحدة',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    _l10n(context).unit,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
                 DataColumn(
                   label: Text(
-                    'المعدل الطبيعي (Normal)',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    _l10n(context).normalRangeColumn,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -896,66 +899,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
 
   Color _getResultColor(String value, String? range) {
     final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
-    if (value.isEmpty || range == null) return onSurfaceColor;
-
-    try {
-      final cleanRange = range.trim();
-      if (!cleanRange.contains('-')) return onSurfaceColor;
-
-      final rawParts = cleanRange
-          .split('-')
-          .map(
-            (e) => double.tryParse(e.replaceAll(RegExp(r'[^0-9.]'), '').trim()),
-          )
-          .whereType<double>()
-          .toList();
-
-      if (rawParts.length >= 2) {
-        final double min = rawParts[0] < rawParts[1]
-            ? rawParts[0]
-            : rawParts[1];
-        final double max = rawParts[0] > rawParts[1]
-            ? rawParts[0]
-            : rawParts[1];
-
-        if (value.contains('-')) {
-          final valParts = value
-              .split('-')
-              .map(
-                (e) => double.tryParse(
-                  e.replaceAll(RegExp(r'[^0-9.]'), '').trim(),
-                ),
-              )
-              .whereType<double>()
-              .toList();
-
-          if (valParts.length >= 2) {
-            final double userMin = valParts[0] < valParts[1]
-                ? valParts[0]
-                : valParts[1];
-            final double userMax = valParts[0] > valParts[1]
-                ? valParts[0]
-                : valParts[1];
-
-            if (userMin >= min && userMax <= max) return onSurfaceColor;
-            if (userMax > max) return Colors.red;
-            if (userMin < min) return Colors.yellow.shade700;
-          }
-        } else {
-          final double? numVal = double.tryParse(
-            value.replaceAll(RegExp(r'[^0-9.]'), '').trim(),
-          );
-          if (numVal != null) {
-            if (numVal < min) return Colors.yellow.shade700;
-            if (numVal > max) return Colors.red;
-            return onSurfaceColor;
-          }
-        }
-      }
-    } catch (e) {
-      AppLog.warning('Error in _getResultColor: $e');
-    }
-    return onSurfaceColor;
+    return ClinicalUtils.getSmartColor(value, range ?? '', onSurfaceColor).color ??
+        onSurfaceColor;
   }
 
   FontWeight _getResultWeight(String value, String? range) {
@@ -973,10 +918,10 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       child: TextFormField(
         initialValue: _commentBuffer[patientTest['id']],
         maxLines: 2,
-        decoration: const InputDecoration(
-          labelText: 'ملاحظات / تعليق (Comment)',
-          border: OutlineInputBorder(),
-          hintText: 'اكتب أي ملاحظات إضافية هنا...',
+        decoration: InputDecoration(
+          labelText: _l10n(context).notesCommentLabel,
+          border: const OutlineInputBorder(),
+          hintText: _l10n(context).enterAdditionalNotesHint,
         ),
         enabled: patientTest['status'] != 'Approved',
         onChanged: (v) {
@@ -1002,7 +947,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               ElevatedButton.icon(
                 onPressed: () => _showSaveAsDialog(patientTest),
                 icon: const Icon(Icons.save),
-                label: const Text('حفظ باسم...'),
+                label: Text(_l10n(context).saveAsAction),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
@@ -1015,7 +960,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               ElevatedButton.icon(
                 onPressed: () => _handleApprove(patientTest),
                 icon: const Icon(Icons.check_circle),
-                label: const Text('اعتماد النتيجة'),
+                label: Text(_l10n(context).approveResultAction),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Theme.of(context).colorScheme.onPrimary,
@@ -1034,11 +979,11 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.red.withValues(alpha: 0.2)
-                      : Colors.red.withValues(alpha: 0.12),
+                      ? Theme.of(context).colorScheme.error.withValues(alpha: 0.2)
+                      : Theme.of(context).colorScheme.error.withValues(alpha: 0.12),
                   foregroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.red.shade200
-                      : Colors.red.shade800,
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.error,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 14,
@@ -1049,10 +994,10 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
             ElevatedButton.icon(
               onPressed: () => _previewOrPrint(patientTest),
               icon: const Icon(Icons.print),
-              label: const Text('معاينة وطباعة'),
+              label: Text(_l10n(context).previewAndPrintAction),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
+                backgroundColor: Theme.of(context).colorScheme.secondary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               ),
             ),
@@ -1066,16 +1011,16 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('حفظ التحليل'),
+        title: Text(_l10n(context).saveTestAction),
         children: [
           SimpleDialogOption(
             onPressed: () {
               Navigator.pop(context);
               _saveResults(test, 'Draft');
             },
-            child: const ListTile(
-              leading: Icon(Icons.edit_note),
-              title: Text('حفظ كـ مسودة (Draft)'),
+            child: ListTile(
+              leading: const Icon(Icons.edit_note),
+              title: Text(_l10n(context).saveAsDraftAction),
             ),
           ),
           SimpleDialogOption(
@@ -1083,9 +1028,9 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
               Navigator.pop(context);
               _saveResults(test, 'Completed');
             },
-            child: const ListTile(
-              leading: Icon(Icons.done),
-              title: Text('حفظ كـ مكتمل (Completed)'),
+            child: ListTile(
+              leading: const Icon(Icons.done),
+              title: Text(_l10n(context).saveAsCompletedAction),
             ),
           ),
         ],
@@ -1233,8 +1178,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     if (status == 'Completed' && resultsToSave.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('يرجى ملء حقول التحليل قبل الحفظ كمكتمل'),
+          SnackBar(
+            content: Text(_l10n(context).fillFieldsBeforeComplete),
           ),
         );
       }
@@ -1263,7 +1208,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('تم الحفظ بنجاح')));
+        ).showSnackBar(SnackBar(content: Text(_l10n(context).savedSuccessfully)));
       }
       return true;
     } catch (e) {
@@ -1274,12 +1219,12 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('خطأ في المخزون'),
+            title: Text(_l10n(context).inventoryError),
             content: Text(errorMsg),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('إغلاق'),
+                child: Text(_l10n(context).close),
               ),
             ],
           ),
@@ -1305,9 +1250,9 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     if (currentResults.isEmpty && !hasBufferedValues) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'لا يمكن اعتماد نتيجة فارغة. يرجى إدخال النتائج أولاً.',
+            _l10n(context).cannotApproveEmptyResult,
           ),
         ),
       );
@@ -1321,12 +1266,12 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('خطأ في المخزون'),
+          title: Text(_l10n(context).inventoryError),
           content: Text(stockCheck['message']),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('إغلاق'),
+              child: Text(_l10n(context).close),
             ),
           ],
         ),
@@ -1339,18 +1284,18 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تأكيد الاعتماد'),
-        content: const Text(
-          'هل أنت متأكد من اعتماد هذه النتيجة؟ لن يمكن تعديلها بعد الاعتماد إلا بواسطة المسؤول.',
+        title: Text(_l10n(context).confirmApproval),
+        content: Text(
+          _l10n(context).confirmApproveResultMessage,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('اعتماد'),
+            child: Text(_l10n(context).approveAction),
           ),
         ],
       ),
@@ -1377,7 +1322,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
           _loadPatients();
           setState(() {});
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم اعتماد النتيجة بنجاح')),
+            SnackBar(content: Text(_l10n(context).resultApprovedSuccess)),
           );
         }
       } catch (e) {
@@ -1407,7 +1352,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       _loadPatients();
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم إلغاء الاعتماد بنجاح')),
+        SnackBar(content: Text(_l10n(context).unapprovedSuccessfully)),
       );
     } else {
       // Non-admin user: generate explicit request record in admin_requests table
@@ -1421,8 +1366,8 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم إرسال طلب إلغاء الاعتماد إلى الإدارة للموافقة'),
+        SnackBar(
+          content: Text(_l10n(context).unapproveRequestSent),
         ),
       );
     }
@@ -1440,7 +1385,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       if (results.isEmpty && !isVitaminD && !isUrinalysis && !isStool) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لا توجد نتائج مسجلة لهذا التحليل بعد')),
+          SnackBar(content: Text(_l10n(context).noResultsRecordedYet)),
         );
         return;
       }

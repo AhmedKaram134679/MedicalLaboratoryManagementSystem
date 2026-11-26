@@ -223,7 +223,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(l10n?.startDateAfterEndDate ?? 'تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية'),
-                                    backgroundColor: Colors.red,
+                                    backgroundColor: Theme.of(context).colorScheme.error,
                                   ),
                                 );
                                 return;
@@ -257,7 +257,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(l10n?.endDateBeforeStartDate ?? 'تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية'),
-                                    backgroundColor: Colors.red,
+                                    backgroundColor: Theme.of(context).colorScheme.error,
                                   ),
                                 );
                                 return;

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/localization/app_localizations.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -12,6 +13,10 @@ import '../../services/database_service.dart';
 import '../widgets/report_card.dart';
 import '../widgets/report_filter_bar.dart';
 import 'report_preview_screen.dart';
+
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -235,14 +240,14 @@ class ReportsScreenState extends State<ReportsScreen> {
       child: Scaffold(
         backgroundColor: theme.colorScheme.surface,
         appBar: AppBar(
-          title: const Text('التقارير والإحصائيات'),
-          bottom: const TabBar(
+          title: Text(_l10n(context).reportsAndAnalyticsTitle),
+          bottom: TabBar(
             tabs: [
               Tab(
-                text: 'أرشيف التقارير (Library)',
-                icon: Icon(Icons.library_books),
+                text: _l10n(context).reportsLibraryTab,
+                icon: const Icon(Icons.library_books),
               ),
-              Tab(text: 'الإحصائيات (Analytics)', icon: Icon(Icons.analytics)),
+              Tab(text: _l10n(context).analyticsTab, icon: const Icon(Icons.analytics)),
             ],
           ),
           actions: [
@@ -261,7 +266,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _showCreateReportDialog,
           icon: const Icon(Icons.add_chart),
-          label: const Text('إنشاء تقرير'),
+          label: Text(_l10n(context).createReport),
         ),
       ),
     );
@@ -276,7 +281,7 @@ class ReportsScreenState extends State<ReportsScreen> {
           padding: const EdgeInsets.all(16.0),
           child: TextField(
             decoration: InputDecoration(
-              hintText: 'بحث عن تقرير (اسم، رقم، المستخدم)...',
+              hintText: _l10n(context).searchReportHint,
               prefixIcon: const Icon(Icons.search),
               border: const OutlineInputBorder(),
               filled: true,
@@ -359,7 +364,7 @@ class ReportsScreenState extends State<ReportsScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'لا توجد تقارير مطابقة',
+            _l10n(context).noMatchingReports,
             style: TextStyle(
               fontSize: 18,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -379,7 +384,7 @@ class ReportsScreenState extends State<ReportsScreen> {
               });
               _loadReports();
             },
-            child: const Text('إلغاء الفلاتر'),
+            child: Text(_l10n(context).clearFilters),
           ),
         ],
       ),
@@ -403,7 +408,7 @@ class ReportsScreenState extends State<ReportsScreen> {
               }
               if (snapshot.hasError) {
                 return Center(
-                  child: Text('تعذر تحميل البيانات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  child: Text(_l10n(context).errorLoadingData, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 );
               }
               final data = snapshot.data!;
@@ -432,9 +437,9 @@ class ReportsScreenState extends State<ReportsScreen> {
           children: [
             Icon(Icons.date_range, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 12),
-            const Text(
-              'الفترة الزمنية للتحليل:',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              _l10n(context).analysisTimeRange,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             TextButton.icon(
@@ -481,25 +486,25 @@ class ReportsScreenState extends State<ReportsScreen> {
           'إجمالي المرضى',
           data['patientCount'].toString(),
           Icons.people,
-          Colors.purple,
+          Theme.of(context).colorScheme.secondary,
         ),
         _buildStatCard(
           'إجمالي التحاليل',
           data['testTotal'].toString(),
           Icons.science,
-          Colors.blue,
+          Theme.of(context).colorScheme.primary,
         ),
         _buildStatCard(
           'نتائج معتمدة',
           data['testApproved'].toString(),
           Icons.check_circle,
-          Colors.green,
+          Theme.of(context).colorScheme.secondary,
         ),
         _buildStatCard(
           'بانتظار الموافقة',
           data['testCompleted'].toString(),
           Icons.pending_actions,
-          Colors.orange,
+          Theme.of(context).colorScheme.tertiary,
         ),
       ],
     );
@@ -518,7 +523,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4),
+          BoxShadow(color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08), blurRadius: 4),
         ],
       ),
       child: Column(
@@ -553,7 +558,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08),
             blurRadius: 10,
           ),
         ],
@@ -563,7 +568,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.monetization_on, color: Colors.green),
+              Icon(Icons.monetization_on, color: Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 8),
               Text(
                 ArabicUtils.formatReportTitle('الملخص المالي'),
@@ -578,16 +583,16 @@ class ReportsScreenState extends State<ReportsScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.orange.withValues(alpha: 0.18)
-                        : Colors.orange.withValues(alpha: 0.1),
+                        ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.18)
+                        : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     'تموزع زيادة: ${data['overpaid']}',
                     style: TextStyle(
                       color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.orange.shade200
-                          : Colors.orange.shade800,
+                          ? Theme.of(context).colorScheme.onTertiaryContainer
+                          : Theme.of(context).colorScheme.tertiary,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -609,14 +614,14 @@ class ReportsScreenState extends State<ReportsScreen> {
                 context,
                 'المبالغ المحصلة',
                 data['paid'].toStringAsFixed(2),
-                Colors.green,
+                Theme.of(context).colorScheme.secondary,
               ),
               Container(width: 1, height: 50, color: Theme.of(context).dividerColor),
               _buildStatBox(
                 context,
                 'الديون المتبقية',
                 data['remaining'].toStringAsFixed(2),
-                Colors.red,
+                Theme.of(context).colorScheme.error,
               ),
             ],
           ),
@@ -681,7 +686,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08),
             blurRadius: 10,
           ),
         ],
@@ -689,9 +694,9 @@ class ReportsScreenState extends State<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'حركة الإيرادات خلال الفترة المختارة',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            _l10n(context).revenueTrendForPeriod,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 24),
           Expanded(
@@ -703,7 +708,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('تعذر تحميل حركة الإيرادات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_l10n(context).errorLoadingRevenueTrend, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -711,8 +716,8 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 final stats = snapshot.data!;
                 if (stats.isEmpty) {
-                  return const Center(
-                    child: Text('لا توجد بيانات لهذه الفترة'),
+                  return Center(
+                    child: Text(_l10n(context).noDataForPeriodMsg),
                   );
                 }
 
@@ -806,7 +811,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08),
             blurRadius: 10,
           ),
         ],
@@ -814,9 +819,9 @@ class ReportsScreenState extends State<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'أكثر 10 تحاليل طلباً',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            _l10n(context).top10RequestedTests,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 24),
           Expanded(
@@ -828,7 +833,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('تعذر تحميل التحاليل الأكثر طلباً، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_l10n(context).errorLoadingTopTests, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -836,7 +841,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 final tests = snapshot.data!;
                 if (tests.isEmpty) {
-                  return const Center(child: Text('لا توجد بيانات'));
+                  return Center(child: Text(_l10n(context).noDataAvailable));
                 }
 
                 int touchedChartIndex = -1;
@@ -871,10 +876,10 @@ class ReportsScreenState extends State<ReportsScreen> {
                                 ? '${e.value['name']}\n${e.value['count']}'
                                 : '${e.value['count']}',
                             radius: isTouched ? 70 : 60,
-                            titleStyle: const TextStyle(
+                            titleStyle: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           );
                         }).toList(),
@@ -899,7 +904,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08),
             blurRadius: 10,
           ),
         ],
@@ -921,7 +926,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('تعذر تحميل توزيع المرضى، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    child: Text(_l10n(context).errorLoadingPatientDistribution, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -929,7 +934,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 }
                 final data = snapshot.data!;
                 if (data.isEmpty) {
-                  return const Center(child: Text('لا توجد بيانات'));
+                  return Center(child: Text(_l10n(context).noDataAvailable));
                 }
 
                 return BarChart(
@@ -974,7 +979,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                         barRods: [
                           BarChartRodData(
                             toY: (e.value['count'] as num).toDouble(),
-                            color: Colors.purple,
+                            color: Theme.of(context).colorScheme.secondary,
                             width: 16,
                             borderRadius: BorderRadius.circular(4),
                           ),
@@ -1003,26 +1008,28 @@ class ReportsScreenState extends State<ReportsScreen> {
     // For now, let's allow creating a "Snapshot" report of current analytics
     final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController(
-      text: ArabicUtils.formatReportTitle('تقرير موجز - ${DateTime.now().toLocal().toString().substring(0, 16)}'),
+      text: ArabicUtils.sanitizeReportTitleForStorage(
+        'تقرير موجز - ${DateTime.now().toLocal().toString().substring(0, 16)}',
+      ),
     );
     showDialog(
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          title: const Text('حفظ التقرير الحالي'),
+          title: Text(_l10n(context).saveCurrentReportTitle),
           content: Form(
             key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'سيتم حفظ إحصائيات الفترة المختارة كتقرير في الأرشيف.',
+                Text(
+                  _l10n(context).savePeriodStatsDescription,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
-                  decoration: const InputDecoration(
-                    labelText: 'عنوان التقرير',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: _l10n(context).reportTitle,
+                    border: const OutlineInputBorder(),
                   ),
                   controller: titleController,
                   validator: (value) {
@@ -1040,14 +1047,14 @@ class ReportsScreenState extends State<ReportsScreen> {
               onPressed: () {
                 Navigator.pop(dialogCtx);
               },
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             ElevatedButton(
               onPressed: () async {
                 if (!formKey.currentState!.validate()) {
                   return;
                 }
-                final title = titleController.text.trim();
+                final title = ArabicUtils.sanitizeReportTitleForStorage(titleController.text);
                 await generateAndSaveCustomReport(title);
                 if (dialogCtx.mounted) {
                   Navigator.pop(dialogCtx);
@@ -1055,10 +1062,10 @@ class ReportsScreenState extends State<ReportsScreen> {
                 if (!mounted) return;
                 _loadReports();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('تم حفظ التقرير بنجاح')),
+                  SnackBar(content: Text(_l10n(context).reportSavedSuccessMsg)),
                 );
               },
-              child: const Text('حفظ'),
+              child: Text(_l10n(context).save),
             ),
           ],
         );
@@ -1076,7 +1083,7 @@ class ReportsScreenState extends State<ReportsScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('تعديل التقرير'),
+        title: Text(_l10n(context).editReportTitle),
         content: Form(
           key: formKey,
           child: Column(
@@ -1084,9 +1091,9 @@ class ReportsScreenState extends State<ReportsScreen> {
             children: [
               TextFormField(
                 controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'عنوان التقرير',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: _l10n(context).reportTitle,
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -1098,9 +1105,9 @@ class ReportsScreenState extends State<ReportsScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: notesController,
-                decoration: const InputDecoration(
-                  labelText: 'ملاحظات إضافية',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: _l10n(context).additionalNotesLabel,
+                  border: const OutlineInputBorder(),
                 ),
                 maxLines: 3,
               ),
@@ -1112,7 +1119,7 @@ class ReportsScreenState extends State<ReportsScreen> {
             onPressed: () {
               Navigator.pop(dialogContext);
             },
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -1130,10 +1137,10 @@ class ReportsScreenState extends State<ReportsScreen> {
               if (!mounted) return;
               _loadReports();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم تحديث التقرير بنجاح')),
+                SnackBar(content: Text(_l10n(context).reportUpdatedSuccessMsg)),
               );
             },
-            child: const Text('حفظ التعديلات'),
+            child: Text(_l10n(context).saveChangesAction),
           ),
         ],
       ),
@@ -1147,12 +1154,12 @@ class ReportsScreenState extends State<ReportsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('تأكيد الحذف'),
+        title: Text(_l10n(context).confirmDeleteTitle),
         content: Text('هل أنت متأكد من حذف التقرير "${report.title}" نهائياً؟'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n(context).cancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1160,7 +1167,7 @@ class ReportsScreenState extends State<ReportsScreen> {
               foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('تأكيد الحذف'),
+            child: Text(_l10n(context).confirmDeleteTitle),
           ),
         ],
       ),

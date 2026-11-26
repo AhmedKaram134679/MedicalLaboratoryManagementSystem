@@ -50,7 +50,6 @@ app.*.map.json
 *.db-wal
 *.db-shm
 *.bak
-*walkthrough.md
 .gdrive_secure_vault.json
 /backup/
 /reports/

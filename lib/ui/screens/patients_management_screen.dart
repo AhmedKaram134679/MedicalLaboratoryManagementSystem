@@ -73,7 +73,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
           title: const Text('تأكيد الحذف النهائي'),
           content: Text(
             'المريض "$name" لديه نتائج مسجلة.\n\nتأكيد الحذف سيقوم بحذف المريض وجميع النتائج المتعلقة به نهائياً.\n\nهل أنت متأكد؟',
-            style: const TextStyle(color: Colors.red),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           actions: [
             TextButton(
@@ -82,10 +82,10 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text(
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+              child: Text(
                 'تأكيد الحذف',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
               ),
             ),
           ],
@@ -217,9 +217,9 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                             remaining.toStringAsFixed(2),
                             style: TextStyle(
                               color: remaining < 0
-                                  ? Colors.red
+                                  ? Theme.of(context).colorScheme.error
                                   : remaining > 0
-                                      ? Colors.green
+                                      ? Theme.of(context).colorScheme.secondary
                                       : Theme.of(context).textTheme.bodyMedium?.color,
                               fontWeight: FontWeight.bold,
                             ),
@@ -230,9 +230,9 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.assignment_turned_in,
-                                  color: Colors.green,
+                                  color: Theme.of(context).colorScheme.secondary,
                                 ),
                                 tooltip: 'عرض نتائج فحوصات المريض',
                                 onPressed: (p['test_count'] as int) > 0
@@ -252,9 +252,9 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                                 onPressed: () => _editPatient(p),
                               ),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete,
-                                  color: Colors.red,
+                                  color: Theme.of(context).colorScheme.error,
                                 ),
                                 onPressed: () => _deletePatient(p),
                               ),

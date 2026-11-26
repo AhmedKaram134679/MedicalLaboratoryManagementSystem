@@ -4,8 +4,11 @@ import 'package:lab_managment_system/utils/clinical_utils.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
+import '../../../services/app_log.dart';
+import '../../../services/settings_service.dart';
 import '../../../utils/arabic_utils.dart';
 import '../../../core/localization/app_localizations.dart';
+import 'lab_report_scope.dart';
 
 class UrinalysisTemplate {
   final PatientModel patient;
@@ -33,36 +36,38 @@ class UrinalysisTemplate {
   // --- UI Rendering ---
 
   Widget buildUI(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      color: Theme.of(context).cardColor,
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildUIHeader(),
-            const SizedBox(height: 20),
-            _buildUIPatientInfo(context),
-            const SizedBox(height: 15),
-            _buildUITitle(context),
-            const SizedBox(height: 20),
-            _buildUITable(context),
-            if (comment != null && comment!.trim().isNotEmpty) ...[
+    return LabReportScope(
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        color: Colors.white,
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              _buildUIHeader(),
+              const SizedBox(height: 20),
+              _buildUIPatientInfo(context),
               const SizedBox(height: 15),
-              _buildUIComment(context),
+              _buildUITitle(context),
+              const SizedBox(height: 20),
+              _buildUITable(context),
+              if (comment != null && comment!.trim().isNotEmpty) ...[
+                const SizedBox(height: 15),
+                _buildUIComment(context),
+              ],
+              const SizedBox(height: 40),
+              _buildUISignature(),
             ],
-            const SizedBox(height: 40),
-            _buildUISignature(),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildUIHeader() {
-    final bool includeInfo = labSettings['includeLabInfo'] ?? true;
+    final bool includeInfo = labSettings['includeLabInfo'] ?? false;
     if (!includeInfo) return const SizedBox(height: 80);
 
-    final labName = labSettings['labName'] ?? 'Laboratory Name';
+    final labName = labSettings['labName'] ?? SettingsService.defaultLabName;
     final labAddress = labSettings['labAddress'] ?? '';
     final labPhone = labSettings['labPhone'] ?? '';
     final logoPath = labSettings['labLogo'] as String?;
@@ -161,7 +166,7 @@ class UrinalysisTemplate {
   }
 
   Widget _buildUIPatientInfo(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     final ageText = (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-';
     return Container(
       decoration: BoxDecoration(border: Border.all(color: borderColor)),
@@ -172,7 +177,7 @@ class UrinalysisTemplate {
             children: [
               _uiInfoItem('Name:', patient.name),
               const SizedBox(width: 10),
-              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForUi(patient.gender)),
+              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForPdf(patient.gender)),
               const SizedBox(width: 10),
               _uiInfoItem('Age:', ageText),
             ],
@@ -231,7 +236,7 @@ class UrinalysisTemplate {
   }
 
   Widget _buildUITitle(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
@@ -247,13 +252,12 @@ class UrinalysisTemplate {
   }
 
   Widget _buildUITable(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
-    final l10n = AppLocalizations.of(context);
-    final testHeader = l10n?.testLabel ?? 'Test';
-    final resultHeader = l10n?.resultLabel ?? 'Result';
-    final refHeader = l10n?.referenceRangeLabel ?? 'Reference Range';
+    const borderColor = LabReportScope.borderColor;
+    const testHeader = 'Test';
+    const resultHeader = 'Result';
+    const refHeader = 'Reference Range';
     return Table(
-      border: TableBorder(
+      border: const TableBorder(
         top: BorderSide(color: borderColor),
         bottom: BorderSide(color: borderColor),
         left: BorderSide(color: borderColor),
@@ -266,32 +270,32 @@ class UrinalysisTemplate {
       },
       children: [
         // Header Row
-        TableRow(
+        const TableRow(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: borderColor)),
           ),
           children: [
             Padding(
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(8),
               child: Text(
                 testHeader,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(8),
               child: Text(
                 resultHeader,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(8),
               child: Text(
                 refHeader,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -329,8 +333,7 @@ class UrinalysisTemplate {
   }
 
   List<TableRow> _buildSectionRows(BuildContext context, String sectionTitle, List<String> fields) {
-    final l10n = AppLocalizations.of(context);
-    final displaySectionTitle = getLocalizedSectionTitle(sectionTitle, l10n);
+    final displaySectionTitle = sectionTitle;
     List<TableRow> rows = [];
     rows.add(
       TableRow(
@@ -354,7 +357,7 @@ class UrinalysisTemplate {
     for (var f in fields) {
       final resultData = results.firstWhere(
         (r) => r['field_name'].toString().toLowerCase() == f.toLowerCase(),
-        orElse: () => {'field_name': f, 'unit': '', 'default_range': ''},
+        orElse: () => <String, dynamic>{'field_name': f, 'unit': '', 'default_range': ''},
       );
       rows.add(_buildUIResultRow(context, resultData));
     }
@@ -376,10 +379,9 @@ class UrinalysisTemplate {
     }
 
     final String refRange = getDefaultRange(fieldName);
-    final defaultTextColor = Theme.of(context).colorScheme.onSurface;
+    const defaultTextColor = LabReportScope.textColor;
     final style = getSmartColor(value, refRange, defaultTextColor);
-    final l10n = AppLocalizations.of(context);
-    final displayLabel = getLocalizedParameterName(fieldName, l10n);
+    final displayLabel = fieldName == 'Castes' ? 'Casts' : fieldName;
 
     return TableRow(
       children: [
@@ -420,7 +422,7 @@ class UrinalysisTemplate {
   }
 
   Widget _buildUIComment(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(8),
@@ -481,10 +483,10 @@ class UrinalysisTemplate {
         labSettings['use_preprinted_letterhead'] == 'true';
     if (usePreprinted) return pw.SizedBox.shrink();
 
-    final bool includeInfo = labSettings['includeLabInfo'] ?? true;
+    final bool includeInfo = labSettings['includeLabInfo'] ?? false;
     if (!includeInfo) return pw.SizedBox(height: 50);
 
-    final labName = labSettings['labName'] ?? 'Laboratory Name';
+    final labName = labSettings['labName'] ?? SettingsService.defaultLabName;
     final labAddress = labSettings['labAddress'] ?? '';
     final labPhone = labSettings['labPhone'] ?? '';
     final logoPath = labSettings['labLogo'] as String?;
@@ -520,7 +522,8 @@ class UrinalysisTemplate {
           width: 48,
           child: pw.Image(logoImage, fit: pw.BoxFit.contain),
         );
-      } catch (_) {
+      } catch (e) {
+        AppLog.warning('[UrinalysisTemplate._buildPdfHeader] Failed to load lab logo from "$logoPath": $e');
         logoWidget = null;
       }
     }

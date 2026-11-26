@@ -1,7 +1,9 @@
 import '../models/report_model.dart';
+import '../utils/arabic_utils.dart';
 import '../utils/clinical_utils.dart';
 import 'audit_service.dart';
 import 'database_service.dart';
+import 'user_service.dart';
 
 class ReportService {
   final DatabaseService _dbService = DatabaseService();
@@ -184,47 +186,84 @@ class ReportService {
 
   Future<ReportModel> createReport(ReportModel report) async {
     final db = await _dbService.database;
-    await db.insert('reports', report.toMap());
-    return report;
+    final cleanReport = report.copyWith(
+      title: ArabicUtils.sanitizeReportTitleForStorage(report.title),
+    );
+    await db.insert('reports', cleanReport.toMap());
+    return cleanReport;
   }
 
-  Future<void> updateReportStatus(String id, ReportStatus status, {String? userName}) async {
+  Future<void> updateReportStatus(
+    String id,
+    ReportStatus status, {
+    String? userName,
+    int? userId,
+  }) async {
     final db = await _dbService.database;
-    final existingRows = await db.query('reports', where: 'id = ?', whereArgs: [id]);
-    final oldStatusStr = existingRows.isNotEmpty ? (existingRows.first['status'] as String?) : null;
-    final reportTitle = existingRows.isNotEmpty ? (existingRows.first['title'] as String?) : id;
 
-    await db.update(
-      'reports',
-      {'status': status.name},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      final existingRows = await txn.query('reports', where: 'id = ?', whereArgs: [id]);
+      final oldStatusStr = existingRows.isNotEmpty ? (existingRows.first['status'] as String?) : null;
+      final reportTitle = existingRows.isNotEmpty ? (existingRows.first['title'] as String?) : id;
 
-    if (oldStatusStr != null && oldStatusStr != status.name) {
+      String? verifiedAuditUser = userName;
+
+      // Enforce DB-backed admin check when reverting an approved report back to draft
       if (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft) {
+        final sessionUserId = UserService.activeSessionUserId;
+        if (sessionUserId != null && userId != null && userId != sessionUserId) {
+          throw SecurityException(
+            'تعارض أمني: معرف المستخدم المتصل ($userId) لا يتطابق مع الجلسة النشطة ($sessionUserId).',
+          );
+        }
+
+        final effectiveUserId = sessionUserId ?? userId;
+        if (effectiveUserId == null) {
+          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+        }
+
+        final callerRows = await txn.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
+        if (callerRows.isEmpty ||
+            (callerRows.first['role'] as String?)?.trim().toLowerCase() != 'admin') {
+          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+        }
+
+        verifiedAuditUser = (callerRows.first['username'] as String?) ?? verifiedAuditUser;
+      }
+
+      await txn.update(
+        'reports',
+        {'status': status.name},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+      if (oldStatusStr != null && oldStatusStr != status.name) {
+        final String auditAction = (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft)
+            ? 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة'
+            : 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}';
+
+        // Atomic audit logging inside the same database transaction
         await AuditService().logAction(
-          action: 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة',
+          action: auditAction,
           dataType: 'Reports',
-          userName: userName ?? 'System',
-        );
-      } else {
-        await AuditService().logAction(
-          action: 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}',
-          dataType: 'Reports',
-          userName: userName ?? 'System',
+          userName: verifiedAuditUser ?? 'System',
+          txn: txn,
         );
       }
-    }
+    });
   }
 
   Future<void> updateReport(ReportModel report) async {
     final db = await _dbService.database;
+    final cleanReport = report.copyWith(
+      title: ArabicUtils.sanitizeReportTitleForStorage(report.title),
+    );
     await db.update(
       'reports',
-      report.toMap(),
+      cleanReport.toMap(),
       where: 'id = ?',
-      whereArgs: [report.id],
+      whereArgs: [cleanReport.id],
     );
   }
 
@@ -243,15 +282,43 @@ class ReportService {
     required ReportStatus status,
     required String notes,
     String? userName,
+    int? userId,
   }) async {
     final db = await _dbService.database;
-    String? auditAction;
-    String? auditUser;
 
     await db.transaction((txn) async {
       final existingRows = await txn.query('reports', where: 'id = ?', whereArgs: [id]);
       final oldStatusStr = existingRows.isNotEmpty ? (existingRows.first['status'] as String?) : null;
       final reportTitle = existingRows.isNotEmpty ? (existingRows.first['title'] as String?) : id;
+
+      String? verifiedAuditUser = userName;
+
+      // Restrict reverting an approved report back to draft strictly to DB-verified admins
+      if (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft) {
+        final sessionUserId = UserService.activeSessionUserId;
+        if (sessionUserId != null && userId != null && userId != sessionUserId) {
+          throw SecurityException(
+            'تعارض أمني: معرف المستخدم المتصل ($userId) لا يتطابق مع الجلسة النشطة ($sessionUserId).',
+          );
+        }
+
+        final effectiveUserId = sessionUserId ?? userId;
+        if (effectiveUserId == null) {
+          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+        }
+
+        final callerRows = await txn.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
+        if (callerRows.isEmpty) {
+          throw SecurityException('معرف المستخدم المتصل ($effectiveUserId) غير مسجل في قاعدة البيانات.');
+        }
+
+        final callerRole = (callerRows.first['role'] as String?)?.trim().toLowerCase();
+        if (callerRole != 'admin') {
+          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+        }
+
+        verifiedAuditUser = (callerRows.first['username'] as String?) ?? verifiedAuditUser;
+      }
 
       await txn.update(
         'reports',
@@ -264,22 +331,22 @@ class ReportService {
       );
 
       if (oldStatusStr != null && oldStatusStr != status.name) {
-        auditUser = userName ?? 'System';
+        final String auditAction;
         if (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft) {
           auditAction = 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة';
         } else {
           auditAction = 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}';
         }
+
+        // Record audit log atomically inside the same database transaction
+        await AuditService().logAction(
+          action: auditAction,
+          dataType: 'Reports',
+          userName: verifiedAuditUser ?? 'System',
+          txn: txn,
+        );
       }
     });
-
-    if (auditAction != null) {
-      await AuditService().logAction(
-        action: auditAction!,
-        dataType: 'Reports',
-        userName: auditUser ?? 'System',
-      );
-    }
   }
 
   Future<void> deleteReport(String id, {String? userName}) async {

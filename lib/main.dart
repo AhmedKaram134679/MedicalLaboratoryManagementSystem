@@ -1,6 +1,7 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
-import 'dart:io';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
@@ -57,44 +58,7 @@ void main() async {
   DatabaseService().preWarm();
 
   // Setup database migration user confirmation dialog handler
-  DatabaseService.setMigrationConfirmationHandler((int oldVersion, int newVersion) async {
-    final navContext = appNavigatorKey.currentContext;
-    if (navContext != null && navContext.mounted) {
-      final l10n = AppLocalizations.of(navContext);
-      final bool? confirmed = await showDialog<bool>(
-        context: navContext,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          title: Row(
-            children: [
-              const Icon(Icons.system_update_alt, color: Colors.blue),
-              const SizedBox(width: 8),
-              Text(l10n?.databaseUpgradeRequired ?? 'تحديث قاعدة البيانات'),
-            ],
-          ),
-          content: Text(
-            l10n?.databaseUpgradePrompt(oldVersion, newVersion) ??
-                'تتطلب النسخة الجديدة من البرنامج ترقية مخطط قاعدة البيانات من الإصدار $oldVersion إلى $newVersion.\n'
-                'سيتم أخذ نسخة احتياطية تلقائية قبل بدء العملية.\n\n'
-                'هل تريد المتابعة وترقية قاعدة البيانات الآن؟',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n?.cancel ?? 'إلغاء'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(l10n?.approve ?? 'متابعة الترقية'),
-            ),
-          ],
-        ),
-      );
-      return confirmed ?? false;
-    }
-    // Fallback: If UI context is not yet available, approve migration automatically
-    return true;
-  });
+  DatabaseService.setMigrationConfirmationHandler(promptMigrationConfirmation);
 
   runApp(
     MultiProvider(
@@ -110,6 +74,96 @@ void main() async {
       windowManager.maximize();
     }
   });
+}
+
+/// Awaits a mounted UI [BuildContext] via [Completer] + [WidgetsBinding.instance.addPostFrameCallback]
+/// when the navigator is not yet ready, prompts the user for database migration confirmation
+/// without auto-approving or auto-rejecting, and records the decision in [AppLog] and [AuditService].
+Future<bool> promptMigrationConfirmation(
+  int oldVersion,
+  int newVersion, {
+  GlobalKey<NavigatorState>? navigatorKey,
+}) async {
+  final navKey = navigatorKey ?? appNavigatorKey;
+
+  BuildContext? navContext = navKey.currentContext;
+  if (navContext == null || !navContext.mounted) {
+    final completer = Completer<BuildContext>();
+
+    void checkReady(Duration _) {
+      if (completer.isCompleted) return;
+      final ctx = navKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        completer.complete(ctx);
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback(checkReady);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(checkReady);
+    navContext = await completer.future;
+  }
+
+  if (!navContext.mounted) {
+    AppLog.warning(
+      '[DatabaseMigration] Navigator context unmounted before migration dialog (v$oldVersion -> v$newVersion).',
+    );
+    return false;
+  }
+
+  final l10n = AppLocalizations.of(navContext);
+  final bool? confirmed = await showDialog<bool>(
+    context: navContext,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.system_update_alt, color: Colors.blue),
+          const SizedBox(width: 8),
+          Text(l10n?.databaseUpgradeRequired ?? 'تحديث قاعدة البيانات'),
+        ],
+      ),
+      content: Text(
+        l10n?.databaseUpgradePrompt(oldVersion, newVersion) ??
+            'تتطلب النسخة الجديدة من البرنامج ترقية مخطط قاعدة البيانات من الإصدار $oldVersion إلى $newVersion.\n'
+            'سيتم أخذ نسخة احتياطية تلقائية قبل بدء العملية.\n\n'
+            'هل تريد المتابعة وترقية قاعدة البيانات الآن؟',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l10n?.cancel ?? 'إلغاء'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l10n?.approve ?? 'متابعة الترقية'),
+        ),
+      ],
+    ),
+  );
+
+  final bool decision = confirmed ?? false;
+  final String decisionText = decision ? 'APPROVED' : 'REJECTED';
+  AppLog.info(
+    '[DatabaseMigration] User migration confirmation decision (v$oldVersion -> v$newVersion): $decisionText',
+  );
+
+  // Schedule audit log entry asynchronously so it never deadlocks an in-progress onUpgrade transaction
+  unawaited(
+    Future<void>.delayed(const Duration(milliseconds: 300), () async {
+      try {
+        await AuditService().logAction(
+          action: 'قرار المستخدم حول ترقية قاعدة البيانات (v$oldVersion -> v$newVersion): $decisionText',
+          dataType: 'DatabaseMigration',
+          userName: 'System',
+        );
+      } catch (e) {
+        AppLog.warning('[DatabaseMigration] Deferred audit log for migration decision failed: $e');
+      }
+    }),
+  );
+
+  return decision;
 }
 
 /// Installs the global Flutter framework error handler, routing all assertion

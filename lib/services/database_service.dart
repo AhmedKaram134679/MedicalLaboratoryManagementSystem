@@ -92,13 +92,19 @@ class DatabaseService {
       onUpgrade: onUpgrade,
       onOpen: (db) async {
         await db.execute('PRAGMA foreign_keys = ON;');
+        await ensureAuditLogsStructuredColumns(db);
       },
     );
 
     return db;
   }
 
+  /// Tracks whether a consolidated pre-migration snapshot has already been taken
+  /// for the current upgrade lifecycle so only one snapshot is created per upgrade.
+  String? _preMigrationSnapshotCreatedForPath;
+
   Future<void> _checkAndPerformPreMigrationBackup(String dbPath) async {
+    _preMigrationSnapshotCreatedForPath = null;
     if (dbPath == ':memory:' || dbPath.isEmpty) return;
     try {
       final dbFile = File(dbPath);
@@ -114,11 +120,21 @@ class DatabaseService {
         }
 
         if (currentVersion > 0 && currentVersion < _databaseVersion) {
+          // Flush any pending WAL frames into the main DB file before copying
+          try {
+            final checkpointDb = await openDatabase(dbPath);
+            await checkpointDb.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+            await checkpointDb.close();
+          } catch (e) {
+            AppLog.warning('[DatabaseMigration] WAL checkpoint prior to snapshot returned warning: $e');
+          }
+
           final dir = dbFile.parent.path;
           final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '_');
           final backupPath = join(dir, 'mlms_pre_migration_v${currentVersion}_to_v${_databaseVersion}_$timestamp.bak');
           await dbFile.copy(backupPath);
-          AppLog.info('[DatabaseMigration] Automated pre-migration snapshot saved to: $backupPath');
+          _preMigrationSnapshotCreatedForPath = dbPath;
+          AppLog.info('[DatabaseMigration] Automated consolidated pre-migration snapshot saved to: $backupPath');
           await prunePreMigrationBackups(dir, maxRetained: 1);
         }
       }
@@ -133,7 +149,21 @@ class DatabaseService {
       AppLog.info('[DatabaseMigration] In-memory database detected, skipping file snapshot.');
       return;
     }
+
+    // Avoid duplicate snapshot if _checkAndPerformPreMigrationBackup already created one for this upgrade
+    if (_preMigrationSnapshotCreatedForPath == dbPath) {
+      _preMigrationSnapshotCreatedForPath = null;
+      return;
+    }
+
     try {
+      // Flush WAL frames into the main database file before snapshot copy
+      try {
+        await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+      } catch (e) {
+        AppLog.warning('[DatabaseMigration] WAL checkpoint during onUpgrade snapshot warning: $e');
+      }
+
       final file = File(dbPath);
       if (await file.exists()) {
         final dir = file.parent.path;
@@ -141,7 +171,7 @@ class DatabaseService {
         final backupPath = join(dir, 'mlms_pre_migration_v${oldVersion}_to_v${newVersion}_$timestamp.bak');
         if (!await File(backupPath).exists()) {
           await file.copy(backupPath);
-          AppLog.info('[DatabaseMigration] Automated pre-migration snapshot created at: $backupPath');
+          AppLog.info('[DatabaseMigration] Automated consolidated pre-migration snapshot created at: $backupPath');
           await prunePreMigrationBackups(dir, maxRetained: 1);
         }
       }
@@ -177,7 +207,8 @@ class DatabaseService {
         try {
           final stat = await f.stat();
           filesWithTime.add(MapEntry(f, stat.modified));
-        } catch (_) {
+        } catch (e) {
+          AppLog.warning('[DatabaseMigration] Could not read modified timestamp for ${f.path}: $e');
           filesWithTime.add(MapEntry(f, DateTime.fromMillisecondsSinceEpoch(0)));
         }
       }
@@ -206,12 +237,34 @@ class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_name TEXT,
         action TEXT NOT NULL,
+        action_code TEXT,
+        params TEXT,
         data_type TEXT,
         details TEXT,
         timestamp TEXT NOT NULL
       )
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);');
+  }
+
+  /// Ensures `action_code` and `params` columns exist on pre-existing `audit_logs` tables.
+  static Future<void> ensureAuditLogsStructuredColumns(DatabaseExecutor db) async {
+    try {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'",
+      );
+      if (tables.isEmpty) return;
+      final cols = await db.rawQuery('PRAGMA table_info(audit_logs)');
+      final colNames = cols.map((c) => c['name']?.toString()).toSet();
+      if (!colNames.contains('action_code')) {
+        await db.execute('ALTER TABLE audit_logs ADD COLUMN action_code TEXT');
+      }
+      if (!colNames.contains('params')) {
+        await db.execute('ALTER TABLE audit_logs ADD COLUMN params TEXT');
+      }
+    } catch (e) {
+      AppLog.warning('Could not ensure structured columns on audit_logs: $e');
+    }
   }
 
   Future<void> _recordMigrationAuditLog(
@@ -326,7 +379,10 @@ class DatabaseService {
             last_updated TEXT
           )
         ''');
-        final adminPassword = await UserService.hashPasswordAsync('admin', salt: 'admin');
+        final adminPassword = await UserService.hashPasswordAsync(
+          'admin',
+          salt: UserService.generateRandomSalt(),
+        );
         await db.insert('users', {
           'username': 'admin',
           'password': adminPassword,
@@ -1032,8 +1088,11 @@ class DatabaseService {
       )
     ''');
 
-    // Insert Default Admin with non-blocking warning (force_password_change = 0)
-    final adminPassword = await UserService.hashPasswordAsync('admin', salt: 'admin');
+    // Insert Default Admin with randomized cryptographic salt and non-blocking warning (force_password_change = 0)
+    final adminPassword = await UserService.hashPasswordAsync(
+      'admin',
+      salt: UserService.generateRandomSalt(),
+    );
     await db.insert('users', {
       'username': 'admin',
       'password': adminPassword,

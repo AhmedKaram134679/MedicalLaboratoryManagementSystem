@@ -180,7 +180,7 @@ class BackupService {
     }
   }
 
-  Future<void> restoreBackup(String sourcePath, {bool verifyPreRestore = false}) async {
+  Future<void> restoreBackup(String sourcePath, {bool verifyPreRestore = true}) async {
     final src = File(sourcePath);
     if (!await src.exists()) {
       throw Exception('Backup file does not exist: $sourcePath');
@@ -193,7 +193,7 @@ class BackupService {
       throw Exception('Invalid backup file: Not a valid SQLite database.');
     }
 
-    // Pre-restore integrity check if explicitly requested
+    // Mandatory pre-restore integrity check by default before touching the live database
     if (verifyPreRestore) {
       await verifyFileIntegrity(sourcePath);
     }
@@ -203,7 +203,11 @@ class BackupService {
     await _dbService.close();
 
     final target = File(dbPath);
-    final backupCopy = File('$dbPath.bak');
+    final rollbackTimestamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .replaceAll('.', '_');
+    final backupCopy = File('$dbPath.rollback_$rollbackTimestamp.bak');
     final walFile = File('$dbPath-wal');
     final shmFile = File('$dbPath-shm');
 
@@ -258,19 +262,50 @@ class BackupService {
     }
   }
 
+  /// Locates the newest timestamped rollback copy (`<db>.rollback_*.bak`),
+  /// falling back to a legacy `<db>.bak` file if present.
+  Future<File?> _findLatestRollbackCopy(String dbPath) async {
+    final dbFile = File(dbPath);
+    final dir = dbFile.parent;
+    final baseName = p.basename(dbPath);
+    final rollbackPrefix = '$baseName.rollback_';
+
+    if (await dir.exists()) {
+      final candidates = <File>[];
+      await for (final entity in dir.list()) {
+        if (entity is File) {
+          final name = p.basename(entity.path);
+          if (name.startsWith(rollbackPrefix) && name.endsWith('.bak')) {
+            candidates.add(entity);
+          }
+        }
+      }
+      if (candidates.isNotEmpty) {
+        candidates.sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
+        return candidates.first;
+      }
+    }
+
+    final legacyBak = File('$dbPath.bak');
+    if (await legacyBak.exists()) {
+      return legacyBak;
+    }
+    return null;
+  }
+
   /// Checks whether a rollback backup copy (.bak) exists from a previous failed restore.
   Future<bool> hasRollbackCopy() async {
     final db = await _dbService.database;
-    final backupCopy = File('${db.path}.bak');
-    return await backupCopy.exists();
+    final backupCopy = await _findLatestRollbackCopy(db.path);
+    return backupCopy != null;
   }
 
   /// Restores the database from the preserved rollback copy (.bak) and validates integrity.
   Future<void> revertToRollbackCopy() async {
     final db = await _dbService.database;
     final String dbPath = db.path;
-    final backupCopy = File('$dbPath.bak');
-    if (!await backupCopy.exists()) {
+    final backupCopy = await _findLatestRollbackCopy(dbPath);
+    if (backupCopy == null || !await backupCopy.exists()) {
       throw Exception('لا توجد نسخة احتياطية تراجعية سابقة (.bak) للاسترجاع منها');
     }
 

@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../models/patient_model.dart';
+import '../../../services/app_log.dart';
+import '../../../services/settings_service.dart';
 import '../../../utils/arabic_utils.dart';
 import '../../../utils/clinical_utils.dart';
+import 'lab_report_scope.dart';
 
 class StoolTemplate {
   final PatientModel patient;
@@ -63,36 +66,38 @@ class StoolTemplate {
   // --- UI Rendering ---
 
   Widget buildUI(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      color: Theme.of(context).cardColor,
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildUIHeader(),
-            const SizedBox(height: 20),
-            _buildUIPatientInfo(context),
-            const SizedBox(height: 15),
-            _buildUITitle(context),
-            const SizedBox(height: 20),
-            _buildUITable(context),
-            if (comment != null && comment!.trim().isNotEmpty) ...[
+    return LabReportScope(
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        color: Colors.white,
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              _buildUIHeader(),
+              const SizedBox(height: 20),
+              _buildUIPatientInfo(context),
               const SizedBox(height: 15),
-              _buildUIComment(context),
+              _buildUITitle(context),
+              const SizedBox(height: 20),
+              _buildUITable(context),
+              if (comment != null && comment!.trim().isNotEmpty) ...[
+                const SizedBox(height: 15),
+                _buildUIComment(context),
+              ],
+              const SizedBox(height: 40),
+              _buildUISignature(),
             ],
-            const SizedBox(height: 40),
-            _buildUISignature(),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildUIHeader() {
-    final bool includeInfo = labSettings['includeLabInfo'] ?? true;
+    final bool includeInfo = labSettings['includeLabInfo'] ?? false;
     if (!includeInfo) return const SizedBox(height: 80);
 
-    final labName = labSettings['labName'] ?? 'Laboratory Name';
+    final labName = labSettings['labName'] ?? SettingsService.defaultLabName;
     final labAddress = labSettings['labAddress'] ?? '';
     final labPhone = labSettings['labPhone'] ?? '';
     final logoPath = labSettings['labLogo'] as String?;
@@ -174,7 +179,7 @@ class StoolTemplate {
   }
 
   Widget _buildUIPatientInfo(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     final ageText = (patient.age != null && patient.age! > 0) ? '${patient.age} y' : '-';
     return Container(
       decoration: BoxDecoration(border: Border.all(color: borderColor)),
@@ -185,7 +190,7 @@ class StoolTemplate {
             children: [
               _uiInfoItem('Name:', patient.name),
               const SizedBox(width: 10),
-              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForUi(patient.gender)),
+              _uiInfoItem('Sex:', ClinicalUtils.formatGenderForPdf(patient.gender)),
               const SizedBox(width: 10),
               _uiInfoItem('Age:', ageText),
             ],
@@ -244,7 +249,7 @@ class StoolTemplate {
   }
 
   Widget _buildUITitle(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
@@ -260,9 +265,9 @@ class StoolTemplate {
   }
 
   Widget _buildUITable(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     return Table(
-      border: TableBorder(
+      border: const TableBorder(
         top: BorderSide(color: borderColor),
         bottom: BorderSide(color: borderColor),
         left: BorderSide(color: borderColor),
@@ -275,11 +280,11 @@ class StoolTemplate {
       },
       children: [
         // Header Row: Use "Normal" as instructed
-        TableRow(
+        const TableRow(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: borderColor)),
           ),
-          children: const [
+          children: [
             Padding(
               padding: EdgeInsets.all(8),
               child: Text(
@@ -361,7 +366,7 @@ class StoolTemplate {
     }
 
     final String refRange = getDefaultRange(fieldName);
-    final defaultTextColor = Theme.of(context).colorScheme.onSurface;
+    const defaultTextColor = LabReportScope.textColor;
     final style = getSmartColor(value, refRange, defaultTextColor);
 
     return TableRow(
@@ -403,7 +408,7 @@ class StoolTemplate {
   }
 
   Widget _buildUIComment(BuildContext context) {
-    final borderColor = Theme.of(context).colorScheme.outline;
+    const borderColor = LabReportScope.borderColor;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(8),
@@ -460,10 +465,10 @@ class StoolTemplate {
         labSettings['use_preprinted_letterhead'] == 'true';
     if (usePreprinted) return pw.SizedBox.shrink();
 
-    final bool includeInfo = labSettings['includeLabInfo'] ?? true;
+    final bool includeInfo = labSettings['includeLabInfo'] ?? false;
     if (!includeInfo) return pw.SizedBox(height: 50);
 
-    final labName = labSettings['labName'] ?? 'Laboratory Name';
+    final labName = labSettings['labName'] ?? SettingsService.defaultLabName;
     final labAddress = labSettings['labAddress'] ?? '';
     final labPhone = labSettings['labPhone'] ?? '';
     final logoPath = labSettings['labLogo'] as String?;
@@ -497,7 +502,8 @@ class StoolTemplate {
           width: 48,
           child: pw.Image(logoImage, fit: pw.BoxFit.contain),
         );
-      } catch (_) {
+      } catch (e) {
+        AppLog.warning('[StoolTemplate._buildPdfHeader] Failed to load lab logo from "$logoPath": $e');
         logoWidget = null;
       }
     }
@@ -736,8 +742,9 @@ class StoolTemplate {
     );
 
     for (var r in customResults) {
-      final String fieldName = ClinicalUtils.sanitizePdfText(r['field_name'] ?? '');
-      final String bufferKey = '${patientTestId}_$fieldName';
+      final String rawFieldName = r['field_name']?.toString() ?? '';
+      final String bufferKey = '${patientTestId}_$rawFieldName';
+      final String fieldName = ClinicalUtils.sanitizePdfText(rawFieldName);
       final String rawVal = (resultsBuffer != null && resultsBuffer!.containsKey(bufferKey))
           ? resultsBuffer![bufferKey]!
           : (r['result_value']?.toString() ?? '');

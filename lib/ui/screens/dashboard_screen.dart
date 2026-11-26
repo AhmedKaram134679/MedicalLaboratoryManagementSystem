@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../services/app_log.dart';
 import '../../services/statistics_service.dart';
 import '../../utils/arabic_utils.dart';
 import 'package:intl/intl.dart' as intl;
@@ -19,8 +20,9 @@ class DashboardScreen extends StatefulWidget {
     try {
       final parsed = DateTime.parse(str).toLocal();
       return intl.DateFormat(pattern).format(parsed);
-    } catch (_) {
-      // Fallback: if already in HH:mm or similar format
+    } catch (e) {
+      // Documented fallback: if timestamp is already formatted as HH:mm or non-ISO
+      AppLog.warning('[DashboardScreen.formatTimestamp] Non-ISO timestamp "$str", using HH:mm fallback: $e');
       if (str.length >= 5 && str.contains(':')) {
         return str.substring(0, 5);
       }
@@ -252,21 +254,21 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
               'مرضى اليوم',
               data['patients'].toString(),
               Icons.people,
-              Colors.blue,
+              Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
               'تحاليل اليوم',
               data['tests'].toString(),
               Icons.science,
-              Colors.orange,
+              Theme.of(context).colorScheme.tertiary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
               'نتائج معلقة',
               data['pending'].toString(),
               Icons.pending_actions,
-              Colors.purple,
+              Theme.of(context).colorScheme.secondary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
@@ -275,7 +277,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   ? (data['paid'] as num).toStringAsFixed(1)
                   : data['paid'].toString(),
               Icons.account_balance_wallet,
-              Colors.green,
+              Theme.of(context).colorScheme.secondary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
@@ -284,7 +286,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   ? (data['remaining'] as num).toStringAsFixed(1)
                   : data['remaining'].toString(),
               Icons.money_off,
-              Colors.red,
+              Theme.of(context).colorScheme.error,
             ),
           ],
         );
@@ -307,7 +309,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.08),
               blurRadius: 10,
             ),
           ],
@@ -491,11 +493,11 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
   }
 
   Widget _buildStatusChip(String? status) {
-    Color color = Colors.grey;
-    if (status == 'Pending' || status == 'غير مكتمل') color = Colors.orange;
-    if (status == 'Draft') color = Colors.blue;
-    if (status == 'Completed') color = Colors.purple;
-    if (status == 'Approved' || status == 'مكتمل') color = Colors.green;
+    Color color = Theme.of(context).colorScheme.onSurfaceVariant;
+    if (status == 'Pending' || status == 'غير مكتمل') color = Theme.of(context).colorScheme.tertiary;
+    if (status == 'Draft') color = Theme.of(context).colorScheme.primary;
+    if (status == 'Completed') color = Theme.of(context).colorScheme.secondary;
+    if (status == 'Approved' || status == 'مكتمل') color = Theme.of(context).colorScheme.secondary;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -600,21 +602,21 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.orange.withValues(alpha: 0.15),
+                                color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+                                border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.pending_actions, size: 14, color: Colors.orange),
+                                  Icon(Icons.pending_actions, size: 14, color: Theme.of(context).colorScheme.tertiary),
                                   const SizedBox(width: 4),
                                   Text(
                                     'إجمالي الفحوصات المعلقة: $totalPendingTests',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.orange,
+                                      color: Theme.of(context).colorScheme.tertiary,
                                     ),
                                   ),
                                 ],
@@ -631,13 +633,13 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                         final alert = displayAlerts[index];
                         final isWarning = alert['severity'] == 'warning';
                         final cardBg = isWarning
-                            ? Colors.red.withValues(alpha: 0.1)
+                            ? Theme.of(context).colorScheme.error.withValues(alpha: 0.1)
                             : Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4);
                         final cardBorder = isWarning
-                            ? Colors.red.withValues(alpha: 0.3)
+                            ? Theme.of(context).colorScheme.error.withValues(alpha: 0.3)
                             : Theme.of(context).colorScheme.primary.withValues(alpha: 0.3);
                         final iconColor = isWarning
-                            ? Colors.red
+                            ? Theme.of(context).colorScheme.error
                             : Theme.of(context).colorScheme.primary;
 
                         return InkWell(

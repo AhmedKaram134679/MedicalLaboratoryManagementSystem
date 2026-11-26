@@ -1,9 +1,26 @@
+import '../core/localization/app_localizations.dart';
 import '../models/test_metadata_model.dart';
 import 'app_log.dart';
 import 'database_service.dart';
 
 class TestService {
   final DatabaseService _dbService = DatabaseService();
+
+  /// Validates raw price text input without silently defaulting invalid strings to 0.
+  /// Allows finite non-negative prices (`>= 0`).
+  static String? validatePriceInput(String? value, [AppLocalizations? l10n]) {
+    if (value == null || value.trim().isEmpty) {
+      return l10n?.priceRequired ?? 'سعر التحليل مطلوب';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed.isNaN || parsed.isInfinite) {
+      return l10n?.invalidPriceNumber ?? 'يرجى إدخال قيمة رقمية صحيحة للسعر';
+    }
+    if (parsed < 0) {
+      return l10n?.priceMustBeNonNegative ?? 'يجب أن يكون سعر التحليل صفراً أو أكبر';
+    }
+    return null;
+  }
 
   Future<List<TestMetadataModel>> getAllTests() async {
     final db = await _dbService.database;

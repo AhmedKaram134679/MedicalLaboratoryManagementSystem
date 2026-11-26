@@ -1,7 +1,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'audit_service.dart';
 import 'database_service.dart';
-import 'app_log.dart';
 
 class InventoryService {
   final DatabaseService _dbService = DatabaseService();
@@ -59,17 +59,11 @@ class InventoryService {
       'last_updated': DateTime.now().toIso8601String(),
     });
 
-    try {
-      await db.insert('audit_logs', {
-        'user_name': userName ?? 'System',
-        'action': 'Add Item',
-        'data_type': 'Inventory',
-        'details': 'Added inventory item: ${item['item_name']}',
-        'timestamp': DateTime.now().toIso8601String(),
-      });
-    } catch (e) {
-      AppLog.warning('Failed to log audit action for Add Item in InventoryService: $e');
-    }
+    await AuditService().logAction(
+      action: 'Add Item: ${(item['item_name'] as String).trim()} (ID: $id)',
+      dataType: 'Inventory',
+      userName: userName ?? 'System',
+    );
     return id;
   }
 
@@ -92,17 +86,11 @@ class InventoryService {
       whereArgs: [id],
     );
 
-    try {
-      await db.insert('audit_logs', {
-        'user_name': userName ?? 'System',
-        'action': 'Update Item',
-        'data_type': 'Inventory',
-        'details': 'Updated inventory item ID: $id (${item['item_name']})',
-        'timestamp': DateTime.now().toIso8601String(),
-      });
-    } catch (e) {
-      AppLog.warning('Failed to log audit action for Update Item in InventoryService: $e');
-    }
+    await AuditService().logAction(
+      action: 'Update Item: ${(item['item_name'] as String).trim()} (ID: $id)',
+      dataType: 'Inventory',
+      userName: userName ?? 'System',
+    );
     return count;
   }
 
@@ -127,13 +115,11 @@ class InventoryService {
 
     int count = await db.delete('inventory', where: 'id = ?', whereArgs: [id]);
 
-    await db.insert('audit_logs', {
-      'user_name': userName ?? 'System',
-      'action': 'Delete Item',
-      'data_type': 'Inventory',
-      'details': 'Deleted inventory item: $itemName (ID: $id)',
-      'timestamp': DateTime.now().toIso8601String(),
-    });
+    await AuditService().logAction(
+      action: 'Delete Item: $itemName (ID: $id)',
+      dataType: 'Inventory',
+      userName: userName ?? 'System',
+    );
     return count;
   }
 

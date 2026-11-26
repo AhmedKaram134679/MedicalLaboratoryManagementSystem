@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
+import '../services/app_log.dart';
 import '../services/database_service.dart';
+import '../services/user_service.dart';
 import 'dart:convert';
 
 class AppProvider extends ChangeNotifier {
@@ -29,12 +31,14 @@ class AppProvider extends ChangeNotifier {
 
   void login(UserModel user) {
     _currentUser = user;
+    UserService.setActiveSessionUserId(user.id);
     _saveSettings();
     notifyListeners();
   }
 
   void logout() {
     _currentUser = null;
+    UserService.setActiveSessionUserId(null);
     _saveSettings();
     notifyListeners();
   }
@@ -74,17 +78,22 @@ class AppProvider extends ChangeNotifier {
           );
           if (userRows.isNotEmpty) {
             _currentUser = UserModel.fromMap(userRows.first);
+            UserService.setActiveSessionUserId(_currentUser?.id);
           } else {
             // User deleted or invalid in database: clear session to prevent privilege escalation
             _currentUser = null;
+            UserService.setActiveSessionUserId(null);
             await prefs.remove('user');
           }
         } else {
           _currentUser = null;
+          UserService.setActiveSessionUserId(null);
           await prefs.remove('user');
         }
-      } catch (_) {
+      } catch (e) {
+        AppLog.warning('[AppProvider._loadSettings] Failed to restore cached user session; clearing session: $e');
         _currentUser = null;
+        UserService.setActiveSessionUserId(null);
         await prefs.remove('user');
       }
     }

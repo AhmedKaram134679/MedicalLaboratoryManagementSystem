@@ -53,8 +53,11 @@ class AppLog {
         await logDir.create(recursive: true);
       }
       return logDir;
-    } catch (_) {
-      // Fallback for headless unit test environments or missing path_provider channels
+    } catch (e) {
+      // Intentional fallback for headless unit test environments or missing path_provider channels
+      if (kDebugMode) {
+        debugPrint('[AppLog] Documents directory unavailable, using temp log directory: $e');
+      }
       final tempDir = Directory(p.join(Directory.systemTemp.path, 'mlms_default_logs'));
       if (!tempDir.existsSync()) {
         tempDir.createSync(recursive: true);
@@ -216,7 +219,12 @@ class AppLog {
         if (await file.exists()) {
           await file.delete();
         }
-      } catch (_) {}
+      } catch (e) {
+        // Intentional non-fatal fallback if a rotated log file is temporarily locked on Windows
+        if (kDebugMode) {
+          debugPrint('[AppLog] Could not delete log file ${file.path}: $e');
+        }
+      }
     }
   }
 

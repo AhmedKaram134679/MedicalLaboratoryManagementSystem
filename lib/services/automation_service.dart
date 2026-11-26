@@ -1,17 +1,23 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../core/localization/app_localizations.dart';
+import '../utils/service_localization.dart';
 import 'audit_service.dart';
 import 'backup_service.dart';
 import 'app_log.dart';
 
 /// Representation of an automation task alert emitted when a scheduled background task encounters a failure.
 class AutomationAlert {
+  final String taskCode;
+  final String errorCode;
   final String taskName;
   final String message;
   final dynamic error;
   final DateTime timestamp;
 
   AutomationAlert({
+    this.taskCode = '',
+    this.errorCode = '',
     required this.taskName,
     required this.message,
     this.error,
@@ -81,8 +87,10 @@ class AutomationService {
     } catch (e, stack) {
       AppLog.error('AutomationService Backup Error: $e', e, stack);
       _dispatchAlert(
-        taskName: 'النسخ الاحتياطي التلقائي',
-        message: 'فشلت عملية النسخ الاحتياطي المجدول: $e',
+        taskCode: AutomationTaskCode.scheduledBackup,
+        errorCode: ServiceErrorCode.scheduledBackupFailed,
+        taskName: AutomationTaskCode.scheduledBackup,
+        message: 'Scheduled backup failed: $e',
         error: e,
       );
     }
@@ -93,25 +101,35 @@ class AutomationService {
     } catch (e, stack) {
       AppLog.error('AutomationService Audit Prune Error: $e', e, stack);
       _dispatchAlert(
-        taskName: 'أرشفة سجلات التدقيق',
-        message: 'فشلت عملية أرشفة سجلات التدقيق المجدولة: $e',
+        taskCode: AutomationTaskCode.auditArchive,
+        errorCode: ServiceErrorCode.auditArchiveFailed,
+        taskName: AutomationTaskCode.auditArchive,
+        message: 'Scheduled audit log archiving failed: $e',
         error: e,
       );
     }
   }
 
   static void _dispatchAlert({
+    required String taskCode,
+    required String errorCode,
     required String taskName,
     required String message,
     dynamic error,
   }) {
     final alert = AutomationAlert(
+      taskCode: taskCode,
+      errorCode: errorCode,
       taskName: taskName,
       message: message,
       error: error,
     );
     _latestAlertNotifier.value = alert;
     onVisualAlertRequired?.call(alert);
+
+    final navCtx = navigatorKey?.currentContext;
+    final l10n = navCtx != null ? AppLocalizations.of(navCtx) : null;
+    final displayMsg = ServiceLocalization.translateAutomationAlert(alert, l10n: l10n);
 
     // 1. Try displaying via global ScaffoldMessengerState key
     final messenger = messengerKey?.currentState;
@@ -126,7 +144,7 @@ class AutomationService {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    alert.message,
+                    displayMsg,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -150,7 +168,7 @@ class AutomationService {
         ScaffoldMessenger.maybeOf(navContext)?.removeCurrentSnackBar();
         ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
           SnackBar(
-            content: Text(alert.message),
+            content: Text(displayMsg),
             backgroundColor: Colors.red.shade800,
             duration: const Duration(seconds: 6),
             behavior: SnackBarBehavior.floating,

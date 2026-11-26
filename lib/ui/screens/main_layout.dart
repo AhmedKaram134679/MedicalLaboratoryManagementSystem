@@ -40,9 +40,9 @@ class _MainLayoutState extends State<MainLayout> {
     // Strict Authorization Guard: Admin Requests route (index 8) requires isAdmin
     if (index == 8 && !appProvider.isAdmin) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('غير مصرح لك بالوصول إلى هذه الشاشة'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('غير مصرح لك بالوصول إلى هذه الشاشة'),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
       return;
@@ -63,17 +63,19 @@ class _MainLayoutState extends State<MainLayout> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
               child: const Text('تجاهل والانتقال'),
             ),
           ],
         ),
       );
 
+      if (!mounted) return;
       if (proceed != true) return;
       appProvider.setHasUnsavedChanges(false);
     }
 
+    if (!mounted) return;
     setState(() {
       _selectedIndex = index;
       _navigationData = data;
@@ -144,7 +146,7 @@ class _MainLayoutState extends State<MainLayout> {
               // Navigation Panel
               Material(
                 elevation: 2,
-                shadowColor: Colors.black.withValues(alpha: 0.1),
+                shadowColor: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.1),
                 color: Theme.of(context).colorScheme.surface,
                 child: ClipRect(
                   child: AnimatedContainer(
@@ -557,21 +559,21 @@ class _MainLayoutState extends State<MainLayout> {
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
                           color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.red.withValues(alpha: 0.18)
-                              : Colors.red.withValues(alpha: 0.08),
+                              ? Theme.of(context).colorScheme.error.withValues(alpha: 0.18)
+                              : Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.red.withValues(alpha: 0.4)
-                                : Colors.red.withValues(alpha: 0.3),
+                                ? Theme.of(context).colorScheme.error.withValues(alpha: 0.4)
+                                : Theme.of(context).colorScheme.error.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Text(
                           errorMessage!,
                           style: TextStyle(
                             color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.red.shade200
-                                : Colors.red.shade900,
+                                ? Theme.of(context).colorScheme.error
+                                : Theme.of(context).colorScheme.error,
                             fontSize: 13,
                           ),
                         ),
@@ -680,6 +682,8 @@ class _MainLayoutState extends State<MainLayout> {
                           await UserService().updateUser(
                             updatedUser,
                             isPasswordAlreadyHashed: false,
+                            currentUserId: currentUser.id,
+                            currentUsername: currentUser.username,
                           );
 
                           if (dialogCtx.mounted) {
@@ -688,9 +692,9 @@ class _MainLayoutState extends State<MainLayout> {
 
                           if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('تم تغيير كلمة المرور بنجاح'),
-                              backgroundColor: Colors.green,
+                            SnackBar(
+                              content: const Text('تم تغيير كلمة المرور بنجاح'),
+                              backgroundColor: Theme.of(context).colorScheme.secondary,
                             ),
                           );
                         } catch (e) {

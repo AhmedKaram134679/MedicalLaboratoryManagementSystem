@@ -1,11 +1,13 @@
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle, Uint8List;
+import 'package:flutter/services.dart' show ByteData, rootBundle, Uint8List;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import '../../models/report_model.dart';
 import '../../providers/app_provider.dart';
+import '../../services/app_log.dart';
 import '../../services/report_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/arabic_utils.dart';
@@ -170,7 +172,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.05),
             offset: const Offset(0, -2),
             blurRadius: 10,
           ),
@@ -196,88 +198,93 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
-                    if (_report.status == ReportStatus.approved) {
-                      final bool? confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded, color: Colors.orange),
-                              SizedBox(width: 8),
-                              Text('تحذير: إلغاء اعتماد التقرير'),
-                            ],
-                          ),
-                          content: const Text(
-                            'هذا التقرير معتمد بالفعل. هل أنت متأكد من إلغاء اعتماده وإعادته إلى حالة المسودة؟ سيتم تسجيل هذه العملية في سجل العمليات الرقابي.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('إلغاء'),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.orange.shade800,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('نعم، إعادة للمسودة'),
-                            ),
-                          ],
-                        ),
-                      );
-
-                      if (confirm != true) return;
-                    }
-
-                    try {
-                      final notes = _notesController.text;
-                      final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
-                      await ReportService().updateReportStatusAndNotes(
-                        id: _report.id,
-                        status: ReportStatus.draft,
-                        notes: notes,
-                        userName: activeUser,
-                      );
-                      if (!mounted) return;
-                      setState(() {
-                        _report = _report.copyWith(
-                          status: ReportStatus.draft,
-                          notes: notes,
-                        );
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('تم الحفظ كمسودة بنجاح')),
-                      );
-                    } catch (e) {
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('خطأ في الحفظ: $e')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.save_as),
-                  label: const Text('حفظ كمسودة'),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _report.status == ReportStatus.approved
+                  onPressed: (_report.status == ReportStatus.approved &&
+                          !Provider.of<AppProvider>(context).isAdmin)
                       ? null
                       : () async {
-                          try {
-                            final notes = _notesController.text;
-                            final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
-                            final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
-                            await ReportService().updateReportStatusAndNotes(
-                              id: _report.id,
-                              status: ReportStatus.approved,
-                              notes: notes,
-                              userName: activeUser,
-                            );
+                              final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+                              if (_report.status == ReportStatus.approved) {
+                                final bool? confirm = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Row(
+                                      children: [
+                                        Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.tertiary),
+                                        const SizedBox(width: 8),
+                                        const Text('تحذير: إلغاء اعتماد التقرير'),
+                                      ],
+                                    ),
+                                    content: const Text(
+                                      'هذا التقرير معتمد بالفعل. هل أنت متأكد من إلغاء اعتماده وإعادته إلى حالة المسودة؟ سيتم تسجيل هذه العملية في سجل العمليات الرقابي.',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx, false),
+                                        child: const Text('إلغاء'),
+                                      ),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Theme.of(context).colorScheme.tertiary,
+                                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                        ),
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: const Text('نعم، إعادة للمسودة'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+
+                                if (confirm != true) return;
+                              }
+
+                              try {
+                                final notes = _notesController.text;
+                                final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
+                                await ReportService().updateReportStatusAndNotes(
+                                  id: _report.id,
+                                  status: ReportStatus.draft,
+                                  notes: notes,
+                                  userName: activeUser,
+                                  userId: currentUser?.id,
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _report = _report.copyWith(
+                                    status: ReportStatus.draft,
+                                    notes: notes,
+                                  );
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('تم الحفظ كمسودة بنجاح')),
+                                );
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('خطأ في الحفظ: $e')),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.save_as),
+                      label: const Text('حفظ كمسودة'),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _report.status == ReportStatus.approved
+                          ? null
+                          : () async {
+                              try {
+                                final notes = _notesController.text;
+                                final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+                                final activeUser = currentUser?.fullName ?? currentUser?.username ?? 'System';
+                                await ReportService().updateReportStatusAndNotes(
+                                  id: _report.id,
+                                  status: ReportStatus.approved,
+                                  notes: notes,
+                                  userName: activeUser,
+                                  userId: currentUser?.id,
+                                );
                             if (!mounted) return;
                             setState(() {
                               _report = _report.copyWith(
@@ -298,8 +305,8 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                   icon: const Icon(Icons.check_circle),
                   label: const Text('اعتماد التقرير'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).colorScheme.secondary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                 ),
               ),
@@ -311,15 +318,16 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   }
 
   Color _getStatusColor(ReportStatus status) {
+    final colorScheme = Theme.of(context).colorScheme;
     switch (status) {
       case ReportStatus.draft:
-        return Colors.orange;
+        return colorScheme.tertiary;
       case ReportStatus.ready:
-        return Colors.blue;
+        return colorScheme.primary;
       case ReportStatus.approved:
-        return Colors.green;
+        return colorScheme.secondary;
       case ReportStatus.rejected:
-        return Colors.red;
+        return colorScheme.error;
     }
   }
 
@@ -350,9 +358,10 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   }
 
   Future<Uint8List> _generatePdf(PdfPageFormat format) async {
-    final pdf = pw.Document();
     final fontData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
-    final ttf = pw.Font.ttf(fontData);
+    final fontBytes = Uint8List.fromList(
+      fontData.buffer.asUint8List(fontData.offsetInBytes, fontData.lengthInBytes),
+    );
     final usePreprinted = await SettingsService().getUsePreprintedLetterhead();
     final effectivePageFormat = usePreprinted
         ? format.copyWith(
@@ -360,130 +369,184 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
           )
         : format;
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: effectivePageFormat,
-        theme: pw.ThemeData.withFont(base: ttf),
-        footer: (pw.Context context) {
-          return pw.Container(
-            alignment: pw.Alignment.centerRight,
-            margin: const pw.EdgeInsets.only(top: 10),
+    final params = _SummaryReportPdfParams(
+      reportMap: _report.toMap(),
+      fontBytes: fontBytes,
+      pageWidth: effectivePageFormat.width,
+      pageHeight: effectivePageFormat.height,
+      marginTop: effectivePageFormat.marginTop,
+      marginBottom: effectivePageFormat.marginBottom,
+      marginLeft: effectivePageFormat.marginLeft,
+      marginRight: effectivePageFormat.marginRight,
+    );
+
+    try {
+      return await compute(_buildSummaryReportPdfIsolate, params);
+    } catch (e) {
+      AppLog.warning('[ReportPreviewScreen._generatePdf] Isolate PDF build failed, falling back to direct build: $e');
+      return await _buildSummaryReportPdfIsolate(params);
+    }
+  }
+}
+
+class _SummaryReportPdfParams {
+  final Map<String, dynamic> reportMap;
+  final Uint8List fontBytes;
+  final double pageWidth;
+  final double pageHeight;
+  final double marginTop;
+  final double marginBottom;
+  final double marginLeft;
+  final double marginRight;
+
+  const _SummaryReportPdfParams({
+    required this.reportMap,
+    required this.fontBytes,
+    required this.pageWidth,
+    required this.pageHeight,
+    required this.marginTop,
+    required this.marginBottom,
+    required this.marginLeft,
+    required this.marginRight,
+  });
+}
+
+Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) async {
+  final report = ReportModel.fromMap(params.reportMap);
+  final ttf = pw.Font.ttf(ByteData.sublistView(params.fontBytes));
+  final effectivePageFormat = PdfPageFormat(
+    params.pageWidth,
+    params.pageHeight,
+    marginTop: params.marginTop,
+    marginBottom: params.marginBottom,
+    marginLeft: params.marginLeft,
+    marginRight: params.marginRight,
+  );
+
+  final pdf = pw.Document();
+  pdf.addPage(
+    pw.MultiPage(
+      pageFormat: effectivePageFormat,
+      theme: pw.ThemeData.withFont(base: ttf),
+      footer: (pw.Context context) {
+        return pw.Container(
+          alignment: pw.Alignment.centerRight,
+          margin: const pw.EdgeInsets.only(top: 10),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text('MLMS System', style: const pw.TextStyle(fontSize: 10)),
+              pw.Text(
+                'Page ${context.pageNumber} of ${context.pagesCount}',
+                style: const pw.TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+        );
+      },
+      build: (pw.Context context) {
+        return [
+          pw.Header(
+            level: 0,
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text('MLMS System', style: const pw.TextStyle(fontSize: 10)),
+                pw.Expanded(
+                  child: pw.Text(
+                    ArabicUtils.fix(report.title),
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      font: ttf,
+                    ),
+                    textDirection: pw.TextDirection.rtl,
+                    maxLines: 2,
+                  ),
+                ),
+                pw.SizedBox(width: 12),
                 pw.Text(
-                  'Page ${context.pageNumber} of ${context.pagesCount}',
+                  'Report ID: ${report.id}',
                   style: const pw.TextStyle(fontSize: 10),
                 ),
               ],
             ),
-          );
-        },
-        build: (pw.Context context) {
-          return [
-            pw.Header(
-              level: 0,
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Expanded(
-                    child: pw.Text(
-                      ArabicUtils.fix(_report.title),
-                      style: pw.TextStyle(
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold,
-                        font: ttf,
-                      ),
-                      textDirection: pw.TextDirection.rtl,
-                      maxLines: 2,
-                    ),
-                  ),
-                  pw.SizedBox(width: 12),
-                  pw.Text(
-                    'Report ID: ${_report.id}',
-                    style: const pw.TextStyle(fontSize: 10),
-                  ),
-                ],
+          ),
+          pw.SizedBox(height: 14),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                ArabicUtils.fix('Generated By: ${report.generatedBy}'),
+                style: const pw.TextStyle(fontSize: 10),
+                textDirection: pw.TextDirection.rtl,
               ),
-            ),
-            pw.SizedBox(height: 14),
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text(
-                  ArabicUtils.fix('Generated By: ${_report.generatedBy}'),
+              pw.Text(
+                'Date: ${ReportDateFormatter.formatDateTime(report.generatedAt)}',
+                style: const pw.TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+          if (report.metadata.isNotEmpty) ...[
+            pw.SizedBox(height: 8),
+            ...report.metadata.entries.map(
+              (e) {
+                final keyDisplay = ReportDateFormatter.getMetadataKeyDisplay(e.key, isArabic: true);
+                return pw.Text(
+                  ArabicUtils.fix('$keyDisplay: ${e.value}'),
                   style: const pw.TextStyle(fontSize: 10),
                   textDirection: pw.TextDirection.rtl,
-                ),
-                pw.Text(
-                  'Date: ${ReportDateFormatter.formatDateTime(_report.generatedAt)}',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-              ],
-            ),
-            if (_report.metadata.isNotEmpty) ...[
-              pw.SizedBox(height: 8),
-              ..._report.metadata.entries.map(
-                (e) {
-                  final keyDisplay = ReportDateFormatter.getMetadataKeyDisplay(e.key, isArabic: true);
-                  return pw.Text(
-                    ArabicUtils.fix('$keyDisplay: ${e.value}'),
-                    style: const pw.TextStyle(fontSize: 10),
-                    textDirection: pw.TextDirection.rtl,
-                  );
-                },
-              ),
-            ],
-            pw.SizedBox(height: 14),
-            pw.TableHelper.fromTextArray(
-              context: context,
-              headers: _report.columns.map((c) => ArabicUtils.fix(c.title)).toList(),
-              data: _report.data.map((row) {
-                return _report.columns
-                    .map((col) => ArabicUtils.fix(row[col.key]?.toString() ?? '-'))
-                    .toList();
-              }).toList(),
-              border: pw.TableBorder.all(),
-              headerStyle: pw.TextStyle(
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.white,
-                fontSize: 10,
-                font: ttf,
-              ),
-              headerDecoration: const pw.BoxDecoration(
-                color: PdfColors.blueGrey,
-              ),
-              cellStyle: pw.TextStyle(font: ttf, fontSize: 10),
-              cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              cellAlignment: pw.Alignment.center,
-              headerDirection: pw.TextDirection.rtl,
-              tableDirection: pw.TextDirection.rtl,
-              cellAlignments: {
-                for (var i = 0; i < _report.columns.length; i++)
-                  i: _report.columns[i].isNumeric
-                      ? pw.Alignment.centerRight
-                      : pw.Alignment.centerLeft,
+                );
               },
             ),
-            if (_report.notes != null && _report.notes!.isNotEmpty) ...[
-              pw.SizedBox(height: 20),
-              pw.Text(
-                ArabicUtils.fix('ملاحظات:'),
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttf),
-                textDirection: pw.TextDirection.rtl,
-              ),
-              pw.Text(
-                ArabicUtils.fix(_report.notes!),
-                style: pw.TextStyle(font: ttf),
-                textDirection: pw.TextDirection.rtl,
-              ),
-            ],
-          ];
-        },
-      ),
-    );
+          ],
+          pw.SizedBox(height: 14),
+          pw.TableHelper.fromTextArray(
+            context: context,
+            headers: report.columns.map((c) => ArabicUtils.fix(c.title)).toList(),
+            data: report.data.map((row) {
+              return report.columns
+                  .map((col) => ArabicUtils.fix(row[col.key]?.toString() ?? '-'))
+                  .toList();
+            }).toList(),
+            border: pw.TableBorder.all(),
+            headerStyle: pw.TextStyle(
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white,
+              fontSize: 10,
+              font: ttf,
+            ),
+            headerDecoration: const pw.BoxDecoration(
+              color: PdfColors.blueGrey,
+            ),
+            cellStyle: pw.TextStyle(font: ttf, fontSize: 10),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            cellAlignment: pw.Alignment.center,
+            headerDirection: pw.TextDirection.rtl,
+            tableDirection: pw.TextDirection.rtl,
+            cellAlignments: {
+              for (var i = 0; i < report.columns.length; i++)
+                i: report.columns[i].isNumeric
+                    ? pw.Alignment.centerRight
+                    : pw.Alignment.centerLeft,
+            },
+          ),
+          if (report.notes != null && report.notes!.isNotEmpty) ...[
+            pw.SizedBox(height: 20),
+            pw.Text(
+              ArabicUtils.fix('ملاحظات:'),
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttf),
+              textDirection: pw.TextDirection.rtl,
+            ),
+            pw.Text(
+              ArabicUtils.fix(report.notes!),
+              style: pw.TextStyle(font: ttf),
+              textDirection: pw.TextDirection.rtl,
+            ),
+          ],
+        ];
+      },
+    ),
+  );
 
-    return pdf.save();
-  }
+  return pdf.save();
 }
