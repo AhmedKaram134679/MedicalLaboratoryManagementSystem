@@ -1,0 +1,3 @@
+# Accommodate 600,000-iteration OWASP PBKDF2-HMAC-SHA256 hashing under parallel
+# test execution without weakening production iteration defaults.
+timeout: 2m

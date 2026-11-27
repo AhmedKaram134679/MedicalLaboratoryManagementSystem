@@ -517,7 +517,7 @@ void main() {
       expect(updatedUser1['full_name'], 'John Doe Updated');
     });
 
-    test('Test 40: Path 1 Item 1 - Standardize password hashing to 210,000 iterations with unique randomized salts and lazy migration', () async {
+    test('Test 40: Path 1 Item 1 - Standardize password hashing to 210,000 iterations with unique randomized salts and lazy migration', timeout: const Timeout(Duration(seconds: 90)), () async {
       final userService = UserService();
       DatabaseService.setDatabaseForTesting(db);
 

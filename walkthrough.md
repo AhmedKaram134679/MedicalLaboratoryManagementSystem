@@ -112,6 +112,19 @@ All three services were refactored sequentially with zero behavior or schema/ver
 
 ---
 
+### Path 7 — Test Suite Alignment & Verification (Post-Item 13)
+
+- **Modified:** `test/auth_test.dart`, `test/migration_test.dart`
+- **Created:** `dart_test.yaml`
+- **Behavior:**
+  - `Test 8` (`test/auth_test.dart`): Configured explicit `10000`-iteration PBKDF2 test fixtures for the 5-attempt lockout loop and isolate parity check without altering production `PasswordHasher.defaultIterations` (`600000`).
+  - `Test 19` (`test/auth_test.dart`): Updated status-approval and reversal audit assertions to match `AuditActionCode.patientTestStatusChanged` and `AuditActionCode.patientTestUnapproved` while preserving active session username verification.
+  - `Test 43` (`test/auth_test.dart`): Updated supervisory unapproval audit query to `action_code = AuditActionCode.patientTestUnapproved`.
+  - `Test 63` (`test/auth_test.dart`): Updated stock restoration and supervisory unapproval lookups to `AuditActionCode.inventoryStockRestored` and `AuditActionCode.patientTestUnapproved` while preserving atomic stock restoration and idempotency assertions.
+  - Added `dart_test.yaml` (`timeout: 2m`) and `90s` test timeouts on PBKDF2-heavy tests (`Test 9`, `Test 37`, `Test 42` in `test/auth_test.dart` and `Test 40` in `test/migration_test.dart`) to accommodate parallel 600,000-iteration hashing without weakening production defaults.
+
+---
+
 ## Verification Results (Exact Session Outputs)
 
 ### 1. Static Analysis (`flutter analyze`)
@@ -120,41 +133,26 @@ Command: flutter analyze
 Exit code: 0
 Output:
 Analyzing medical_laboratory_management_system...
-No issues found! (ran in 6.0s)
+No issues found! (ran in 44.3s)
 ```
 
-### 2. Targeted Refactoring Suites (Item 13)
-- **Part (a) Auth:**
+### 2. Targeted Suites
+- **Fixed Auth Tests (`Test 8`, `Test 19`, `Test 43`, `Test 63`):**
   ```text
-  Command: flutter test test/auth_test.dart --name "Test 160|Test 161|Test 164|Test 165"
+  Command: flutter test test/auth_test.dart --name "Test 8:|Test 19:|Test 43:|Test 63:"
   Exit code: 0
-  Result: 00:36 +4: All tests passed!
+  Result: 00:24 +4: All tests passed!
   ```
-- **Part (b) PDF:**
-  ```text
-  Command: flutter test test/reports_test.dart --name "Test 132|Test 133|Test 134|Test 154|Test 155"
-  Exit code: 0
-  Result: 00:01 +5: All tests passed!
-  ```
-- **Part (c) Database / Migrations:**
-  ```text
-  Command: flutter test test/migration_test.dart --name "Test 11|Test 33|Test 120|Test 121|Test 149"
-  Exit code: 0
-  Result: 00:10 +6: All tests passed!
-  ```
+- **Item 13 Targeted Refactoring Suites:**
+  - `flutter test test/auth_test.dart --name "Test 160|Test 161|Test 164|Test 165"` → Exit code `0`, `00:36 +4: All tests passed!`
+  - `flutter test test/reports_test.dart --name "Test 132|Test 133|Test 134|Test 154|Test 155"` → Exit code `0`, `00:01 +5: All tests passed!`
+  - `flutter test test/migration_test.dart --name "Test 11|Test 33|Test 120|Test 121|Test 149"` → Exit code `0`, `00:10 +6: All tests passed!`
 
-### 3. Full Test Suite (`flutter test` — Post-Item 13)
+### 3. Full Unfiltered Test Suite (`flutter test`)
 ```text
 Command: flutter test
-Exit code: 1
-Result: 08:21 +181 -4: Some tests failed.
+Exit code: 0
+Result: 07:28 +185: All tests passed!
 ```
 
-#### Open / Failing Tests in `test/auth_test.dart` (4 of 185 total tests)
-All 4 failures in the full-suite run are pre-existing test expectations/timeouts in `test/auth_test.dart` affected by Items 3, 4, and 10 (not yet updated in `test/auth_test.dart`):
-1. `Test 8: Account Lockout Policy and Username Rename Password Salt Retention` — `TimeoutException after 0:00:30.000000` under 600,000-iteration PBKDF2 default while running concurrently with the full suite.
-2. `Test 19: PatientService test status reversal and approval audit logging with active session username` — `Expected: true, Actual: <false>` (legacy assertion expecting old Arabic audit text replaced by `AuditActionCode` in Item 10).
-3. `Test 43: Path 2 Item 5 - Strict role and caller ID verification in UserService and PatientService` (`test/auth_test.dart:896`) — `Expected: true, Actual: <false>` (legacy assertion).
-4. `Test 63: Path 3 Item 116 - Inventory stock restoration inside database transactions when an approved test is reverted or unapproved` (`test/auth_test.dart:2179`) — `Bad state: No element` in `ListBase.firstWhere` (legacy assertion searching for pre-Item 4/10 Arabic audit text in `audit_logs`).
-
-All other test files (`test/clinical_test.dart`, `test/l10n_test.dart`, `test/migration_test.dart`, `test/reports_test.dart`, `test/vault_test.dart`, `test/widget_test.dart`) passed with zero failures.
+All **185/185** tests across `test/auth_test.dart`, `test/clinical_test.dart`, `test/l10n_test.dart`, `test/migration_test.dart`, `test/reports_test.dart`, `test/vault_test.dart`, and `test/widget_test.dart` passed with **zero failures** and **zero analyzer issues**, confirming all follow-up items (1–13) and all 48 tracked review items are verified.

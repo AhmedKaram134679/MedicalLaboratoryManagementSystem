@@ -320,7 +320,14 @@ void main() {
       await UserService.clearLockout('test_lockout_user');
 
       // Seed valid user into database to ensure lockout triggers for existing accounts
-      final seedHash = UserService.hashPassword('correct_pass', salt: 'test_lockout_user');
+      // Use calibrated test iteration count so 5 sequential lockout logins complete quickly
+      // without weakening production defaultIterations (600,000).
+      const testIterations = 10000;
+      final seedHash = UserService.hashPassword(
+        'correct_pass',
+        salt: 'test_lockout_user',
+        iterations: testIterations,
+      );
       await db.insert('users', {
         'username': 'test_lockout_user',
         'password': seedHash,
@@ -346,12 +353,24 @@ void main() {
       expect(await UserService.isAccountLocked('test_lockout_user'), isFalse);
 
       // 2. Verify compute isolate offloading hash
-      final hashedAsync = await UserService.hashPasswordAsync('securePass123', salt: 'admin');
-      final hashedSync = UserService.hashPassword('securePass123', salt: 'admin');
+      final hashedAsync = await UserService.hashPasswordAsync(
+        'securePass123',
+        salt: 'admin',
+        iterations: testIterations,
+      );
+      final hashedSync = UserService.hashPassword(
+        'securePass123',
+        salt: 'admin',
+        iterations: testIterations,
+      );
       expect(hashedAsync, hashedSync);
 
       // 3. Verify username rename password salt preservation
-      final initialHash = UserService.hashPassword('admin123', salt: 'admin_old');
+      final initialHash = UserService.hashPassword(
+        'admin123',
+        salt: 'admin_old',
+        iterations: testIterations,
+      );
       final newUserId = await db.insert('users', {
         'username': 'admin_old',
         'password': initialHash,
@@ -374,7 +393,7 @@ void main() {
       expect(updatedUser.first['password'], initialHash);
     });
 
-    test('Test 9: Root default admin account immutability and lockout clearing on password reset', () async {
+    test('Test 9: Root default admin account immutability and lockout clearing on password reset', timeout: const Timeout(Duration(seconds: 90)), () async {
       await DatabaseService().onCreate(db, 22);
 
       // Verify root admin exists
@@ -584,18 +603,24 @@ void main() {
 
       var logs = await db.query('audit_logs', where: "user_name = ?", whereArgs: [activeAdmin]);
       expect(logs.isNotEmpty, isTrue);
-      expect(logs.any((l) => (l['action'] as String).contains('تحديث حالة التحليل')), isTrue);
+      expect(
+        logs.any((l) => l['action_code'] == AuditActionCode.patientTestStatusChanged),
+        isTrue,
+      );
 
       // 2. Revert test from Approved to Completed
       await PatientService().updateTestStatus(patientTestId, 'Completed', userName: activeAdmin);
 
       logs = await db.query('audit_logs', where: "user_name = ?", whereArgs: [activeAdmin]);
-      expect(logs.any((l) => (l['action'] as String).contains('إلغاء اعتماد التحليل')), isTrue);
+      expect(
+        logs.any((l) => l['action_code'] == AuditActionCode.patientTestUnapproved),
+        isTrue,
+      );
 
       DatabaseService.setDatabaseForTesting(null);
     });
 
-    test('Test 37: Path 0 Item 96 - DatabaseService async background isolate password hashing', () async {
+    test('Test 37: Path 0 Item 96 - DatabaseService async background isolate password hashing', timeout: const Timeout(Duration(seconds: 90)), () async {
       await db.execute('DROP TABLE IF EXISTS users;');
       await db.execute('DROP TABLE IF EXISTS test_results;');
       await db.execute('''
@@ -648,7 +673,7 @@ void main() {
       await tempDir.delete(recursive: true);
     });
 
-    test('Test 42: Path 2 Item 107 - force_password_change seeding, username equals password enforcement, and admin non-blocking status', () async {
+    test('Test 42: Path 2 Item 107 - force_password_change seeding, username equals password enforcement, and admin non-blocking status', timeout: const Timeout(Duration(seconds: 90)), () async {
       final userService = UserService();
       DatabaseService.setDatabaseForTesting(db);
       await DatabaseService().onCreate(db, 22);
@@ -891,7 +916,8 @@ void main() {
       // Verify audit log recorded the supervisory unapproval alert under verified admin
       final auditRows = await db.query(
         'audit_logs',
-        where: "action LIKE '%إلغاء اعتماد التحليل%'",
+        where: 'action_code = ?',
+        whereArgs: [AuditActionCode.patientTestUnapproved],
       );
       expect(auditRows.isNotEmpty, isTrue);
       expect(auditRows.first['user_name'], 'admin');
@@ -2171,13 +2197,13 @@ void main() {
       // Verify audit logs recorded restoration & supervisory unapproval alert
       final auditLogs = await db.query('audit_logs', orderBy: 'id DESC');
       final restorationLog = auditLogs.firstWhere(
-        (l) => (l['action'] as String? ?? '').contains('Stock Restoration'),
+        (l) => l['action_code'] == AuditActionCode.inventoryStockRestored,
       );
       expect(restorationLog['user_name'], equals('chief_admin'));
       expect(restorationLog['details'], contains('Automatically restored'));
 
       final unapproveAlert = auditLogs.firstWhere(
-        (l) => (l['action'] as String? ?? '').contains('تم إلغاء اعتماد التحليل'),
+        (l) => l['action_code'] == AuditActionCode.patientTestUnapproved,
       );
       expect(unapproveAlert['user_name'], equals('chief_admin'));
 
