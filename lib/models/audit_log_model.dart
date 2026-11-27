@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../services/app_log.dart';
 
 class AuditLogModel {
   final int? id;
@@ -45,7 +46,8 @@ class AuditLogModel {
         if (decoded is Map<String, dynamic>) {
           decodedParams = decoded;
         }
-      } catch (_) {
+      } catch (e) {
+        AppLog.debug('[AuditLogModel.fromMap] Failed to decode JSON params for audit log #${map['id']}: $e');
         decodedParams = null;
       }
     }

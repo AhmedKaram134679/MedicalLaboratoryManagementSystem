@@ -31,6 +31,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:provider/provider.dart';
 
+import 'package:lab_managment_system/models/audit_log_model.dart';
+import 'package:lab_managment_system/utils/service_localization.dart';
 import 'test_helpers.dart';
 
 void main() {
@@ -1970,13 +1972,15 @@ void main() {
       late UserModel staffUser;
       late UserModel adminUser;
       late ReportModel approvedReport;
+      late AppProvider appProvider;
       final reportService = ReportService();
-      final appProvider = AppProvider();
 
       await tester.runAsync(() async {
         await DatabaseService().onCreate(db, 22);
         DatabaseService.setDatabaseForTesting(db);
-        UserService.setActiveSessionUserId(null);
+        appProvider = AppProvider();
+        await appProvider.sessionReady;
+        UserService.setActiveSessionUserId(1);
 
         final userService = UserService();
 
@@ -1989,6 +1993,7 @@ void main() {
           ),
           callerUserId: 1,
         );
+        UserService.setActiveSessionUserId(null);
         staffUser = UserModel.fromMap(
           (await db.query('users', where: 'id = ?', whereArgs: [staffId])).first,
         );
@@ -2083,8 +2088,8 @@ void main() {
 
         final auditRows = await db.query(
           'audit_logs',
-          where: 'data_type = ? AND action LIKE ?',
-          whereArgs: ['Reports', '%${approvedReport.id}%'],
+          where: 'data_type = ? AND action_code = ? AND params LIKE ?',
+          whereArgs: ['Reports', AuditActionCode.reportUnapproved, '%${approvedReport.id}%'],
         );
         expect(auditRows, isNotEmpty);
         expect(auditRows.last['user_name'], equals('admin'));
@@ -2125,8 +2130,8 @@ void main() {
 
       final audits = await db.query(
         'audit_logs',
-        where: 'data_type = ? AND action LIKE ?',
-        whereArgs: ['Reports', '%Atomic Status Report%'],
+        where: 'data_type = ? AND action_code = ? AND params LIKE ?',
+        whereArgs: ['Reports', AuditActionCode.reportStatusChanged, '%Atomic Status Report%'],
       );
       expect(audits, isNotEmpty);
       expect(audits.last['user_name'], equals('admin'));
@@ -2412,6 +2417,155 @@ void main() {
           reason: 'Report template under Locale("ar") must not render Arabic text: "$content"',
         );
       }
+    });
+
+    test('Test 162: Path 1 Item 1 - ReportService.deleteReport enforces DB-verified admin RBAC inside atomic transaction and logs structured AuditActionCode', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final userService = UserService();
+      final reportService = ReportService();
+
+      final adminRow = (await db.query('users', where: 'LOWER(username) = ?', whereArgs: ['admin'])).first;
+      final adminId = adminRow['id'] as int;
+
+      // Seed a regular non-admin staff user
+      UserService.setActiveSessionUserId(adminId);
+      final staffId = await userService.addUser(
+        UserModel(username: 'staff_rep_del', password: 'UserPass#123', role: 'user', fullName: 'Staff User'),
+        currentUserId: adminId,
+        currentUsername: 'admin',
+      );
+
+      // Seed a draft report
+      final report = ReportModel(
+        id: 'rep_del_rbac_1',
+        title: 'Sensitive Draft Report',
+        generatedAt: DateTime.now(),
+        generatedBy: 'admin',
+        type: ReportType.daily,
+        status: ReportStatus.draft,
+        columns: const [],
+        data: const [],
+      );
+      await reportService.createReport(report);
+
+      // 1. No active session and no userId -> rejected with adminSessionRequired
+      UserService.setActiveSessionUserId(null);
+      await expectLater(
+        reportService.deleteReport(report.id, userName: 'admin'),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.code,
+          'code',
+          ServiceErrorCode.adminSessionRequired,
+        )),
+      );
+
+      // 2. Non-admin staff caller -> rejected with adminRoleRequired and report remains intact
+      UserService.setActiveSessionUserId(staffId);
+      await expectLater(
+        reportService.deleteReport(report.id, userName: 'admin', userId: staffId),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.code,
+          'code',
+          ServiceErrorCode.adminRoleRequired,
+        )),
+      );
+      expect(await db.query('reports', where: 'id = ?', whereArgs: [report.id]), hasLength(1));
+
+      // 3. Mismatched userId vs active session -> rejected with sessionUserMismatch
+      await expectLater(
+        reportService.deleteReport(report.id, userName: 'admin', userId: adminId),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.code,
+          'code',
+          ServiceErrorCode.sessionUserMismatch,
+        )),
+      );
+
+      // 4. DB-verified admin caller -> deletes report and logs structured AuditActionCode atomically
+      UserService.setActiveSessionUserId(adminId);
+      await reportService.deleteReport(report.id, userName: 'admin', userId: adminId);
+
+      expect(await db.query('reports', where: 'id = ?', whereArgs: [report.id]), isEmpty);
+
+      final auditRows = await db.query(
+        'audit_logs',
+        where: 'action_code = ?',
+        whereArgs: [AuditActionCode.reportDeleted],
+      );
+      expect(auditRows, hasLength(1));
+      final log = AuditLogModel.fromMap(auditRows.first);
+      expect(log.userName, equals('admin'));
+      expect(log.userName, isNot(equals('System')));
+      expect(log.actionCode, equals(AuditActionCode.reportDeleted));
+      expect(log.params?['reportId'], equals(report.id));
+      expect(log.params?['title'], equals('Sensitive Draft Report'));
+
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      expect(ServiceLocalization.translateAuditLog(log, l10n: en), contains('Deleted report "Sensitive Draft Report"'));
+      expect(ServiceLocalization.translateAuditLog(log, l10n: ar), contains('حذف التقرير "Sensitive Draft Report"'));
+    });
+
+    testWidgets('Test 163: Path 1 Item 1 - ReportsScreen hides delete button on draft reports for non-admins and shows it for admins', (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await DatabaseService().onCreate(db, 22);
+        DatabaseService.setDatabaseForTesting(db);
+
+        await ReportService().createReport(
+          ReportModel(
+            id: 'rep_ui_rbac_1',
+            title: 'Draft UI Report',
+            generatedAt: DateTime.now(),
+            generatedBy: 'admin',
+            type: ReportType.daily,
+            status: ReportStatus.draft,
+            columns: const [],
+            data: const [],
+          ),
+        );
+      });
+
+      SharedPreferences.setMockInitialValues({});
+      final provider = AppProvider();
+      await tester.runAsync(() async => await Future.delayed(const Duration(milliseconds: 50)));
+      provider.login(
+        UserModel(id: 2, username: 'tech1', password: '', role: 'user', fullName: 'Tech'),
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppProvider>.value(
+          value: provider,
+          child: const MaterialApp(
+            locale: Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(body: ReportsScreen()),
+          ),
+        ),
+      );
+      await tester.runAsync(() async => await Future.delayed(const Duration(milliseconds: 150)));
+      await tester.pump();
+      await tester.pump();
+
+      // Non-admin sees edit icon on draft report, but MUST NOT see delete icon
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+
+      // Admin sees both edit and delete icons on draft report
+      provider.login(
+        UserModel(id: 1, username: 'admin', password: '', role: 'admin', fullName: 'Admin'),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+
+      // Drain pending _loadInitialData / _loadFilterData queries before tearDown closes db
+      await tester.runAsync(() async => await Future.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpWidget(const SizedBox.shrink());
     });
 
   });

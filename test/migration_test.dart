@@ -8,6 +8,7 @@ import 'package:lab_managment_system/services/database_service.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
 import 'package:lab_managment_system/main.dart';
 
+import 'package:lab_managment_system/utils/service_localization.dart';
 import 'test_helpers.dart';
 
 void main() {
@@ -26,9 +27,14 @@ void main() {
         options: OpenDatabaseOptions(singleInstance: false),
       );
       DatabaseService.setDatabaseForTesting(db);
+      UserService.registerSessionRestorer(null);
+      UserService.allowCallerIdFallbackForTesting = true;
     });
 
     tearDown(() async {
+      DatabaseService.setMigrationConfirmationHandler(null);
+      UserService.allowCallerIdFallbackForTesting = false;
+      UserService.registerSessionRestorer(null);
       UserService.setActiveSessionUserId(null);
       DatabaseService.setDatabaseForTesting(null);
       await db.close();
@@ -252,15 +258,16 @@ void main() {
       // Verify migration warning was inserted into audit_logs for patient file_no
       final warnings = await db.query(
         'audit_logs',
-        where: "action LIKE '%تحذير%'",
+        where: 'action = ?',
+        whereArgs: [AuditActionCode.dbMigrationWarning],
       );
       expect(warnings.isNotEmpty, isTrue);
 
       // Verify merge audit log was inserted into audit_logs
       final mergeLogs = await db.query(
         'audit_logs',
-        where: "action = ?",
-        whereArgs: ['دمج الأطباء المكررين تلقائياً'],
+        where: 'action = ?',
+        whereArgs: [AuditActionCode.dbDoctorsMerged],
       );
       expect(mergeLogs.isNotEmpty, isTrue);
     });
@@ -302,8 +309,8 @@ void main() {
       // Verify audit log recorded the cancellation
       final cancellationLogs = await db.query(
         'audit_logs',
-        where: "action = ?",
-        whereArgs: ['إلغاء ترقية قاعدة البيانات'],
+        where: 'action = ?',
+        whereArgs: [AuditActionCode.dbMigrationCancelled],
       );
       expect(cancellationLogs.isNotEmpty, isTrue);
       expect(cancellationLogs.first['data_type'], 'DatabaseMigration');
@@ -325,15 +332,15 @@ void main() {
       // Verify audit log recorded start and completion of migration
       final startLogs = await db.query(
         'audit_logs',
-        where: "action = ?",
-        whereArgs: ['بدء ترقية قاعدة البيانات'],
+        where: 'action = ?',
+        whereArgs: [AuditActionCode.dbMigrationStarted],
       );
       expect(startLogs.isNotEmpty, isTrue);
 
       final completedLogs = await db.query(
         'audit_logs',
-        where: "action = ?",
-        whereArgs: ['اكتمال ترقية قاعدة البيانات بنجاح'],
+        where: 'action = ?',
+        whereArgs: [AuditActionCode.dbMigrationCompleted],
       );
       expect(completedLogs.isNotEmpty, isTrue);
 
@@ -514,8 +521,8 @@ void main() {
       final userService = UserService();
       DatabaseService.setDatabaseForTesting(db);
 
-      // 1. Verify standardized default iterations constant is 210,000
-      expect(UserService.defaultIterations, equals(210000));
+      // 1. Verify standardized default iterations constant is 600,000
+      expect(UserService.defaultIterations, equals(600000));
 
       // 2. Verify unique randomized per-user salts:
       // Generating two hashes without an explicit salt produces different salts and hashes even with the same password
@@ -531,11 +538,11 @@ void main() {
       expect(hashWithRandomSalt1, isNot(equals(hashWithRandomSalt2)));
 
       // 3. Test parseStoredHash with modern 4-part format vs legacy formats
-      final modernHash = UserService.hashPassword(password, salt: salt1, iterations: 210000);
+      final modernHash = UserService.hashPassword(password, salt: salt1, iterations: UserService.defaultIterations);
       final modernInfo = UserService.parseStoredHash(modernHash);
       expect(modernInfo.isModern, isTrue);
       expect(modernInfo.isPbkdf2, isTrue);
-      expect(modernInfo.iterations, equals(210000));
+      expect(modernInfo.iterations, equals(UserService.defaultIterations));
       expect(modernInfo.salt, equals(salt1));
       expect(modernInfo.needsUpgrade, isFalse);
 
@@ -600,7 +607,7 @@ void main() {
       final upgradedInfo = UserService.parseStoredHash(upgradedHash);
       expect(upgradedInfo.isModern, isTrue);
       expect(upgradedInfo.isPbkdf2, isTrue);
-      expect(upgradedInfo.iterations, equals(210000));
+      expect(upgradedInfo.iterations, equals(UserService.defaultIterations));
       expect(upgradedInfo.salt, isNotNull);
       expect(upgradedInfo.salt!.length, equals(32));
       expect(upgradedInfo.needsUpgrade, isFalse);
@@ -626,10 +633,10 @@ void main() {
 
       final storedAfterSingleLogin = (await db.query('users', where: 'id = ?', whereArgs: [singleUserId])).first;
       final singleUpgradedHash = storedAfterSingleLogin['password'] as String;
-      expect(singleUpgradedHash.startsWith('pbkdf2_\$i210000\$'), isTrue);
+      expect(singleUpgradedHash.startsWith('pbkdf2_\$i${UserService.defaultIterations}\$'), isTrue);
       final singleUpgradedInfo = UserService.parseStoredHash(singleUpgradedHash);
       expect(singleUpgradedInfo.isModern, isTrue);
-      expect(singleUpgradedInfo.iterations, equals(210000));
+      expect(singleUpgradedInfo.iterations, equals(UserService.defaultIterations));
 
       // 6. Test addUser generates modern 4-part hash with random salt and authenticates
       final adminCallerId = await db.insert('users', {
@@ -652,7 +659,7 @@ void main() {
       final newStoredHash = storedNewUser['password'] as String;
       final newUserInfo = UserService.parseStoredHash(newStoredHash);
       expect(newUserInfo.isModern, isTrue);
-      expect(newUserInfo.iterations, equals(210000));
+      expect(newUserInfo.iterations, equals(UserService.defaultIterations));
       expect(newUserInfo.salt, isNotNull);
       expect(newUserInfo.needsUpgrade, isFalse);
 
@@ -661,7 +668,7 @@ void main() {
       expect(loggedInNew!.username, equals(newUsername));
     });
 
-    test('Test 52: Path 2 Item 104 - Finalize lazy hash migration logic, per-user randomized cryptographic salts, and removal of legacy fallback filters', () async {
+    test('Test 52: Path 2 Item 104 - Finalize lazy hash migration logic, per-user randomized cryptographic salts, and removal of legacy fallback filters', timeout: const Timeout(Duration(seconds: 90)), () async {
       await DatabaseService().onCreate(db, 22);
       DatabaseService.setDatabaseForTesting(db);
       final userService = UserService();
@@ -669,14 +676,14 @@ void main() {
       // 1. Verify parseStoredHash detects non-randomized salts as requiring upgrade
       final randomSalt = UserService.generateRandomSalt();
       expect(randomSalt.length, equals(32));
-      final modernHash = UserService.hashPassword('Pass#2026', salt: randomSalt, iterations: 210000);
+      final modernHash = UserService.hashPassword('Pass#2026', salt: randomSalt, iterations: UserService.defaultIterations);
       final modernInfo = UserService.parseStoredHash(modernHash);
       expect(modernInfo.isModern, isTrue);
       expect(modernInfo.needsUpgrade, isFalse);
 
       // Non-random salt (e.g. plain username or short string) must be detected as requiring upgrade
       const nonRandomSalt = 'custom_username_salt';
-      final nonRandomHash = UserService.hashPassword('Pass#2026', salt: nonRandomSalt, iterations: 210000);
+      final nonRandomHash = UserService.hashPassword('Pass#2026', salt: nonRandomSalt, iterations: UserService.defaultIterations);
       final nonRandomInfo = UserService.parseStoredHash(nonRandomHash);
       expect(nonRandomInfo.isModern, isFalse);
       expect(nonRandomInfo.needsUpgrade, isTrue);
@@ -685,7 +692,7 @@ void main() {
       // 2. User with non-random salt triggers lazy migration on login to a 32-char randomized cryptographic salt
       const testUsername = 'lazy_salt_user';
       const plainPassword = 'LazySecurePass#2026';
-      final initialNonRandomHash = UserService.hashPassword(plainPassword, salt: testUsername, iterations: 210000);
+      final initialNonRandomHash = UserService.hashPassword(plainPassword, salt: testUsername, iterations: UserService.defaultIterations);
 
       final userId = await db.insert('users', {
         'username': testUsername,

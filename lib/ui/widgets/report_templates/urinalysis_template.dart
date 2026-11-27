@@ -9,16 +9,20 @@ import '../../../services/settings_service.dart';
 import '../../../utils/arabic_utils.dart';
 import '../../../core/localization/app_localizations.dart';
 import 'lab_report_scope.dart';
+import 'report_template.dart';
 
-class UrinalysisTemplate {
+class UrinalysisTemplate implements ReportTemplate {
   final PatientModel patient;
   final int patientTestId;
+  @override
   final List<Map<String, dynamic>> results;
   final String? doctorName;
   final Map<String, dynamic> labSettings;
   final bool isEditable;
   final Function(String fieldName, String value)? onResultChanged;
+  @override
   final Map<String, String>? resultsBuffer;
+  @override
   final String? comment;
 
   UrinalysisTemplate({
@@ -35,6 +39,7 @@ class UrinalysisTemplate {
 
   // --- UI Rendering ---
 
+  @override
   Widget buildUI(BuildContext context) {
     return LabReportScope(
       child: Container(
@@ -459,6 +464,7 @@ class UrinalysisTemplate {
 
   // --- PDF Rendering ---
 
+  @override
   List<pw.Widget> buildPdf(pw.Context context, pw.Font regular, pw.Font bold) {
     return [
       _buildPdfHeader(),

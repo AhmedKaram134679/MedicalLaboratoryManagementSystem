@@ -6,6 +6,9 @@ import '../../services/statistics_service.dart';
 import '../../utils/arabic_utils.dart';
 import 'package:intl/intl.dart' as intl;
 
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
+
 class DashboardScreen extends StatefulWidget {
   final Function(int, {Map<String, dynamic>? data})? onNavigate;
   final StatisticsService? statisticsService;
@@ -241,7 +244,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('تعذر تحميل الإحصائيات، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(_l10n(context).errorLoadingStats, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData) {
@@ -351,9 +354,9 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
               borderRadius: BorderRadius.circular(12),
             ),
             child: TabBar(
-              tabs: const [
-                Tab(text: 'تحاليل قيد المعالجة (Pending)'),
-                Tab(text: 'مرضى مسجلون اليوم'),
+              tabs: [
+                Tab(text: _l10n(context).pendingTestsSection),
+                Tab(text: _l10n(context).patientsRegisteredToday),
               ],
               labelColor: theme.colorScheme.primary,
               unselectedLabelColor: theme.unselectedWidgetColor,
@@ -379,7 +382,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('تعذر تحميل التحاليل المعلقة، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(_l10n(context).errorLoadingPendingTests, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData) {
@@ -423,7 +426,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         if (snapshot.hasError) {
           return Center(
-            child: Text('تعذر تحميل مرضى اليوم، يرجى المحاولة لاحقاً', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(_l10n(context).errorLoadingTodayPatients, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           );
         }
         if (!snapshot.hasData) {
@@ -520,9 +523,9 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'التنبيهات ومركز الإشعارات',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        Text(
+          _l10n(context).alertsNotificationCenter,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         const SizedBox(height: 16),
         Expanded(
@@ -535,7 +538,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'تعذر تحميل التنبيهات، يرجى المحاولة لاحقاً',
+                        _l10n(context).errorLoadingAlerts,
                         style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
                       ),
                       const SizedBox(height: 8),
@@ -543,7 +546,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                         key: const Key('alerts_section_retry_button'),
                         onPressed: _refreshAlerts,
                         icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('إعادة المحاولة'),
+                        label: Text(_l10n(context).retryAction),
                       ),
                     ],
                   ),
@@ -554,7 +557,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
               if (alerts.isEmpty) {
                 return Center(
                   child: Text(
-                    'لا توجد تنبيهات حالياً',
+                    _l10n(context).noAlertsCurrently,
                     style: TextStyle(color: Theme.of(context).hintColor),
                   ),
                 );
@@ -703,7 +706,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                 Icon(Icons.error_outline, size: 16, color: Theme.of(context).colorScheme.error),
                 const SizedBox(width: 8),
                 Text(
-                  'تعذر تحميل شريط التنبيهات',
+                  _l10n(context).errorLoadingAlertTicker,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onErrorContainer,
                     fontSize: 12,
@@ -715,7 +718,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   key: const Key('notification_ticker_retry_button'),
                   icon: Icon(Icons.refresh, size: 16, color: Theme.of(context).colorScheme.error),
                   onPressed: _refreshAlerts,
-                  tooltip: 'إعادة المحاولة',
+                  tooltip: _l10n(context).retryAction,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),

@@ -2,6 +2,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/patient_model.dart';
 import '../utils/clinical_utils.dart';
+import '../utils/service_localization.dart';
 import 'audit_service.dart';
 import 'database_service.dart';
 import 'inventory_service.dart';
@@ -288,25 +289,40 @@ class PatientService {
   }
 
   /// Verifies caller identity and role strictly via the authenticated session user ID
-  /// (or explicit [userId] when no session is active) against SQLite `users`.
-  /// Does not trust or compare declared username/full-name strings.
-  /// Throws [SecurityException] if the session/caller ID conflicts or does not exist in DB.
+  /// against SQLite `users`. Rejects restricted operations (`requireExists: true`) when
+  /// no active session is present instead of falling back to passed caller IDs.
+  /// Throws [SecurityException] if no active session is present (when required),
+  /// if the session/caller ID conflicts, or if the user does not exist in DB.
   Future<Map<String, dynamic>?> _verifyCaller({
     int? userId,
     bool requireExists = false,
   }) async {
+    await UserService.awaitSessionReady();
     final sessionUserId = UserService.activeSessionUserId;
 
     if (sessionUserId != null && userId != null && userId != sessionUserId) {
       throw SecurityException(
-        'تعارض أمني: معرف المستخدم المتصل ($userId) لا يتطابق مع الجلسة النشطة ($sessionUserId).',
+        'Caller userId ($userId) does not match active session ($sessionUserId).',
+        code: ServiceErrorCode.sessionUserMismatch,
       );
     }
 
-    final effectiveUserId = sessionUserId ?? userId;
+    // ignore: invalid_use_of_visible_for_testing_member
+    final allowFallback = UserService.allowCallerIdFallbackForTesting;
+    if (requireExists && sessionUserId == null && !allowFallback) {
+      throw const SecurityException(
+        'Active authenticated session is required for this operation.',
+        code: ServiceErrorCode.authenticatedUserRequired,
+      );
+    }
+
+    final effectiveUserId = sessionUserId ?? (allowFallback ? userId : null);
     if (effectiveUserId == null) {
       if (requireExists) {
-        throw const SecurityException('يجب توفر جلسة مستخدم مصادق عليها لتنفيذ هذه العملية.');
+        throw const SecurityException(
+          'Active authenticated session is required for this operation.',
+          code: ServiceErrorCode.authenticatedUserRequired,
+        );
       }
       return null;
     }
@@ -314,7 +330,10 @@ class PatientService {
     final db = await _dbService.database;
     final rows = await db.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
     if (rows.isEmpty) {
-      throw SecurityException('معرف المستخدم المتصل ($effectiveUserId) غير موجود في قاعدة البيانات.');
+      throw SecurityException(
+        'Caller userId ($effectiveUserId) not found in database.',
+        code: ServiceErrorCode.callerIdNotFound,
+      );
     }
 
     return rows.first;
@@ -350,7 +369,7 @@ class PatientService {
       if (status == 'Completed') {
         final stock = await checkStockAvailability(patientTestId, txn: txn);
         if (!stock['available']) {
-          throw Exception(stock['message'] ?? 'مخزون غير كافٍ');
+          throw Exception(stock['message'] ?? '${ServiceErrorCode.inventoryInsufficientStock}: Insufficient stock.');
         }
       }
 
@@ -409,7 +428,9 @@ class PatientService {
       ''', [patientTestId]);
       final testName = pt.isNotEmpty ? pt.first['test_name'] as String? : 'Test';
       await AuditService().logAction(
-        action: 'حفظ وتحديث نتائج التحليل "$testName" (معرف: $patientTestId، حالة: $status)',
+        action: AuditActionCode.patientTestResultsSaved,
+        actionCode: AuditActionCode.patientTestResultsSaved,
+        params: {'testName': testName, 'patientTestId': patientTestId, 'status': status},
         dataType: 'TestResults',
         userName: verifiedUserName,
         txn: txn,
@@ -459,7 +480,7 @@ class PatientService {
     if (caller != null && userRole != null) {
       final actualRole = caller['role'] as String?;
       if (actualRole != userRole) {
-        throw SecurityException('تعارض الصلاحيات: الدور المدعى ("$userRole") لا يتطابق مع صلاحية المستخدم في قاعدة البيانات ("$actualRole").');
+        throw SecurityException('Role conflict: claimed "$userRole" does not match DB role "$actualRole".', code: ServiceErrorCode.patientRoleConflict);
       }
     }
 
@@ -485,12 +506,12 @@ class PatientService {
       if (caller != null) {
         final callerRole = caller['role'] as String?;
         if (callerRole != 'admin') {
-          throw StateError('لا يمكن إلغاء اعتماد التحليل بعد اعتماده إلا من قبل المشرف (Admin)');
+          throw StateError('${ServiceErrorCode.patientAdminRequiredToUnapprove}: Only administrators can unapprove an approved test.');
         }
       } else if (userId != null) {
-        throw const SecurityException('معرف المستخدم غير مسجل');
+        throw const SecurityException('Caller userId not found.', code: ServiceErrorCode.callerIdNotFound);
       } else if (userRole != null && userRole != 'admin') {
-        throw StateError('لا يمكن إلغاء اعتماد التحليل بعد اعتماده إلا من قبل المشرف (Admin)');
+        throw StateError('${ServiceErrorCode.patientAdminRequiredToUnapprove}: Only administrators can unapprove an approved test.');
       }
     }
 
@@ -512,7 +533,7 @@ class PatientService {
         // 1. Check stock before approval with explicit txn handle
         final stock = await checkStockAvailability(patientTestId, txn: txn);
         if (!stock['available']) {
-          throw Exception(stock['message'] ?? 'مخزون غير كافٍ');
+          throw Exception(stock['message'] ?? '${ServiceErrorCode.inventoryInsufficientStock}: Insufficient stock.');
         }
 
         // 2. Deduct stock upon approval atomically within the same txn
@@ -541,14 +562,18 @@ class PatientService {
       if (oldStatus != null && oldStatus != status) {
         if (oldStatus == 'Approved' && status != 'Approved') {
           await AuditService().logAction(
-            action: 'تنبيه أمني رقابي: تم إلغاء اعتماد التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) وإعادته إلى: $status',
+            action: AuditActionCode.patientTestUnapproved,
+            actionCode: AuditActionCode.patientTestUnapproved,
+            params: {'testName': testName ?? '$patientTestId', 'patientTestId': patientTestId, 'status': status},
             dataType: 'PatientTests',
             userName: verifiedUserName,
             txn: txn,
           );
         } else {
           await AuditService().logAction(
-            action: 'تحديث حالة التحليل "${testName ?? patientTestId}" (معرف: $patientTestId) من $oldStatus إلى $status',
+            action: AuditActionCode.patientTestStatusChanged,
+            actionCode: AuditActionCode.patientTestStatusChanged,
+            params: {'testName': testName ?? '$patientTestId', 'patientTestId': patientTestId, 'oldStatus': oldStatus, 'status': status},
             dataType: 'PatientTests',
             userName: verifiedUserName,
             txn: txn,
@@ -606,7 +631,7 @@ class PatientService {
             return {
               'available': false,
               'message':
-                  'كمية غير كافية من ${item.first['item_name']}. المتوفر: $currentQty',
+                  '${ServiceErrorCode.inventoryInsufficientStock}: Insufficient stock of ${item.first['item_name']}. Available: $currentQty',
             };
           }
           if (expiryStr != null && expiryStr.isNotEmpty) {
@@ -614,7 +639,7 @@ class PatientService {
             if (parsedExpiry != null && parsedExpiry.isBefore(DateTime.now())) {
               return {
                 'available': false,
-                'message': 'المادة ${item.first['item_name']} منتهية الصلاحية!',
+                'message': '${ServiceErrorCode.inventoryItemExpired}: Inventory item ${item.first['item_name']} is expired.',
               };
             }
           }
@@ -623,7 +648,7 @@ class PatientService {
       return {'available': true};
     } catch (e) {
       AppLog.error('Error in checkStockAvailability: $e');
-      return {'available': false, 'message': 'خطأ في التحقق من المخزون: $e'};
+      return {'available': false, 'message': '${ServiceErrorCode.inventoryCheckFailed}: Inventory check error: $e'};
     }
   }
 
@@ -653,11 +678,11 @@ class PatientService {
     if (caller != null && userRole != null) {
       final actualRole = caller['role'] as String?;
       if (actualRole != userRole) {
-        throw SecurityException('تعارض الصلاحيات: الدور المدعى ("$userRole") لا يتطابق مع صلاحية المستخدم في قاعدة البيانات ("$actualRole").');
+        throw SecurityException('Role conflict: claimed "$userRole" does not match DB role "$actualRole".', code: ServiceErrorCode.patientRoleConflict);
       }
     } else if (caller == null && userRole != null && userName != null && userName.toLowerCase() != 'system') {
       // Unverified caller claiming an unverified role without DB record
-      throw SecurityException('تعذر التحقق من هوية وصلاحية المستخدم المتصل ("$userName").');
+      throw SecurityException('Could not verify caller identity and role ("$userName").', code: ServiceErrorCode.callerVerificationFailed);
     }
 
     final verifiedUserName = caller?['username'] as String? ?? userName ?? 'System';
@@ -725,7 +750,9 @@ class PatientService {
 
       if (patientName.isNotEmpty) {
         await AuditService().logAction(
-          action: 'حذف المريض "$patientName" (رقم المعرف: $patientId) وجميع تحاليله ونتائجه',
+          action: AuditActionCode.patientDeleted,
+          actionCode: AuditActionCode.patientDeleted,
+          params: {'patientName': patientName, 'patientId': patientId},
           dataType: 'Patients',
           userName: verifiedUserName,
           txn: txn,

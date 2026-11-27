@@ -20,6 +20,8 @@ import 'package:lab_managment_system/ui/screens/patient_registration_screen.dart
 import 'package:lab_managment_system/ui/widgets/report_templates/urinalysis_template.dart';
 import 'package:lab_managment_system/ui/widgets/report_templates/stool_template.dart';
 
+import 'package:lab_managment_system/models/audit_log_model.dart';
+import 'package:lab_managment_system/utils/service_localization.dart';
 import 'test_helpers.dart';
 
 void main() {
@@ -38,9 +40,13 @@ void main() {
         options: OpenDatabaseOptions(singleInstance: false),
       );
       DatabaseService.setDatabaseForTesting(db);
+      UserService.registerSessionRestorer(null);
+      UserService.allowCallerIdFallbackForTesting = true;
     });
 
     tearDown(() async {
+      UserService.allowCallerIdFallbackForTesting = false;
+      UserService.registerSessionRestorer(null);
       UserService.setActiveSessionUserId(null);
       DatabaseService.setDatabaseForTesting(null);
       await db.close();
@@ -528,8 +534,8 @@ void main() {
 
       final saveAuditLogs = await db.query(
         'audit_logs',
-        where: 'data_type = ? AND action LIKE ?',
-        whereArgs: ['TestResults', '%حفظ وتحديث نتائج التحليل%'],
+        where: 'data_type = ? AND action_code = ?',
+        whereArgs: ['TestResults', AuditActionCode.patientTestResultsSaved],
       );
       expect(saveAuditLogs.isNotEmpty, isTrue);
       expect(saveAuditLogs.first['user_name'], equals(testDoctor));
@@ -548,8 +554,8 @@ void main() {
 
       final approvalLogs = await db.query(
         'audit_logs',
-        where: 'data_type = ? AND action LIKE ?',
-        whereArgs: ['PatientTests', '%تحديث حالة التحليل%من Completed إلى Approved%'],
+        where: 'data_type = ? AND action_code = ? AND params LIKE ?',
+        whereArgs: ['PatientTests', AuditActionCode.patientTestStatusChanged, '%Approved%'],
       );
       expect(approvalLogs.isNotEmpty, isTrue);
       expect(approvalLogs.first['user_name'], equals(testDoctor));
@@ -568,8 +574,8 @@ void main() {
 
       final revertLogs = await db.query(
         'audit_logs',
-        where: 'data_type = ? AND action LIKE ?',
-        whereArgs: ['PatientTests', '%تنبيه أمني رقابي: تم إلغاء اعتماد التحليل%'],
+        where: 'data_type = ? AND action_code = ?',
+        whereArgs: ['PatientTests', AuditActionCode.patientTestUnapproved],
       );
       expect(revertLogs.isNotEmpty, isTrue);
       expect(revertLogs.first['user_name'], equals(testDoctor));
@@ -587,8 +593,8 @@ void main() {
 
       final deletePatientLogs = await db.query(
         'audit_logs',
-        where: 'data_type = ? AND action LIKE ?',
-        whereArgs: ['Patients', '%حذف المريض "Atomic Audit Patient"%'],
+        where: 'data_type = ? AND action_code = ? AND params LIKE ?',
+        whereArgs: ['Patients', AuditActionCode.patientDeleted, '%Atomic Audit Patient%'],
       );
       expect(deletePatientLogs.isNotEmpty, isTrue);
       expect(deletePatientLogs.first['user_name'], equals(testDoctor));
@@ -1463,6 +1469,84 @@ void main() {
       }
 
       DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 166: Path 2 Item 4 - InventoryService deductStockForTest and restoreStockForTest log via AuditService with structured action_code and params without duplicates', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final inventoryService = InventoryService();
+
+      final invId = await db.insert('inventory', {
+        'item_name': 'Glucose Reagent',
+        'quantity': 50.0,
+        'unit': 'ml',
+        'min_threshold': 5.0,
+        'last_updated': DateTime.now().toIso8601String(),
+      });
+      final testMetaId = await db.insert('tests_metadata', {
+        'name': 'Fasting Glucose',
+        'price': 50.0,
+        'template_type': 'generic',
+        'is_active': 1,
+      });
+      await db.insert('test_inventory_usage', {
+        'test_id': testMetaId,
+        'inventory_id': invId,
+        'quantity': 2.5,
+      });
+      final patientId = await db.insert('patients', {
+        'daily_id': 1,
+        'name': 'Inventory Audit Patient',
+        'gender': 'Male',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      final patientTestId = await db.insert('patient_tests', {
+        'patient_id': patientId,
+        'test_id': testMetaId,
+        'status': 'Pending',
+        'total_price': 50.0,
+        'inventory_deducted': 0,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      // 1. Deduct stock inside transaction
+      await inventoryService.deductStockForTest(patientTestId, userName: 'lab_tech');
+
+      final deductLogs = await db.query(
+        'audit_logs',
+        where: 'action_code = ?',
+        whereArgs: [AuditActionCode.inventoryStockDeducted],
+      );
+      expect(deductLogs, hasLength(1));
+      final deductModel = AuditLogModel.fromMap(deductLogs.first);
+      expect(deductModel.userName, equals('lab_tech'));
+      expect(deductModel.params?['itemName'], equals('Glucose Reagent'));
+      expect(deductModel.params?['quantity'], equals(2.5));
+      expect(deductModel.params?['patientTestId'], equals(patientTestId));
+
+      // 2. Restore stock inside transaction
+      await inventoryService.restoreStockForTest(patientTestId, userName: 'lab_admin');
+
+      final restoreLogs = await db.query(
+        'audit_logs',
+        where: 'action_code = ?',
+        whereArgs: [AuditActionCode.inventoryStockRestored],
+      );
+      expect(restoreLogs, hasLength(1));
+      final restoreModel = AuditLogModel.fromMap(restoreLogs.first);
+      expect(restoreModel.userName, equals('lab_admin'));
+      expect(restoreModel.params?['itemName'], equals('Glucose Reagent'));
+      expect(restoreModel.params?['quantity'], equals(2.5));
+      expect(restoreModel.params?['patientTestId'], equals(patientTestId));
+
+      // 3. Bilingual UI translation works cleanly
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      expect(ServiceLocalization.translateAuditLog(deductModel, l10n: en), contains('Automatically deducted 2.5 (Glucose Reagent)'));
+      expect(ServiceLocalization.translateAuditLog(deductModel, l10n: ar), contains('خصم تلقائي للمخزون: 2.5 (Glucose Reagent)'));
+      expect(ServiceLocalization.translateAuditLog(restoreModel, l10n: en), contains('Automatically restored 2.5 (Glucose Reagent)'));
+      expect(ServiceLocalization.translateAuditLog(restoreModel, l10n: ar), contains('استرجاع تلقائي للمخزون: 2.5 (Glucose Reagent)'));
     });
 
   });

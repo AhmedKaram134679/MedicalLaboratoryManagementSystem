@@ -60,9 +60,16 @@ void main() async {
   // Setup database migration user confirmation dialog handler
   DatabaseService.setMigrationConfirmationHandler(promptMigrationConfirmation);
 
+  // Read initial theme preference before runApp to eliminate first-frame theme flash
+  final initialThemeMode = await AppProvider.loadInitialThemeMode();
+
   runApp(
     MultiProvider(
-      providers: [ChangeNotifierProvider(create: (_) => AppProvider())],
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AppProvider(initialThemeMode: initialThemeMode),
+        ),
+      ],
       child: const MyApp(),
     ),
   );
@@ -118,7 +125,7 @@ Future<bool> promptMigrationConfirmation(
     builder: (ctx) => AlertDialog(
       title: Row(
         children: [
-          const Icon(Icons.system_update_alt, color: Colors.blue),
+          Icon(Icons.system_update_alt, color: Theme.of(ctx).colorScheme.primary),
           const SizedBox(width: 8),
           Text(l10n?.databaseUpgradeRequired ?? 'تحديث قاعدة البيانات'),
         ],

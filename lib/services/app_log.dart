@@ -72,6 +72,13 @@ class AppLog {
     return File(p.join(dir.path, logFileName));
   }
 
+  /// Logs debug-level diagnostic messages to the console in debug mode.
+  static void debug(String message) {
+    if (kDebugMode) {
+      debugPrint('[DEBUG] $message');
+    }
+  }
+
   /// Logs informational diagnostic messages to the console.
   static void info(String message) {
     if (kDebugMode) {

@@ -1072,10 +1072,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectPatientToStart => 'يرجى اختيار مريض من القائمة للبدء';
 
   @override
-  String get pressRelinkAccountInstruction =>
-      'يرجى الضغط على \"إعادة ربط الحساب الآن\" لإعادة المصادقة.';
-
-  @override
   String get saveBeforeSwitchingPatient =>
       'يرجى حفظ ما قمت به أولاً قبل الانتقال إلى مريض آخر.';
 
@@ -1086,4 +1082,174 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get recommendImmediateRollback =>
       'يوصى بشدة بالتراجع فوراً واستعادة نسختك السابقة لتجنب فقدان البيانات أو تعطل النظام.';
+
+  @override
+  String get retryAction => 'إعادة المحاولة';
+
+  @override
+  String get passwordRulesHint => '8 أحرف على الأقل، ويمنع استخدام كلمة admin';
+
+  @override
+  String get actionsHeader => 'إجراءات';
+
+  @override
+  String get approveReportAction => 'اعتماد التقرير';
+
+  @override
+  String get stayHereAction => 'البقاء هنا';
+
+  @override
+  String get nextAction => 'التالي';
+
+  @override
+  String get alertsNotificationCenter => 'التنبيهات ومركز الإشعارات';
+
+  @override
+  String get previousAction => 'السابق';
+
+  @override
+  String get searchPatientsHint => 'بحث بالاسم، رقم الهاتف، أو ملف المريض...';
+
+  @override
+  String get confirmPermanentDelete => 'تأكيد الحذف النهائي';
+
+  @override
+  String get confirmPasswordLabel => 'تأكيد كلمة المرور';
+
+  @override
+  String get confirmNewPasswordLabel => 'تأكيد كلمة المرور الجديدة';
+
+  @override
+  String get registrationDateHeader => 'تاريخ التسجيل';
+
+  @override
+  String get discardAndContinue => 'تجاهل والانتقال';
+
+  @override
+  String get pendingTestsSection => 'تحاليل قيد المعالجة (Pending)';
+
+  @override
+  String get warningUnapproveReport => 'تحذير: إلغاء اعتماد التقرير';
+
+  @override
+  String get loginHeader => 'تسجيل الدخول';
+
+  @override
+  String get errorLoadingStats => 'تعذر تحميل الإحصائيات، يرجى المحاولة لاحقاً';
+
+  @override
+  String get errorLoadingPendingTests =>
+      'تعذر تحميل التحاليل المعلقة، يرجى المحاولة لاحقاً';
+
+  @override
+  String get errorLoadingAlerts => 'تعذر تحميل التنبيهات، يرجى المحاولة لاحقاً';
+
+  @override
+  String get errorLoadingAlertTicker => 'تعذر تحميل شريط التنبيهات';
+
+  @override
+  String get errorLoadingTodayPatients =>
+      'تعذر تحميل مرضى اليوم، يرجى المحاولة لاحقاً';
+
+  @override
+  String get loginUnavailableError =>
+      'تعذر تسجيل الدخول في الوقت الحالي. يرجى التحقق من الاتصال بالخادم والمحاولة مجدداً.';
+
+  @override
+  String get changePasswordTitle => 'تغيير كلمة المرور';
+
+  @override
+  String get mandatoryPasswordChangeTitle => 'تغيير كلمة المرور إلزامي';
+
+  @override
+  String get changePasswordNow => 'تغيير كلمة المرور الآن';
+
+  @override
+  String get unlockRequestSentSuccess =>
+      'تم إرسال طلب إلغاء القفل إلى إدارة المختبر بنجاح.';
+
+  @override
+  String get reportApprovedSuccess => 'تم اعتماد التقرير بنجاح';
+
+  @override
+  String get savedAsDraftSuccess => 'تم الحفظ كمسودة بنجاح';
+
+  @override
+  String get passwordChangedSuccess => 'تم تغيير كلمة المرور بنجاح';
+
+  @override
+  String get passwordChangedWelcome => 'تم تغيير كلمة المرور بنجاح. مرحباً بك!';
+
+  @override
+  String get securityWarningDefaultAdmin => 'تنبيه أمني: المشرف الافتراضي';
+
+  @override
+  String get warningUnsavedChangesNav => 'تنبيه: تغييرات غير محفوظة';
+
+  @override
+  String get saveChangeAction => 'حفظ التغيير';
+
+  @override
+  String get saveDraftButton => 'حفظ كمسودة';
+
+  @override
+  String get saveAndContinueAction => 'حفظ والمتابعة';
+
+  @override
+  String get invalidUsernameOrPassword => 'خطأ في اسم المستخدم أو كلمة المرور';
+
+  @override
+  String get signInAction => 'دخول';
+
+  @override
+  String get testCountHeader => 'عدد التحاليل';
+
+  @override
+  String get viewPatientResultsTooltip => 'عرض نتائج فحوصات المريض';
+
+  @override
+  String get unauthorizedScreenAccess => 'غير مصرح لك بالوصول إلى هذه الشاشة';
+
+  @override
+  String get currentPasswordLabel => 'كلمة المرور الحالية';
+
+  @override
+  String get mustChangeDefaultPasswordDesc =>
+      'لأسباب أمنية، يجب عليك تغيير كلمة المرور الافتراضية قبل الدخول إلى النظام.';
+
+  @override
+  String get noAlertsCurrently => 'لا توجد تنبيهات حالياً';
+
+  @override
+  String get noMatchingPatients => 'لا يوجد مرضى مطابقين للبحث';
+
+  @override
+  String get continueToLogin => 'متابعة للدخول';
+
+  @override
+  String get patientsRegisteredToday => 'مرضى مسجلون اليوم';
+
+  @override
+  String get shareAction => 'مشاركة';
+
+  @override
+  String get forgotPasswordLink => 'نسيت كلمة المرور؟';
+
+  @override
+  String get mlmsSystemTitle => 'نظام إدارة المختبرات الطبية';
+
+  @override
+  String get yesRevertToDraft => 'نعم، إعادة للمسودة';
+
+  @override
+  String get confirmRevertApprovedReportDesc =>
+      'هذا التقرير معتمد بالفعل. هل أنت متأكد من إلغاء اعتماده وإعادته إلى حالة المسودة؟ سيتم تسجيل هذه العملية في سجل العمليات الرقابي.';
+
+  @override
+  String get unsavedPageDataPrompt =>
+      'هناك بيانات أو نتائج غير محفوظة في الصفحة الحالية. هل تود تجاهلها والمتابعة؟';
+
+  @override
+  String get clickRelinkToReauth =>
+      'يرجى الضغط على \"إعادة ربط الحساب الآن\" لإعادة المصادقة.';
 }

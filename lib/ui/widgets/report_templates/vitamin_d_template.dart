@@ -8,18 +8,22 @@ import '../../../services/settings_service.dart';
 import '../../../utils/arabic_utils.dart';
 import '../../../services/app_log.dart';
 import 'lab_report_scope.dart';
+import 'report_template.dart';
 
-class VitaminDTemplate {
+class VitaminDTemplate implements ReportTemplate {
   final PatientModel patient;
   final int patientTestId; // Added for correct buffer binding
+  @override
   final List<Map<String, dynamic>> results;
   final String? doctorName;
   final String? address;
   final String? testName;
+  @override
   final String? comment;
   final Map<String, dynamic> labSettings;
   final bool isEditable;
   final Function(String fieldName, String value)? onResultChanged;
+  @override
   final Map<String, String>? resultsBuffer;
 
   VitaminDTemplate({
@@ -38,6 +42,7 @@ class VitaminDTemplate {
 
   // --- UI Rendering (Flutter) ---
 
+  @override
   Widget buildUI(BuildContext context) {
     return LabReportScope(
       child: Container(
@@ -358,6 +363,7 @@ class VitaminDTemplate {
 
   // --- PDF Rendering (List<pw.Widget>) ---
 
+  @override
   List<pw.Widget> buildPdf(pw.Context context, pw.Font regular, pw.Font bold) {
     return [
       _buildPdfHeader(),

@@ -154,6 +154,7 @@ class AuditService {
     Map<String, dynamic>? params,
     String? userName,
     String? dataType,
+    String? details,
     DatabaseExecutor? txn,
   }) async {
     try {
@@ -164,6 +165,7 @@ class AuditService {
         if (actionCode != null) 'action_code': actionCode,
         if (params != null) 'params': jsonEncode(params),
         'data_type': dataType,
+        if (details != null) 'details': details,
         'timestamp': DateTime.now().toIso8601String(),
       });
 

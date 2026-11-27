@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../utils/service_localization.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:intl/intl.dart';
@@ -306,7 +307,7 @@ class BackupService {
     final String dbPath = db.path;
     final backupCopy = await _findLatestRollbackCopy(dbPath);
     if (backupCopy == null || !await backupCopy.exists()) {
-      throw Exception('لا توجد نسخة احتياطية تراجعية سابقة (.bak) للاسترجاع منها');
+      throw Exception('${ServiceErrorCode.backupNoRollbackCopy}: No previous rollback backup copy (.bak) available.');
     }
 
     await _dbService.close();
@@ -335,7 +336,7 @@ class BackupService {
       AppLog.error('Reverted database failed integrity check: $integrityCheck');
       throw DatabaseIntegrityException(
         backupCopy.path,
-        'فشل التحقق من قاعدة البيانات بعد التراجع: $integrityCheck',
+        '${ServiceErrorCode.backupRollbackIntegrityFailed}: Database integrity check failed after rollback: $integrityCheck',
       );
     }
     AppLog.info('Successfully reverted database to pre-restore rollback copy.');
@@ -497,7 +498,7 @@ class BackupService {
             await _settingsService.saveSetting('last_backup_failure_logged_at', nowIso);
             await _logBackupAttempt(
               'failure',
-              error: 'تعذر الاتصال بـ Google Drive أو انتهت صلاحية المصادقة أثناء النسخ التلقائي.',
+              error: '${ServiceErrorCode.backupDriveConnectionFailed}: Google Drive connection or authentication failed during scheduled backup.',
               triggerType: 'scheduled',
             );
           }

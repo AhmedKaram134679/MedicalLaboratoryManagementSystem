@@ -1069,10 +1069,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please select a patient from the list to begin';
 
   @override
-  String get pressRelinkAccountInstruction =>
-      'Please click \"Relink Account Now\" to re-authenticate.';
-
-  @override
   String get saveBeforeSwitchingPatient =>
       'Please save your changes before switching to another patient.';
 
@@ -1083,4 +1079,179 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get recommendImmediateRollback =>
       'Immediate rollback to your previous backup is strongly recommended to prevent data loss or system failure.';
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String get passwordRulesHint => 'At least 8 characters; cannot be \'admin\'';
+
+  @override
+  String get actionsHeader => 'Actions';
+
+  @override
+  String get approveReportAction => 'Approve Report';
+
+  @override
+  String get stayHereAction => 'Stay Here';
+
+  @override
+  String get nextAction => 'Next';
+
+  @override
+  String get alertsNotificationCenter => 'Alerts & Notification Center';
+
+  @override
+  String get previousAction => 'Previous';
+
+  @override
+  String get searchPatientsHint => 'Search by name, phone, or file number...';
+
+  @override
+  String get confirmPermanentDelete => 'Confirm Permanent Delete';
+
+  @override
+  String get confirmPasswordLabel => 'Confirm Password';
+
+  @override
+  String get confirmNewPasswordLabel => 'Confirm New Password';
+
+  @override
+  String get registrationDateHeader => 'Registration Date';
+
+  @override
+  String get discardAndContinue => 'Discard & Continue';
+
+  @override
+  String get pendingTestsSection => 'Pending Tests';
+
+  @override
+  String get warningUnapproveReport => 'Warning: Unapprove Report';
+
+  @override
+  String get loginHeader => 'Sign In';
+
+  @override
+  String get errorLoadingStats =>
+      'Unable to load statistics. Please try again later.';
+
+  @override
+  String get errorLoadingPendingTests =>
+      'Unable to load pending tests. Please try again later.';
+
+  @override
+  String get errorLoadingAlerts =>
+      'Unable to load alerts. Please try again later.';
+
+  @override
+  String get errorLoadingAlertTicker => 'Unable to load alert ticker';
+
+  @override
+  String get errorLoadingTodayPatients =>
+      'Unable to load today\'s patients. Please try again later.';
+
+  @override
+  String get loginUnavailableError =>
+      'Unable to sign in right now. Please check your connection and try again.';
+
+  @override
+  String get changePasswordTitle => 'Change Password';
+
+  @override
+  String get mandatoryPasswordChangeTitle => 'Password Change Required';
+
+  @override
+  String get changePasswordNow => 'Change Password Now';
+
+  @override
+  String get unlockRequestSentSuccess =>
+      'Unlock request sent to lab administration successfully.';
+
+  @override
+  String get reportApprovedSuccess => 'Report approved successfully';
+
+  @override
+  String get savedAsDraftSuccess => 'Saved as draft successfully';
+
+  @override
+  String get passwordChangedSuccess => 'Password changed successfully';
+
+  @override
+  String get passwordChangedWelcome =>
+      'Password changed successfully. Welcome!';
+
+  @override
+  String get securityWarningDefaultAdmin =>
+      'Security Warning: Default Administrator';
+
+  @override
+  String get warningUnsavedChangesNav => 'Warning: Unsaved Changes';
+
+  @override
+  String get saveChangeAction => 'Save Change';
+
+  @override
+  String get saveDraftButton => 'Save as Draft';
+
+  @override
+  String get saveAndContinueAction => 'Save & Continue';
+
+  @override
+  String get invalidUsernameOrPassword => 'Invalid username or password';
+
+  @override
+  String get signInAction => 'Sign In';
+
+  @override
+  String get testCountHeader => 'Tests Count';
+
+  @override
+  String get viewPatientResultsTooltip => 'View Patient Test Results';
+
+  @override
+  String get unauthorizedScreenAccess =>
+      'You are not authorized to access this screen';
+
+  @override
+  String get currentPasswordLabel => 'Current Password';
+
+  @override
+  String get mustChangeDefaultPasswordDesc =>
+      'For security reasons, you must change your default password before accessing the system.';
+
+  @override
+  String get noAlertsCurrently => 'No alerts currently';
+
+  @override
+  String get noMatchingPatients => 'No matching patients found';
+
+  @override
+  String get continueToLogin => 'Continue';
+
+  @override
+  String get patientsRegisteredToday => 'Patients Registered Today';
+
+  @override
+  String get shareAction => 'Share';
+
+  @override
+  String get forgotPasswordLink => 'Forgot Password?';
+
+  @override
+  String get mlmsSystemTitle => 'Medical Laboratory Management System';
+
+  @override
+  String get yesRevertToDraft => 'Yes, Revert to Draft';
+
+  @override
+  String get confirmRevertApprovedReportDesc =>
+      'This report is already approved. Are you sure you want to unapprove it and revert to draft? This action will be recorded in the audit log.';
+
+  @override
+  String get unsavedPageDataPrompt =>
+      'There are unsaved changes on the current page. Do you want to discard them and continue?';
+
+  @override
+  String get clickRelinkToReauth =>
+      'Please click \"Relink Account Now\" to re-authenticate.';
 }

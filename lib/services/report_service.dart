@@ -1,6 +1,7 @@
 import '../models/report_model.dart';
 import '../utils/arabic_utils.dart';
 import '../utils/clinical_utils.dart';
+import '../utils/service_localization.dart';
 import 'audit_service.dart';
 import 'database_service.dart';
 import 'user_service.dart';
@@ -213,19 +214,19 @@ class ReportService {
         final sessionUserId = UserService.activeSessionUserId;
         if (sessionUserId != null && userId != null && userId != sessionUserId) {
           throw SecurityException(
-            'تعارض أمني: معرف المستخدم المتصل ($userId) لا يتطابق مع الجلسة النشطة ($sessionUserId).',
+            'Caller userId ($userId) does not match active session ($sessionUserId).', code: ServiceErrorCode.sessionUserMismatch,
           );
         }
 
         final effectiveUserId = sessionUserId ?? userId;
         if (effectiveUserId == null) {
-          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+          throw const SecurityException('Only administrators can revert an approved report to draft.', code: ServiceErrorCode.reportAdminRequiredToRevert);
         }
 
         final callerRows = await txn.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
         if (callerRows.isEmpty ||
             (callerRows.first['role'] as String?)?.trim().toLowerCase() != 'admin') {
-          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+          throw const SecurityException('Only administrators can revert an approved report to draft.', code: ServiceErrorCode.reportAdminRequiredToRevert);
         }
 
         verifiedAuditUser = (callerRows.first['username'] as String?) ?? verifiedAuditUser;
@@ -239,13 +240,19 @@ class ReportService {
       );
 
       if (oldStatusStr != null && oldStatusStr != status.name) {
-        final String auditAction = (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft)
-            ? 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة'
-            : 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}';
+        final isRevert = oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft;
+        final actionCode = isRevert ? AuditActionCode.reportUnapproved : AuditActionCode.reportStatusChanged;
 
         // Atomic audit logging inside the same database transaction
         await AuditService().logAction(
-          action: auditAction,
+          action: actionCode,
+          actionCode: actionCode,
+          params: {
+            'reportId': id,
+            'title': reportTitle,
+            'oldStatus': oldStatusStr,
+            'newStatus': status.name,
+          },
           dataType: 'Reports',
           userName: verifiedAuditUser ?? 'System',
           txn: txn,
@@ -298,23 +305,23 @@ class ReportService {
         final sessionUserId = UserService.activeSessionUserId;
         if (sessionUserId != null && userId != null && userId != sessionUserId) {
           throw SecurityException(
-            'تعارض أمني: معرف المستخدم المتصل ($userId) لا يتطابق مع الجلسة النشطة ($sessionUserId).',
+            'Caller userId ($userId) does not match active session ($sessionUserId).', code: ServiceErrorCode.sessionUserMismatch,
           );
         }
 
         final effectiveUserId = sessionUserId ?? userId;
         if (effectiveUserId == null) {
-          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+          throw const SecurityException('Only administrators can revert an approved report to draft.', code: ServiceErrorCode.reportAdminRequiredToRevert);
         }
 
         final callerRows = await txn.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
         if (callerRows.isEmpty) {
-          throw SecurityException('معرف المستخدم المتصل ($effectiveUserId) غير مسجل في قاعدة البيانات.');
+          throw SecurityException('Caller userId ($effectiveUserId) not found in database.', code: ServiceErrorCode.callerIdNotFound);
         }
 
         final callerRole = (callerRows.first['role'] as String?)?.trim().toLowerCase();
         if (callerRole != 'admin') {
-          throw const SecurityException('فقط المشرف (Admin) يمكنه إلغاء اعتماد التقرير وإعادته إلى مسودة.');
+          throw const SecurityException('Only administrators can revert an approved report to draft.', code: ServiceErrorCode.reportAdminRequiredToRevert);
         }
 
         verifiedAuditUser = (callerRows.first['username'] as String?) ?? verifiedAuditUser;
@@ -331,16 +338,19 @@ class ReportService {
       );
 
       if (oldStatusStr != null && oldStatusStr != status.name) {
-        final String auditAction;
-        if (oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft) {
-          auditAction = 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "$reportTitle" (ID: $id) وإعادته إلى مسودة';
-        } else {
-          auditAction = 'تغيير حالة التقرير "$reportTitle" من $oldStatusStr إلى ${status.name}';
-        }
+        final isRevert = oldStatusStr == ReportStatus.approved.name && status == ReportStatus.draft;
+        final actionCode = isRevert ? AuditActionCode.reportUnapproved : AuditActionCode.reportStatusChanged;
 
         // Record audit log atomically inside the same database transaction
         await AuditService().logAction(
-          action: auditAction,
+          action: actionCode,
+          actionCode: actionCode,
+          params: {
+            'reportId': id,
+            'title': reportTitle,
+            'oldStatus': oldStatusStr,
+            'newStatus': status.name,
+          },
           dataType: 'Reports',
           userName: verifiedAuditUser ?? 'System',
           txn: txn,
@@ -349,18 +359,68 @@ class ReportService {
     });
   }
 
-  Future<void> deleteReport(String id, {String? userName}) async {
+  Future<void> deleteReport(String id, {String? userName, int? userId}) async {
     final db = await _dbService.database;
-    final existing = await db.query('reports', columns: ['title'], where: 'id = ?', whereArgs: [id]);
-    final reportTitle = existing.isNotEmpty ? (existing.first['title'] as String? ?? id) : id;
 
-    await db.delete('reports', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      final sessionUserId = UserService.activeSessionUserId;
+      if (sessionUserId != null && userId != null && userId != sessionUserId) {
+        throw SecurityException(
+          'Caller userId ($userId) does not match active session ($sessionUserId).',
+          code: ServiceErrorCode.sessionUserMismatch,
+        );
+      }
 
-    await AuditService().logAction(
-      action: 'حذف التقرير "$reportTitle" (معرف: $id)',
-      dataType: 'Reports',
-      userName: userName ?? 'System',
-    );
+      final effectiveUserId = sessionUserId ?? userId;
+      if (effectiveUserId == null) {
+        throw const SecurityException(
+          'Authenticated admin session ID is required to delete reports.',
+          code: ServiceErrorCode.adminSessionRequired,
+        );
+      }
+
+      final callerRows = await txn.query(
+        'users',
+        columns: ['username', 'role'],
+        where: 'id = ?',
+        whereArgs: [effectiveUserId],
+      );
+      if (callerRows.isEmpty) {
+        throw SecurityException(
+          'Caller userId ($effectiveUserId) not found in database.',
+          code: ServiceErrorCode.callerIdNotFound,
+        );
+      }
+
+      final callerRole = (callerRows.first['role'] as String?)?.trim().toLowerCase();
+      if (callerRole != 'admin') {
+        throw const SecurityException(
+          'Only administrators can delete reports.',
+          code: ServiceErrorCode.adminRoleRequired,
+        );
+      }
+
+      final verifiedUsername = (callerRows.first['username'] as String?) ?? userName;
+
+      final existing = await txn.query(
+        'reports',
+        columns: ['title'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      final reportTitle = existing.isNotEmpty ? (existing.first['title'] as String? ?? id) : id;
+
+      await txn.delete('reports', where: 'id = ?', whereArgs: [id]);
+
+      await AuditService().logAction(
+        action: AuditActionCode.reportDeleted,
+        actionCode: AuditActionCode.reportDeleted,
+        params: {'reportId': id, 'title': reportTitle},
+        dataType: 'Reports',
+        userName: verifiedUsername,
+        txn: txn,
+      );
+    });
   }
 
   Future<Map<String, int>> getReportStats() async {

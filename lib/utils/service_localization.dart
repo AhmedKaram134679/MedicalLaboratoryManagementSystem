@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/localization/app_localizations.dart';
 import '../models/audit_log_model.dart';
+import '../services/app_log.dart';
 import '../services/audit_service.dart';
 import '../services/automation_service.dart';
 import '../services/google_drive_service.dart';
@@ -50,6 +51,32 @@ class ServiceErrorCode {
   static const String auditPersistenceFailure = 'audit_persistence_failure';
   static const String scheduledBackupFailed = 'automation_scheduled_backup_failed';
   static const String auditArchiveFailed = 'automation_audit_archive_failed';
+
+  // Backup, Inventory, Patient, Report & Test service error codes
+  static const String backupNoRollbackCopy = 'backup_no_rollback_copy';
+  static const String backupRollbackIntegrityFailed = 'backup_rollback_integrity_failed';
+  static const String backupDriveConnectionFailed = 'backup_drive_connection_failed';
+  static const String inventoryNameRequired = 'inventory_name_required';
+  static const String inventoryQuantityRequired = 'inventory_quantity_required';
+  static const String inventoryQuantityInvalid = 'inventory_quantity_invalid';
+  static const String inventoryThresholdRequired = 'inventory_threshold_required';
+  static const String inventoryThresholdInvalid = 'inventory_threshold_invalid';
+  static const String inventoryExpiryInvalid = 'inventory_expiry_invalid';
+  static const String inventoryExpiryInPast = 'inventory_expiry_in_past';
+  static const String inventoryInUse = 'inventory_in_use';
+  static const String inventoryItemNotFound = 'inventory_item_not_found';
+  static const String inventoryItemExpired = 'inventory_item_expired';
+  static const String inventoryInsufficientStock = 'inventory_insufficient_stock';
+  static const String inventoryCheckFailed = 'inventory_check_failed';
+  static const String patientRoleConflict = 'security_patient_role_conflict';
+  static const String patientAdminRequiredToUnapprove = 'patient_admin_required_to_unapprove';
+  static const String reportAdminRequiredToRevert = 'report_admin_required_to_revert';
+  static const String testNameRequired = 'test_name_required';
+  static const String testPriceInvalid = 'test_price_invalid';
+  static const String testIdInvalid = 'test_id_invalid';
+  static const String testConsumptionInvalid = 'test_consumption_invalid';
+  static const String testFieldNameRequired = 'test_field_name_required';
+  static const String testFieldIdInvalid = 'test_field_id_invalid';
 }
 
 /// Structured audit log action codes stored in `audit_logs.action_code`.
@@ -75,6 +102,21 @@ class AuditActionCode {
   static const String gdriveUnknownFormat = 'gdrive.unknown_vault_format';
   static const String gdriveAuthTagFailed = 'gdrive.auth_tag_failed';
   static const String gdriveDecryptFailed = 'gdrive.decrypt_failed';
+  static const String reportDeleted = 'report.deleted';
+  static const String reportUnapproved = 'report.unapproved';
+  static const String reportStatusChanged = 'report.status_changed';
+  static const String inventoryStockDeducted = 'inventory.stock_deducted';
+  static const String inventoryStockRestored = 'inventory.stock_restored';
+  static const String patientTestResultsSaved = 'patient.test_results_saved';
+  static const String patientTestUnapproved = 'patient.test_unapproved';
+  static const String patientTestStatusChanged = 'patient.test_status_changed';
+  static const String patientDeleted = 'patient.deleted';
+  static const String receiptIssued = 'pdf.receipt_issued';
+  static const String dbMigrationStarted = 'db.migration_started';
+  static const String dbMigrationCancelled = 'db.migration_cancelled';
+  static const String dbMigrationCompleted = 'db.migration_completed';
+  static const String dbMigrationWarning = 'db.migration_warning';
+  static const String dbDoctorsMerged = 'db.doctors_merged';
 }
 
 /// Structured automation task codes.
@@ -196,6 +238,66 @@ class ServiceLocalization {
         return ar
             ? 'فشل فك تشفير بيانات اعتماد Google Drive: ${p('detail')}'
             : 'Failed to decrypt Google Drive credentials: ${p('detail')}';
+      case AuditActionCode.reportDeleted:
+        return ar
+            ? 'حذف التقرير "${p('title')}" (معرف: ${p('reportId')})'
+            : 'Deleted report "${p('title')}" (ID: ${p('reportId')})';
+      case AuditActionCode.inventoryStockDeducted:
+        return ar
+            ? 'خصم تلقائي للمخزون: ${p('quantity')} (${p('itemName')}) لفحص المريض #${p('patientTestId')}'
+            : 'Automatically deducted ${p('quantity')} (${p('itemName')}) for patient test #${p('patientTestId')}';
+      case AuditActionCode.inventoryStockRestored:
+        return ar
+            ? 'استرجاع تلقائي للمخزون: ${p('quantity')} (${p('itemName')}) لفحص المريض #${p('patientTestId')}'
+            : 'Automatically restored ${p('quantity')} (${p('itemName')}) for patient test #${p('patientTestId')}';
+      case AuditActionCode.reportUnapproved:
+        return ar
+            ? 'تنبيه أمني رقابي: تم إلغاء اعتماد التقرير "${p('title')}" (ID: ${p('reportId')}) وإعادته إلى مسودة'
+            : 'Security audit: Unapproved report "${p('title')}" (ID: ${p('reportId')}) back to draft';
+      case AuditActionCode.reportStatusChanged:
+        return ar
+            ? 'تغيير حالة التقرير "${p('title')}" من ${p('oldStatus')} إلى ${p('newStatus')}'
+            : 'Changed report "${p('title')}" status from ${p('oldStatus')} to ${p('newStatus')}';
+      case AuditActionCode.patientTestResultsSaved:
+        return ar
+            ? 'حفظ وتحديث نتائج التحليل "${p('testName')}" (معرف: ${p('patientTestId')}، حالة: ${p('status')})'
+            : 'Saved test results for "${p('testName')}" (ID: ${p('patientTestId')}, status: ${p('status')})';
+      case AuditActionCode.patientTestUnapproved:
+        return ar
+            ? 'تنبيه أمني رقابي: تم إلغاء اعتماد التحليل "${p('testName')}" (معرف: ${p('patientTestId')}) وإعادته إلى: ${p('status')}'
+            : 'Security audit: Unapproved test "${p('testName')}" (ID: ${p('patientTestId')}) to ${p('status')}';
+      case AuditActionCode.patientTestStatusChanged:
+        return ar
+            ? 'تحديث حالة التحليل "${p('testName')}" (معرف: ${p('patientTestId')}) من ${p('oldStatus')} إلى ${p('status')}'
+            : 'Updated test "${p('testName')}" (ID: ${p('patientTestId')}) status from ${p('oldStatus')} to ${p('status')}';
+      case AuditActionCode.patientDeleted:
+        return ar
+            ? 'حذف المريض "${p('patientName')}" (رقم المعرف: ${p('patientId')}) وجميع تحاليله ونتائجه'
+            : 'Deleted patient "${p('patientName')}" (ID: ${p('patientId')}) and all associated tests/results';
+      case AuditActionCode.receiptIssued:
+        return ar
+            ? 'إصدار إيصال مالي للمريض "${p('patientName')}" (المبلغ: ${p('total')}، المدفوع: ${p('paid')}، المتبقي: ${p('remaining')})'
+            : 'Issued financial receipt for "${p('patientName')}" (total: ${p('total')}, paid: ${p('paid')}, remaining: ${p('remaining')})';
+      case AuditActionCode.dbMigrationStarted:
+        return ar
+            ? 'بدء ترقية قاعدة البيانات من v${p('oldVersion')} إلى v${p('newVersion')}'
+            : 'Started database migration from v${p('oldVersion')} to v${p('newVersion')}';
+      case AuditActionCode.dbMigrationCancelled:
+        return ar
+            ? 'إلغاء ترقية قاعدة البيانات من v${p('oldVersion')} إلى v${p('newVersion')}'
+            : 'Cancelled database migration from v${p('oldVersion')} to v${p('newVersion')}';
+      case AuditActionCode.dbMigrationCompleted:
+        return ar
+            ? 'اكتمال ترقية قاعدة البيانات بنجاح من v${p('oldVersion')} إلى v${p('newVersion')}'
+            : 'Completed database migration from v${p('oldVersion')} to v${p('newVersion')}';
+      case AuditActionCode.dbMigrationWarning:
+        return ar
+            ? 'تحذير ترقية قاعدة البيانات: ${p('details')}'
+            : 'Database migration warning: ${p('details')}';
+      case AuditActionCode.dbDoctorsMerged:
+        return ar
+            ? 'دمج الأطباء المكررين تلقائياً: ${p('doctors')}'
+            : 'Automatically merged duplicate doctors: ${p('doctors')}';
       default:
         return log.action;
     }
@@ -324,7 +426,8 @@ class ServiceLocalization {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is Map<String, dynamic>) return decoded;
-      } catch (_) {
+      } catch (e) {
+        AppLog.debug('[ServiceLocalization.decodeParams] Failed to decode JSON params payload: $e');
         return null;
       }
     }

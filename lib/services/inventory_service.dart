@@ -1,5 +1,6 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../utils/service_localization.dart';
 import 'audit_service.dart';
 import 'database_service.dart';
 
@@ -15,36 +16,36 @@ class InventoryService {
   void _validateItem(Map<String, dynamic> item) {
     final name = (item['item_name'] as String?)?.trim();
     if (name == null || name.isEmpty) {
-      throw ArgumentError('اسم المادة المخزنية مطلوب ولا يمكن أن يكون فارغاً');
+      throw ArgumentError('${ServiceErrorCode.inventoryNameRequired}: Inventory item name is required.');
     }
 
     if (!item.containsKey('quantity') || item['quantity'] == null) {
-      throw ArgumentError('كمية المادة المخزنية مطلوبة ولا يمكن أن تكون فارغة');
+      throw ArgumentError('${ServiceErrorCode.inventoryQuantityRequired}: Inventory quantity is required.');
     }
     final qty = (item['quantity'] as num).toDouble();
     if (qty.isNaN || qty.isInfinite || qty < 0) {
-      throw ArgumentError('لا يمكن أن تكون كمية المادة المخزنية سالبة أو غير صحيحة: $qty');
+      throw ArgumentError('${ServiceErrorCode.inventoryQuantityInvalid}: Inventory quantity cannot be negative or invalid: $qty');
     }
 
     if (!item.containsKey('min_threshold') || item['min_threshold'] == null) {
-      throw ArgumentError('حد التنبيه للمادة المخزنية مطلوب ولا يمكن أن يكون فارغاً');
+      throw ArgumentError('${ServiceErrorCode.inventoryThresholdRequired}: Inventory min_threshold is required.');
     }
     final threshold = (item['min_threshold'] as num).toDouble();
     if (threshold.isNaN || threshold.isInfinite || threshold < 0) {
-      throw ArgumentError('لا يمكن أن يكون حد التنبيه سالباً أو غير صحيح: $threshold');
+      throw ArgumentError('${ServiceErrorCode.inventoryThresholdInvalid}: Inventory min_threshold cannot be negative or invalid: $threshold');
     }
 
     final expiry = item['expiry_date'];
     if (expiry != null && expiry.toString().trim().isNotEmpty) {
       final parsedExpiry = DateTime.tryParse(expiry.toString().trim());
       if (parsedExpiry == null) {
-        throw ArgumentError('صيغة تاريخ الصلاحية غير صحيحة: $expiry');
+        throw ArgumentError('${ServiceErrorCode.inventoryExpiryInvalid}: Invalid expiry_date format: $expiry');
       }
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final expDate = DateTime(parsedExpiry.year, parsedExpiry.month, parsedExpiry.day);
       if (expDate.isBefore(today)) {
-        throw ArgumentError('لا يمكن أن يكون تاريخ الصلاحية في الماضي: $expiry');
+        throw ArgumentError('${ServiceErrorCode.inventoryExpiryInPast}: Expiry date cannot be in the past: $expiry');
       }
     }
   }
@@ -105,7 +106,7 @@ class InventoryService {
       whereArgs: [id],
     );
     if (usage.isNotEmpty) {
-      throw Exception('لا يمكن حذف المادة لأنها مرتبطة بفحوصات نشطة في النظام');
+      throw Exception('${ServiceErrorCode.inventoryInUse}: Cannot delete inventory item linked to active tests.');
     }
 
     final item = await db.query('inventory', where: 'id = ?', whereArgs: [id]);
@@ -166,11 +167,11 @@ class InventoryService {
     for (var item in items) {
       if (item['status'] == 'Critical') {
         alerts.add(
-          'تنبيه حرج: ${item['item_name']} (${item['quantity']} ${item['unit']}) - نفد أو منتهي!',
+          'Critical alert: ${item['item_name']} (${item['quantity']} ${item['unit']}) - depleted or expired!',
         );
       } else if (item['status'] == 'Warning') {
         alerts.add(
-          'تنبيه: ${item['item_name']} اقترب من النفاد أو الانتهاء (${item['quantity']} ${item['unit']})',
+          'Warning: ${item['item_name']} low stock or nearing expiry (${item['quantity']} ${item['unit']})',
         );
       }
     }
@@ -261,11 +262,11 @@ class InventoryService {
         );
 
         if (itemResult.isEmpty) {
-          throw Exception('المادة المخزنية المرتبطة غير موجودة (ID: $itemId)');
+          throw Exception('${ServiceErrorCode.inventoryItemNotFound}: Linked inventory item not found (ID: $itemId).');
         }
 
         final item = itemResult.first;
-        String itemName = item['item_name'] as String? ?? 'مادة غير معروفة';
+        String itemName = item['item_name'] as String? ?? 'Unknown Item';
         double currentQty = (item['quantity'] as num?)?.toDouble() ?? 0.0;
         String? expiryStr = item['expiry_date'] as String?;
 
@@ -273,17 +274,17 @@ class InventoryService {
           try {
             DateTime expiry = DateTime.parse(expiryStr);
             if (expiry.isBefore(now)) {
-              throw Exception('المادة $itemName منتهية الصلاحية!');
+              throw Exception('${ServiceErrorCode.inventoryItemExpired}: Inventory item $itemName is expired.');
             }
           } catch (e) {
-            if (e is Exception && e.toString().contains('منتهية الصلاحية')) {
+            if (e is Exception && e.toString().contains(ServiceErrorCode.inventoryItemExpired)) {
               rethrow;
             }
           }
         }
 
         if (currentQty < consumed) {
-          throw Exception('كمية غير كافية من $itemName. المتوفر: $currentQty، المطلوب: $consumed');
+          throw Exception('${ServiceErrorCode.inventoryInsufficientStock}: Insufficient stock of $itemName. Available: $currentQty, Required: $consumed');
         }
 
         // Atomically deduct quantity with SQL guard to prevent negative stock
@@ -293,18 +294,24 @@ class InventoryService {
         );
 
         if (updatedRows == 0) {
-          throw Exception('فشل خصم المخزون: كمية غير كافية من $itemName');
+          throw Exception('${ServiceErrorCode.inventoryInsufficientStock}: Stock deduction failed; insufficient quantity of $itemName.');
         }
 
-        // Log the deduction
-        await txn.insert('audit_logs', {
-          'user_name': userName ?? 'System',
-          'action': 'Stock Deduction',
-          'data_type': 'Inventory',
-          'details':
+        // Log the deduction through AuditService inside the same transaction
+        await AuditService().logAction(
+          txn: txn,
+          userName: userName,
+          action: 'Stock Deduction',
+          actionCode: AuditActionCode.inventoryStockDeducted,
+          params: {
+            'quantity': consumed,
+            'itemName': itemName,
+            'patientTestId': patientTestId,
+          },
+          dataType: 'Inventory',
+          details:
               'Automatically deducted $consumed ($itemName) for patient test #$patientTestId',
-          'timestamp': now.toIso8601String(),
-        });
+        );
       }
 
       // 4. Mark as deducted in patient_tests WITHIN the transaction
@@ -380,7 +387,7 @@ class InventoryService {
       }
 
       final item = itemResult.first;
-      String itemName = item['item_name'] as String? ?? 'مادة غير معروفة';
+      String itemName = item['item_name'] as String? ?? 'Unknown Item';
 
       // Atomically restore quantity
       await txn.rawUpdate(
@@ -388,15 +395,21 @@ class InventoryService {
         [consumed, now.toIso8601String(), itemId],
       );
 
-      // Log the restoration in audit_logs
-      await txn.insert('audit_logs', {
-        'user_name': userName ?? 'System',
-        'action': 'Stock Restoration',
-        'data_type': 'Inventory',
-        'details':
+      // Log the restoration through AuditService inside the same transaction
+      await AuditService().logAction(
+        txn: txn,
+        userName: userName,
+        action: 'Stock Restoration',
+        actionCode: AuditActionCode.inventoryStockRestored,
+        params: {
+          'quantity': consumed,
+          'itemName': itemName,
+          'patientTestId': patientTestId,
+        },
+        dataType: 'Inventory',
+        details:
             'Automatically restored $consumed ($itemName) for patient test #$patientTestId upon unapproval',
-        'timestamp': now.toIso8601String(),
-      });
+      );
     }
 
     // 4. Mark inventory_deducted back to 0 in patient_tests WITHIN the transaction

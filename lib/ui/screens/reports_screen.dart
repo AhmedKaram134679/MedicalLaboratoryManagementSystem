@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../utils/service_localization.dart';
 import '../../core/localization/app_localizations.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
@@ -333,6 +334,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                   itemCount: _reports.length,
                   itemBuilder: (context, index) {
                     final report = _reports[index];
+                    final isAdmin = Provider.of<AppProvider>(context).isAdmin;
                     return ReportCard(
                       report: report,
                       onTap: () => _navigateToPreview(report),
@@ -340,7 +342,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                       onEdit: report.status == ReportStatus.draft
                           ? () => _editReport(report)
                           : null,
-                      onDelete: report.status == ReportStatus.draft
+                      onDelete: (isAdmin && report.status == ReportStatus.draft)
                           ? () => _deleteReport(report)
                           : null,
                     );
@@ -868,9 +870,24 @@ class ReportsScreenState extends State<ReportsScreen> {
                         centerSpaceRadius: 40,
                         sections: tests.asMap().entries.map((e) {
                           final isTouched = e.key == touchedChartIndex;
+                          final cs = Theme.of(context).colorScheme;
+                          final palette = <Color>[
+                            cs.primary,
+                            cs.secondary,
+                            cs.tertiary,
+                            cs.error,
+                            cs.primaryContainer,
+                            cs.secondaryContainer,
+                            cs.tertiaryContainer,
+                            cs.inversePrimary,
+                          ];
+                          final sliceColor = palette[e.key % palette.length];
+                          final titleColor =
+                              ThemeData.estimateBrightnessForColor(sliceColor) == Brightness.dark
+                                  ? cs.onPrimary
+                                  : cs.onSurface;
                           return PieChartSectionData(
-                            color:
-                                Colors.primaries[e.key % Colors.primaries.length],
+                            color: sliceColor,
                             value: (e.value['count'] as num).toDouble(),
                             title: isTouched
                                 ? '${e.value['name']}\n${e.value['count']}'
@@ -879,7 +896,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                             titleStyle: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.onPrimary,
+                              color: titleColor,
                             ),
                           );
                         }).toList(),
@@ -1176,11 +1193,26 @@ class ReportsScreenState extends State<ReportsScreen> {
     if (confirmed != true) return;
     if (!mounted) return;
 
-    await _reportService.deleteReport(report.id, userName: _currentUsername);
-    if (!mounted) return;
-    _loadReports();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('تم حذف التقرير "${report.title}" بنجاح')));
+    final currentUser = Provider.of<AppProvider>(context, listen: false).currentUser;
+    try {
+      await _reportService.deleteReport(
+        report.id,
+        userName: _currentUsername,
+        userId: currentUser?.id,
+      );
+      if (!mounted) return;
+      _loadReports();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('تم حذف التقرير "${report.title}" بنجاح')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ServiceLocalization.translateError(e, l10n: _l10n(context))),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
   }
 }

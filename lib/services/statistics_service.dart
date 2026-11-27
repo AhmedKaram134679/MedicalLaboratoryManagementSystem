@@ -119,7 +119,7 @@ class StatisticsService {
         alerts.add({
           'type': 'low_stock',
           'message':
-              'مخزون منخفض: ${item['item_name']} (المتبقي: ${item['quantity']})',
+              'Low stock: ${item['item_name']} (remaining: ${item['quantity']})',
           'severity': 'warning',
         });
       }
@@ -161,18 +161,18 @@ class StatisticsService {
       for (var test in pendingTests) {
         String status = (test['status'] as String?) ?? 'Pending';
         String patientName =
-            (test['patient_name'] as String?) ?? 'مريض غير معروف';
-        String testName = (test['test_name'] as String?) ?? 'فحص غير معروف';
+            (test['patient_name'] as String?) ?? 'Unknown Patient';
+        String testName = (test['test_name'] as String?) ?? 'Unknown Test';
 
         String message = '';
         String severity = 'info';
 
         if (status == 'Completed') {
-          message = 'بانتظار الاعتماد: $patientName - $testName';
+          message = 'Pending approval: $patientName - $testName';
           severity = 'info'; // Blue
         } else {
           message =
-              'معلق: $patientName - $testName (${status == 'Draft' ? 'مسودة' : 'جديد'})';
+              'Pending: $patientName - $testName ($status)';
           severity = 'warning'; // Red/Orange
         }
 
@@ -418,19 +418,19 @@ class StatisticsService {
   String _getDayName(int weekday) {
     switch (weekday) {
       case 1:
-        return 'إثنين';
+        return 'Mon';
       case 2:
-        return 'ثلاثاء';
+        return 'Tue';
       case 3:
-        return 'أربعاء';
+        return 'Wed';
       case 4:
-        return 'خميس';
+        return 'Thu';
       case 5:
-        return 'جمعة';
+        return 'Fri';
       case 6:
-        return 'سبت';
+        return 'Sat';
       case 7:
-        return 'أحد';
+        return 'Sun';
       default:
         return '';
     }

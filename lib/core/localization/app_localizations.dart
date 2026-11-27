@@ -2120,12 +2120,6 @@ abstract class AppLocalizations {
   /// **'Please select a patient from the list to begin'**
   String get selectPatientToStart;
 
-  /// No description provided for @pressRelinkAccountInstruction.
-  ///
-  /// In en, this message translates to:
-  /// **'Please click \"Relink Account Now\" to re-authenticate.'**
-  String get pressRelinkAccountInstruction;
-
   /// No description provided for @saveBeforeSwitchingPatient.
   ///
   /// In en, this message translates to:
@@ -2143,6 +2137,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Immediate rollback to your previous backup is strongly recommended to prevent data loss or system failure.'**
   String get recommendImmediateRollback;
+
+  /// No description provided for @retryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryAction;
+
+  /// No description provided for @passwordRulesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters; cannot be \'admin\''**
+  String get passwordRulesHint;
+
+  /// No description provided for @actionsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get actionsHeader;
+
+  /// No description provided for @approveReportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Report'**
+  String get approveReportAction;
+
+  /// No description provided for @stayHereAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay Here'**
+  String get stayHereAction;
+
+  /// No description provided for @nextAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get nextAction;
+
+  /// No description provided for @alertsNotificationCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts & Notification Center'**
+  String get alertsNotificationCenter;
+
+  /// No description provided for @previousAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get previousAction;
+
+  /// No description provided for @searchPatientsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, phone, or file number...'**
+  String get searchPatientsHint;
+
+  /// No description provided for @confirmPermanentDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Permanent Delete'**
+  String get confirmPermanentDelete;
+
+  /// No description provided for @confirmPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Password'**
+  String get confirmPasswordLabel;
+
+  /// No description provided for @confirmNewPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get confirmNewPasswordLabel;
+
+  /// No description provided for @registrationDateHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration Date'**
+  String get registrationDateHeader;
+
+  /// No description provided for @discardAndContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard & Continue'**
+  String get discardAndContinue;
+
+  /// No description provided for @pendingTestsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Tests'**
+  String get pendingTestsSection;
+
+  /// No description provided for @warningUnapproveReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Unapprove Report'**
+  String get warningUnapproveReport;
+
+  /// No description provided for @loginHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get loginHeader;
+
+  /// No description provided for @errorLoadingStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load statistics. Please try again later.'**
+  String get errorLoadingStats;
+
+  /// No description provided for @errorLoadingPendingTests.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load pending tests. Please try again later.'**
+  String get errorLoadingPendingTests;
+
+  /// No description provided for @errorLoadingAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load alerts. Please try again later.'**
+  String get errorLoadingAlerts;
+
+  /// No description provided for @errorLoadingAlertTicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load alert ticker'**
+  String get errorLoadingAlertTicker;
+
+  /// No description provided for @errorLoadingTodayPatients.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load today\'s patients. Please try again later.'**
+  String get errorLoadingTodayPatients;
+
+  /// No description provided for @loginUnavailableError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to sign in right now. Please check your connection and try again.'**
+  String get loginUnavailableError;
+
+  /// No description provided for @changePasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get changePasswordTitle;
+
+  /// No description provided for @mandatoryPasswordChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Change Required'**
+  String get mandatoryPasswordChangeTitle;
+
+  /// No description provided for @changePasswordNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password Now'**
+  String get changePasswordNow;
+
+  /// No description provided for @unlockRequestSentSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock request sent to lab administration successfully.'**
+  String get unlockRequestSentSuccess;
+
+  /// No description provided for @reportApprovedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Report approved successfully'**
+  String get reportApprovedSuccess;
+
+  /// No description provided for @savedAsDraftSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as draft successfully'**
+  String get savedAsDraftSuccess;
+
+  /// No description provided for @passwordChangedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed successfully'**
+  String get passwordChangedSuccess;
+
+  /// No description provided for @passwordChangedWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed successfully. Welcome!'**
+  String get passwordChangedWelcome;
+
+  /// No description provided for @securityWarningDefaultAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Security Warning: Default Administrator'**
+  String get securityWarningDefaultAdmin;
+
+  /// No description provided for @warningUnsavedChangesNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Unsaved Changes'**
+  String get warningUnsavedChangesNav;
+
+  /// No description provided for @saveChangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Change'**
+  String get saveChangeAction;
+
+  /// No description provided for @saveDraftButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as Draft'**
+  String get saveDraftButton;
+
+  /// No description provided for @saveAndContinueAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Continue'**
+  String get saveAndContinueAction;
+
+  /// No description provided for @invalidUsernameOrPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid username or password'**
+  String get invalidUsernameOrPassword;
+
+  /// No description provided for @signInAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get signInAction;
+
+  /// No description provided for @testCountHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests Count'**
+  String get testCountHeader;
+
+  /// No description provided for @viewPatientResultsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'View Patient Test Results'**
+  String get viewPatientResultsTooltip;
+
+  /// No description provided for @unauthorizedScreenAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not authorized to access this screen'**
+  String get unauthorizedScreenAccess;
+
+  /// No description provided for @currentPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get currentPasswordLabel;
+
+  /// No description provided for @mustChangeDefaultPasswordDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For security reasons, you must change your default password before accessing the system.'**
+  String get mustChangeDefaultPasswordDesc;
+
+  /// No description provided for @noAlertsCurrently.
+  ///
+  /// In en, this message translates to:
+  /// **'No alerts currently'**
+  String get noAlertsCurrently;
+
+  /// No description provided for @noMatchingPatients.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching patients found'**
+  String get noMatchingPatients;
+
+  /// No description provided for @continueToLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueToLogin;
+
+  /// No description provided for @patientsRegisteredToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Patients Registered Today'**
+  String get patientsRegisteredToday;
+
+  /// No description provided for @shareAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareAction;
+
+  /// No description provided for @forgotPasswordLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password?'**
+  String get forgotPasswordLink;
+
+  /// No description provided for @mlmsSystemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Medical Laboratory Management System'**
+  String get mlmsSystemTitle;
+
+  /// No description provided for @yesRevertToDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, Revert to Draft'**
+  String get yesRevertToDraft;
+
+  /// No description provided for @confirmRevertApprovedReportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This report is already approved. Are you sure you want to unapprove it and revert to draft? This action will be recorded in the audit log.'**
+  String get confirmRevertApprovedReportDesc;
+
+  /// No description provided for @unsavedPageDataPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'There are unsaved changes on the current page. Do you want to discard them and continue?'**
+  String get unsavedPageDataPrompt;
+
+  /// No description provided for @clickRelinkToReauth.
+  ///
+  /// In en, this message translates to:
+  /// **'Please click \"Relink Account Now\" to re-authenticate.'**
+  String get clickRelinkToReauth;
 }
 
 class _AppLocalizationsDelegate

@@ -35,9 +35,13 @@ void main() {
         options: OpenDatabaseOptions(singleInstance: false),
       );
       DatabaseService.setDatabaseForTesting(db);
+      UserService.registerSessionRestorer(null);
+      UserService.allowCallerIdFallbackForTesting = true;
     });
 
     tearDown(() async {
+      UserService.allowCallerIdFallbackForTesting = false;
+      UserService.registerSessionRestorer(null);
       UserService.setActiveSessionUserId(null);
       DatabaseService.setDatabaseForTesting(null);
       await db.close();
@@ -442,7 +446,7 @@ void main() {
       final hash1 = await UserService.hashPasswordAsync(password, salt: username);
       final hash2 = UserService.hashPassword(password, salt: username.toLowerCase());
       expect(hash1, equals(hash2));
-      expect(hash1.startsWith('pbkdf2_\$i210000\$'), isTrue);
+      expect(hash1.startsWith('pbkdf2_\$i${UserService.defaultIterations}\$'), isTrue);
 
       final diffSaltHash = await UserService.hashPasswordAsync(password, salt: 'other_user');
       expect(hash1, isNot(equals(diffSaltHash)));
@@ -2900,6 +2904,163 @@ void main() {
 
       DatabaseService.setDatabaseForTesting(null);
       await db.close();
+    });
+
+    test('Test 164: Path 1 Item 2 - Restricted UserService and PatientService operations reject calls without an active session and coordinate with AppProvider async session restoration', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final userService = UserService();
+      final patientService = PatientService();
+      final adminRow = (await db.query('users', where: 'LOWER(username) = ?', whereArgs: ['admin'])).first;
+      final adminId = adminRow['id'] as int;
+
+      final patientId = await db.insert('patients', {
+        'daily_id': 101,
+        'name': 'Session Guard Patient',
+        'age': 30,
+        'gender': 'Male',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      // Ensure no active session and fallback hook disabled (production default)
+      UserService.allowCallerIdFallbackForTesting = false;
+      UserService.registerSessionRestorer(null);
+      UserService.setActiveSessionUserId(null);
+
+      // 1. UserService.addUser rejects passed admin callerUserId when no active session exists
+      await expectLater(
+        userService.addUser(
+          UserModel(username: 'nosess_user', password: 'UserPass#123', role: 'user', fullName: 'No Session'),
+          callerUserId: adminId,
+          callerUsername: 'admin',
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.code,
+          'code',
+          ServiceErrorCode.adminSessionRequired,
+        )),
+      );
+
+      // 2. UserService.updateUser rejects passed admin callerUserId when no active session exists
+      await expectLater(
+        userService.updateUser(
+          UserModel(id: adminId, username: 'admin', password: '', role: 'admin', fullName: 'Updated'),
+          isPasswordAlreadyHashed: true,
+          callerUserId: adminId,
+          callerUsername: 'admin',
+        ),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.code,
+          'code',
+          ServiceErrorCode.authenticatedUserRequired,
+        )),
+      );
+
+      // 3. PatientService.deletePatient rejects passed admin userId when no active session exists
+      await expectLater(
+        patientService.deletePatient(patientId, userId: adminId, userName: 'admin', userRole: 'admin'),
+        throwsA(isA<SecurityException>().having(
+          (e) => e.code,
+          'code',
+          ServiceErrorCode.authenticatedUserRequired,
+        )),
+      );
+      expect(await db.query('patients', where: 'id = ?', whereArgs: [patientId]), hasLength(1));
+
+      // 4. Intentionally unauthenticated flow (password recovery) still works without an active session
+      UserService.clearRecoveryRateLimits();
+      UserService.deviceCooldownSeconds = 0;
+      final recoveryCreated = await userService.createPasswordRecoveryRequest('admin', deviceId: 'dev_item2');
+      expect(recoveryCreated, isTrue);
+
+      // 5. Async session restoration via AppProvider coordinates cleanly before checking active session
+      SharedPreferences.setMockInitialValues({
+        'user': jsonEncode({'id': adminId, 'username': 'admin', 'password': '', 'role': 'admin', 'full_name': 'Admin'}),
+      });
+      final provider = AppProvider();
+      // Immediately call addUser without manually awaiting provider.sessionReady; UserService awaits restoration
+      final newUserId = await userService.addUser(
+        UserModel(username: 'restored_sess_user', password: 'UserPass#123', role: 'user', fullName: 'Restored'),
+      );
+      expect(newUserId, isPositive);
+      expect(provider.isSessionRestored, isTrue);
+
+      // Clean up restorer
+      UserService.registerSessionRestorer(null);
+      UserService.setActiveSessionUserId(null);
+    });
+
+    test('Test 165: Path 1 Item 3 - PasswordHasher defaults to 600,000 iterations, steps down to 210,000 only if 5-run median > 1.5s, and upgrades legacy 210k hashes on login', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      // 1. Default target configuration is 600,000 iterations with 210,000 fallback
+      expect(PasswordHasher.defaultIterations, equals(600000));
+      expect(PasswordHasher.targetIterations, equals(600000));
+      expect(PasswordHasher.fallbackIterations, equals(210000));
+      expect(PasswordHasher.maxCalibrationMedian, equals(const Duration(milliseconds: 1500)));
+
+      // 2. Calibration retains 600,000 when 5-run median <= 1.5s
+      final retained = PasswordHasher.calibrateIterations(
+        simulatedDurationsForTesting: const [
+          Duration(milliseconds: 900),
+          Duration(milliseconds: 1100),
+          Duration(milliseconds: 1200),
+          Duration(milliseconds: 1400),
+          Duration(milliseconds: 1600),
+        ],
+      );
+      expect(retained, equals(600000));
+      expect(PasswordHasher.hashIterations, equals(600000));
+
+      // 3. Calibration steps down to 210,000 when 5-run median > 1.5s
+      final steppedDown = PasswordHasher.calibrateIterations(
+        simulatedDurationsForTesting: const [
+          Duration(milliseconds: 1200),
+          Duration(milliseconds: 1400),
+          Duration(milliseconds: 1550),
+          Duration(milliseconds: 1700),
+          Duration(milliseconds: 1900),
+        ],
+      );
+      expect(steppedDown, equals(210000));
+      expect(PasswordHasher.hashIterations, equals(210000));
+
+      // Restore 600,000 default for upgrade verification
+      PasswordHasher.hashIterations = PasswordHasher.defaultIterations;
+
+      // 4. Legacy 210,000-iteration hash is flagged needsUpgrade and upgrades automatically on login to 600,000
+      final oldSalt = PasswordHasher.generateRandomSalt();
+      final legacy210kHash = await PasswordHasher.hashPasswordAsync(
+        'LegacyUpgrade#2026',
+        salt: oldSalt,
+        iterations: 210000,
+      );
+      final parsedBefore = PasswordHasher.parseStoredHash(legacy210kHash);
+      expect(parsedBefore.isModern, isFalse);
+      expect(parsedBefore.needsUpgrade, isTrue);
+      expect(parsedBefore.iterations, equals(210000));
+
+      final userId = await db.insert('users', {
+        'username': 'legacy_210k_user',
+        'password': legacy210kHash,
+        'role': 'user',
+        'full_name': 'Legacy 210k User',
+        'force_password_change': 0,
+      });
+
+      final loggedIn = await UserService().login('legacy_210k_user', 'LegacyUpgrade#2026');
+      expect(loggedIn, isNotNull);
+
+      final updatedRow = (await db.query('users', where: 'id = ?', whereArgs: [userId])).first;
+      final upgradedHash = updatedRow['password'] as String;
+      final parsedAfter = PasswordHasher.parseStoredHash(upgradedHash);
+      expect(parsedAfter.isModern, isTrue);
+      expect(parsedAfter.needsUpgrade, isFalse);
+      expect(parsedAfter.iterations, equals(600000));
+      expect(parsedAfter.salt, isNot(equals(oldSalt)));
+      expect(await PasswordHasher.verifyPasswordDirectly('LegacyUpgrade#2026', upgradedHash), isTrue);
     });
   });
 }

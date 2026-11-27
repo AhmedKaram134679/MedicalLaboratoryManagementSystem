@@ -398,5 +398,39 @@ void main() {
       await db.close();
     });
 
+    test('Test 168: Path 4 Item 9 - Regression guard against hardcoded static Arabic UI strings in localized screens', () {
+      const guardedScreens = [
+        'lib/ui/screens/inventory_screen.dart',
+        'lib/ui/screens/settings_screen.dart',
+        'lib/ui/screens/main_layout.dart',
+        'lib/ui/screens/dashboard_screen.dart',
+        'lib/ui/screens/patients_management_screen.dart',
+        'lib/ui/screens/login_screen.dart',
+        'lib/ui/screens/report_preview_screen.dart',
+      ];
+      final staticArabicUiPattern = RegExp(
+        r'''(?:(?:const\s+)?Text\(\s*|labelText:\s*|hintText:\s*|tooltip:\s*|helperText:\s*|text:\s*)('([^'\\\n$]*[\u0600-\u06FF][^'\\\n$]*)'|"([^"\\\n$]*[\u0600-\u06FF][^"\\\n$]*)")''',
+      );
+
+      for (final relPath in guardedScreens) {
+        final content = File(relPath).readAsStringSync();
+        final matches = staticArabicUiPattern.allMatches(content).map((m) => m.group(0)).toList();
+        expect(
+          matches,
+          isEmpty,
+          reason: '$relPath must not contain hardcoded static Arabic UI literals; found: $matches',
+        );
+      }
+
+      // Verify ARB catalogs remain symmetric and exportExcel is preserved
+      final enJson = jsonDecode(File('lib/core/localization/app_en.arb').readAsStringSync()) as Map<String, dynamic>;
+      final arJson = jsonDecode(File('lib/core/localization/app_ar.arb').readAsStringSync()) as Map<String, dynamic>;
+      final enKeys = enJson.keys.where((k) => !k.startsWith('@')).toSet();
+      final arKeys = arJson.keys.where((k) => !k.startsWith('@')).toSet();
+      expect(enKeys.difference(arKeys), isEmpty);
+      expect(arKeys.difference(enKeys), isEmpty);
+      expect(enKeys.contains('exportExcel'), isTrue);
+    });
+
   });
 }

@@ -4,6 +4,10 @@ import '../../core/localization/app_localizations.dart';
 import '../../providers/app_provider.dart';
 import '../../services/patient_service.dart';
 
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
+
 class PatientsManagementScreen extends StatefulWidget {
   final Function(int, {Map<String, dynamic>? data})? onNavigate;
   const PatientsManagementScreen({super.key, this.onNavigate});
@@ -70,7 +74,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('تأكيد الحذف النهائي'),
+          title: Text(_l10n(context).confirmPermanentDelete),
           content: Text(
             'المريض "$name" لديه نتائج مسجلة.\n\nتأكيد الحذف سيقوم بحذف المريض وجميع النتائج المتعلقة به نهائياً.\n\nهل أنت متأكد؟',
             style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -78,13 +82,13 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
               style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
               child: Text(
-                'تأكيد الحذف',
+                _l10n(context).confirmDeleteTitle,
                 style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
               ),
             ),
@@ -133,7 +137,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'بحث بالاسم، رقم الهاتف، أو ملف المريض...',
+                      hintText: _l10n(context).searchPatientsHint,
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
@@ -156,7 +160,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                 ElevatedButton.icon(
                   onPressed: () => _loadPatients(reset: true),
                   icon: const Icon(Icons.search),
-                  label: const Text('بحث'),
+                  label: Text(_l10n(context).search),
                 ),
               ],
             ),
@@ -165,23 +169,23 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _patients.isEmpty
-                    ? const Center(child: Text('لا يوجد مرضى مطابقين للبحث'))
+                    ? Center(child: Text(_l10n(context).noMatchingPatients))
                     : SingleChildScrollView(
               scrollDirection: Axis.vertical,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
-                  columns: const [
-                    DataColumn(label: Text('ID')),
-                    DataColumn(label: Text('الاسم')),
-                    DataColumn(label: Text('العمر')),
-                    DataColumn(label: Text('الجنس')),
-                    DataColumn(label: Text('تاريخ التسجيل')),
-                    DataColumn(label: Text('عدد التحاليل')),
-                    DataColumn(label: Text('الإجمالي')),
-                    DataColumn(label: Text('المدفوع')),
-                    DataColumn(label: Text('المتبقي')),
-                    DataColumn(label: Text('إجراءات')),
+                  columns: [
+                    const DataColumn(label: Text('ID')),
+                    DataColumn(label: Text(_l10n(context).name)),
+                    DataColumn(label: Text(_l10n(context).age)),
+                    DataColumn(label: Text(_l10n(context).gender)),
+                    DataColumn(label: Text(_l10n(context).registrationDateHeader)),
+                    DataColumn(label: Text(_l10n(context).testCountHeader)),
+                    DataColumn(label: Text(_l10n(context).total)),
+                    DataColumn(label: Text(_l10n(context).paid)),
+                    DataColumn(label: Text(_l10n(context).remaining)),
+                    DataColumn(label: Text(_l10n(context).actionsHeader)),
                   ],
                   rows: _patients.map((p) {
                     double total = (p['total_gross'] as num?)?.toDouble() ?? 0;
@@ -234,7 +238,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                                   Icons.assignment_turned_in,
                                   color: Theme.of(context).colorScheme.secondary,
                                 ),
-                                tooltip: 'عرض نتائج فحوصات المريض',
+                                tooltip: _l10n(context).viewPatientResultsTooltip,
                                 onPressed: (p['test_count'] as int) > 0
                                     ? () {
                                         widget.onNavigate?.call(
@@ -287,7 +291,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                               _loadPatients();
                             }
                           : null,
-                      child: const Text('السابق'),
+                      child: Text(_l10n(context).previousAction),
                     ),
                     const SizedBox(width: 8),
                     ElevatedButton(
@@ -297,7 +301,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                               _loadPatients();
                             }
                           : null,
-                      child: const Text('التالي'),
+                      child: Text(_l10n(context).nextAction),
                     ),
                   ],
                 ),

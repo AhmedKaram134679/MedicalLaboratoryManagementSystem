@@ -8,16 +8,20 @@ import '../../../services/settings_service.dart';
 import '../../../utils/arabic_utils.dart';
 import '../../../utils/clinical_utils.dart';
 import 'lab_report_scope.dart';
+import 'report_template.dart';
 
-class StoolTemplate {
+class StoolTemplate implements ReportTemplate {
   final PatientModel patient;
   final int patientTestId;
+  @override
   final List<Map<String, dynamic>> results;
   final String? doctorName;
   final Map<String, dynamic> labSettings;
   final bool isEditable;
   final Function(String fieldName, String value)? onResultChanged;
+  @override
   final Map<String, String>? resultsBuffer;
+  @override
   final String? comment;
 
   StoolTemplate({
@@ -65,6 +69,7 @@ class StoolTemplate {
 
   // --- UI Rendering ---
 
+  @override
   Widget buildUI(BuildContext context) {
     return LabReportScope(
       child: Container(
@@ -442,6 +447,7 @@ class StoolTemplate {
 
   // --- PDF Rendering ---
 
+  @override
   List<pw.Widget> buildPdf(pw.Context context, pw.Font regular, pw.Font bold) {
     return [
       _buildPdfHeader(),

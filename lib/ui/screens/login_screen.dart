@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/app_localizations.dart';
 import 'package:lab_managment_system/models/user_model.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
@@ -6,6 +7,10 @@ import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
 import '../../services/app_log.dart';
 import 'forgot_password_screen.dart';
+
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -61,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('خطأ في اسم المستخدم أو كلمة المرور'),
+            content: Text(_l10n(context).invalidUsernameOrPassword),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -85,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text('تم إرسال طلب إلغاء القفل إلى إدارة المختبر بنجاح.'),
+                        content: Text(_l10n(context).unlockRequestSentSuccess),
                         backgroundColor: Theme.of(context).colorScheme.secondary,
                       ),
                     );
@@ -114,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
       AppLog.error('LoginScreen Authentication Exception: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('تعذر تسجيل الدخول في الوقت الحالي. يرجى التحقق من الاتصال بالخادم والمحاولة مجدداً.'),
+          content: Text(_l10n(context).loginUnavailableError),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -136,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Icon(Icons.science, size: 100, color: Theme.of(context).colorScheme.onPrimary),
                   const SizedBox(height: 24),
                   Text(
-                    'نظام إدارة المختبرات الطبية',
+                    _l10n(context).mlmsSystemTitle,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onPrimary,
                       fontWeight: FontWeight.bold,
@@ -155,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'تسجيل الدخول',
+                    _l10n(context).loginHeader,
                     style: Theme.of(context).textTheme.displaySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -163,20 +168,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 48),
                   TextField(
                     controller: _usernameController,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم المستخدم',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).username,
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 24),
                   TextField(
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'كلمة المرور',
-                      prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: _l10n(context).password,
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -191,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       child: _isLoading
                           ? CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary)
-                          : const Text('دخول', style: TextStyle(fontSize: 18)),
+                          : Text(_l10n(context).signInAction, style: const TextStyle(fontSize: 18)),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -205,7 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         );
                       },
-                      child: const Text('نسيت كلمة المرور؟'),
+                      child: Text(_l10n(context).forgotPasswordLink),
                     ),
                   ),
                 ],
@@ -227,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.tertiary, size: 28),
             const SizedBox(width: 10),
-            const Expanded(child: Text('تنبيه أمني: المشرف الافتراضي')),
+            Expanded(child: Text(_l10n(context).securityWarningDefaultAdmin)),
           ],
         ),
         content: const Text(
@@ -238,7 +243,7 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('متابعة للدخول'),
+            child: Text(_l10n(context).continueToLogin),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -246,7 +251,7 @@ class _LoginScreenState extends State<LoginScreen> {
               backgroundColor: Theme.of(context).colorScheme.tertiary,
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
-            child: const Text('تغيير كلمة المرور الآن'),
+            child: Text(_l10n(context).changePasswordNow),
           ),
         ],
       ),
@@ -268,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Icon(Icons.security, color: Theme.of(context).colorScheme.tertiary),
               const SizedBox(width: 8),
-              const Text('تغيير كلمة المرور إلزامي'),
+              Text(_l10n(context).mandatoryPasswordChangeTitle),
             ],
           ),
           content: SizedBox(
@@ -277,28 +282,28 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'لأسباب أمنية، يجب عليك تغيير كلمة المرور الافتراضية قبل الدخول إلى النظام.',
-                  style: TextStyle(fontSize: 14),
+                Text(
+                  _l10n(context).mustChangeDefaultPasswordDesc,
+                  style: const TextStyle(fontSize: 14),
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: newPasswordController,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'كلمة المرور الجديدة',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock),
+                  decoration: InputDecoration(
+                    labelText: _l10n(context).newPassword,
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: confirmPasswordController,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'تأكيد كلمة المرور',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock_outline),
+                  decoration: InputDecoration(
+                    labelText: _l10n(context).confirmPasswordLabel,
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock_outline),
                   ),
                 ),
                 if (errorMessage != null) ...[
@@ -318,7 +323,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   : () {
                       Navigator.pop(dialogContext);
                     },
-              child: const Text('إلغاء'),
+              child: Text(_l10n(context).cancel),
             ),
             ElevatedButton(
               onPressed: isUpdating
@@ -373,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: const Text('تم تغيير كلمة المرور بنجاح. مرحباً بك!'),
+                            content: Text(_l10n(context).passwordChangedWelcome),
                             backgroundColor: Theme.of(context).colorScheme.secondary,
                           ),
                         );
@@ -392,7 +397,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('حفظ والمتابعة'),
+                  : Text(_l10n(context).saveAndContinueAction),
             ),
           ],
         ),

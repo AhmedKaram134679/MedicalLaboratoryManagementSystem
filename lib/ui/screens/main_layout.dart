@@ -14,6 +14,10 @@ import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
 import '../../core/localization/app_localizations.dart';
 
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
+
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
 
@@ -41,7 +45,7 @@ class _MainLayoutState extends State<MainLayout> {
     if (index == 8 && !appProvider.isAdmin) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('غير مصرح لك بالوصول إلى هذه الشاشة'),
+          content: Text(_l10n(context).unauthorizedScreenAccess),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -52,19 +56,19 @@ class _MainLayoutState extends State<MainLayout> {
       final bool? proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('تنبيه: تغييرات غير محفوظة'),
-          content: const Text(
-            'هناك بيانات أو نتائج غير محفوظة في الصفحة الحالية. هل تود تجاهلها والمتابعة؟',
+          title: Text(_l10n(context).warningUnsavedChangesNav),
+          content: Text(
+            _l10n(context).unsavedPageDataPrompt,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('البقاء هنا'),
+              child: Text(_l10n(context).stayHereAction),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
               style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-              child: const Text('تجاهل والانتقال'),
+              child: Text(_l10n(context).discardAndContinue),
             ),
           ],
         ),
@@ -543,7 +547,7 @@ class _MainLayoutState extends State<MainLayout> {
               children: [
                 Icon(Icons.lock_reset, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                const Text('تغيير كلمة المرور'),
+                Text(_l10n(context).changePasswordTitle),
               ],
             ),
             content: SizedBox(
@@ -582,7 +586,7 @@ class _MainLayoutState extends State<MainLayout> {
                       controller: currentPasswordController,
                       obscureText: obscureCurrent,
                       decoration: InputDecoration(
-                        labelText: 'كلمة المرور الحالية',
+                        labelText: _l10n(context).currentPasswordLabel,
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           icon: Icon(obscureCurrent ? Icons.visibility : Icons.visibility_off),
@@ -601,9 +605,9 @@ class _MainLayoutState extends State<MainLayout> {
                       controller: newPasswordController,
                       obscureText: obscureNew,
                       decoration: InputDecoration(
-                        labelText: 'كلمة المرور الجديدة',
+                        labelText: _l10n(context).newPassword,
                         prefixIcon: const Icon(Icons.key),
-                        helperText: '8 أحرف على الأقل، ويمنع استخدام كلمة admin',
+                        helperText: _l10n(context).passwordRulesHint,
                         suffixIcon: IconButton(
                           icon: Icon(obscureNew ? Icons.visibility : Icons.visibility_off),
                           onPressed: () => setDialogState(() => obscureNew = !obscureNew),
@@ -621,7 +625,7 @@ class _MainLayoutState extends State<MainLayout> {
                       controller: confirmPasswordController,
                       obscureText: obscureConfirm,
                       decoration: InputDecoration(
-                        labelText: 'تأكيد كلمة المرور الجديدة',
+                        labelText: _l10n(context).confirmNewPasswordLabel,
                         prefixIcon: const Icon(Icons.check_circle_outline),
                         suffixIcon: IconButton(
                           icon: Icon(obscureConfirm ? Icons.visibility : Icons.visibility_off),
@@ -646,7 +650,7 @@ class _MainLayoutState extends State<MainLayout> {
                     : () {
                         Navigator.pop(dialogCtx);
                       },
-                child: const Text('إلغاء'),
+                child: Text(_l10n(context).cancel),
               ),
               ElevatedButton(
                 onPressed: isLoading
@@ -693,7 +697,7 @@ class _MainLayoutState extends State<MainLayout> {
                           if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: const Text('تم تغيير كلمة المرور بنجاح'),
+                              content: Text(_l10n(context).passwordChangedSuccess),
                               backgroundColor: Theme.of(context).colorScheme.secondary,
                             ),
                           );
@@ -710,7 +714,7 @@ class _MainLayoutState extends State<MainLayout> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('حفظ التغيير'),
+                    : Text(_l10n(context).saveChangeAction),
               ),
             ],
           );

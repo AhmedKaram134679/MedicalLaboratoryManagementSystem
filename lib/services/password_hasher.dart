@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/clinical_utils.dart';
+import 'app_log.dart';
 
 class _Pbkdf2HashParams {
   final String password;
@@ -95,11 +96,57 @@ class StoredHashInfo {
 
 /// Cryptographic password hashing, PBKDF2-HMAC-SHA256 derivation, and constant-time verification.
 class PasswordHasher {
-  // Standard PBKDF2-HMAC-SHA256 Configuration (OWASP 2023 recommended: 210,000 iterations)
-  static const int defaultIterations = 210000;
+  // OWASP 2023 recommended PBKDF2-HMAC-SHA256 target: 600,000 iterations
+  // Steps down to 210,000 only if a 5-run Stopwatch median exceeds 1.5 seconds.
+  static const int targetIterations = 600000;
+  static const int fallbackIterations = 210000;
+  static const int defaultIterations = targetIterations;
   static const int legacyDefaultIterations = 10000;
+  static const Duration maxCalibrationMedian = Duration(milliseconds: 1500);
   static int hashIterations = defaultIterations;
   static const int _derivedKeyBytes = 32;
+
+  /// Runs a [runs]-iteration (default 5) [Stopwatch] benchmark at [targetIterations] (600,000).
+  /// Keeps `600,000` iterations unless the median exceeds [maxMedian] (1.5s), in which case
+  /// [hashIterations] steps down to [fallbackIterations] (210,000) and logs the decision to [AppLog].
+  static int calibrateIterations({
+    int runs = 5,
+    Duration maxMedian = maxCalibrationMedian,
+    @visibleForTesting List<Duration>? simulatedDurationsForTesting,
+  }) {
+    final List<Duration> samples;
+    if (simulatedDurationsForTesting != null && simulatedDurationsForTesting.isNotEmpty) {
+      samples = List<Duration>.from(simulatedDurationsForTesting);
+    } else {
+      final effectiveRuns = runs < 1 ? 1 : runs;
+      samples = <Duration>[];
+      const benchSalt = '0123456789abcdef0123456789abcdef';
+      for (int i = 0; i < effectiveRuns; i++) {
+        final sw = Stopwatch()..start();
+        hashPassword('CalibrationBenchmark#2026', salt: benchSalt, iterations: targetIterations);
+        sw.stop();
+        samples.add(sw.elapsed);
+      }
+    }
+
+    samples.sort((a, b) => a.inMicroseconds.compareTo(b.inMicroseconds));
+    final median = samples[samples.length ~/ 2];
+
+    if (median > maxMedian) {
+      hashIterations = fallbackIterations;
+      AppLog.warning(
+        '[PasswordHasher] 5-run PBKDF2 ($targetIterations iterations) median ${median.inMilliseconds}ms exceeded '
+        '${maxMedian.inMilliseconds}ms threshold; stepping down to $fallbackIterations iterations.',
+      );
+    } else {
+      hashIterations = targetIterations;
+      AppLog.info(
+        '[PasswordHasher] 5-run PBKDF2 ($targetIterations iterations) median ${median.inMilliseconds}ms within '
+        '${maxMedian.inMilliseconds}ms threshold; retaining $targetIterations iterations.',
+      );
+    }
+    return hashIterations;
+  }
 
   /// Generates a cryptographically secure random salt of [length] bytes (default 16 bytes = 32 hex chars)
   static String generateRandomSalt([int length = 16]) {
@@ -125,7 +172,7 @@ class PasswordHasher {
         final salt = parts[2];
         final digest = parts[3];
         final isHexRandomSalt = salt.length >= 32 && RegExp(r'^[0-9a-fA-F]{32,}$').hasMatch(salt);
-        final isModern = iter >= defaultIterations && isHexRandomSalt;
+        final isModern = iter >= hashIterations && isHexRandomSalt;
         return StoredHashInfo(
           isModern: isModern,
           isPbkdf2: true,

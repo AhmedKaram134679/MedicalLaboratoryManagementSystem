@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+import '../../core/localization/app_localizations.dart';
 import 'package:flutter/services.dart' show ByteData, rootBundle, Uint8List;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -12,6 +13,10 @@ import '../../services/report_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/arabic_utils.dart';
 import '../../utils/report_date_formatter.dart';
+
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class ReportPreviewScreen extends StatefulWidget {
   final ReportModel report;
@@ -48,12 +53,12 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
           IconButton(
             icon: const Icon(Icons.share),
             onPressed: _shareReport,
-            tooltip: 'مشاركة',
+            tooltip: _l10n(context).shareAction,
           ),
           IconButton(
             icon: const Icon(Icons.print),
             onPressed: _printReport,
-            tooltip: 'طباعة',
+            tooltip: _l10n(context).print,
           ),
         ],
       ),
@@ -182,9 +187,9 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         children: [
           TextField(
             controller: _notesController,
-            decoration: const InputDecoration(
-              labelText: 'ملاحظات إضافية',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: _l10n(context).additionalNotesLabel,
+              border: const OutlineInputBorder(),
             ),
             maxLines: 2,
             onChanged: (val) {
@@ -211,16 +216,16 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                                       children: [
                                         Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.tertiary),
                                         const SizedBox(width: 8),
-                                        const Text('تحذير: إلغاء اعتماد التقرير'),
+                                        Text(_l10n(context).warningUnapproveReport),
                                       ],
                                     ),
-                                    content: const Text(
-                                      'هذا التقرير معتمد بالفعل. هل أنت متأكد من إلغاء اعتماده وإعادته إلى حالة المسودة؟ سيتم تسجيل هذه العملية في سجل العمليات الرقابي.',
+                                    content: Text(
+                                      _l10n(context).confirmRevertApprovedReportDesc,
                                     ),
                                     actions: [
                                       TextButton(
                                         onPressed: () => Navigator.pop(ctx, false),
-                                        child: const Text('إلغاء'),
+                                        child: Text(_l10n(context).cancel),
                                       ),
                                       ElevatedButton(
                                         style: ElevatedButton.styleFrom(
@@ -228,7 +233,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                                           foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                         ),
                                         onPressed: () => Navigator.pop(ctx, true),
-                                        child: const Text('نعم، إعادة للمسودة'),
+                                        child: Text(_l10n(context).yesRevertToDraft),
                                       ),
                                     ],
                                   ),
@@ -255,7 +260,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                                   );
                                 });
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('تم الحفظ كمسودة بنجاح')),
+                                  SnackBar(content: Text(_l10n(context).savedAsDraftSuccess)),
                                 );
                               } catch (e) {
                                 if (!mounted) return;
@@ -265,7 +270,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                               }
                             },
                       icon: const Icon(Icons.save_as),
-                      label: const Text('حفظ كمسودة'),
+                      label: Text(_l10n(context).saveDraftButton),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -293,7 +298,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                               );
                             });
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('تم اعتماد التقرير بنجاح')),
+                              SnackBar(content: Text(_l10n(context).reportApprovedSuccess)),
                             );
                           } catch (e) {
                             if (!mounted) return;
@@ -303,7 +308,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                           }
                         },
                   icon: const Icon(Icons.check_circle),
-                  label: const Text('اعتماد التقرير'),
+                  label: Text(_l10n(context).approveReportAction),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.secondary,
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,

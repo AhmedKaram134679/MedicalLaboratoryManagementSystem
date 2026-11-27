@@ -1,4 +1,5 @@
 import '../core/localization/app_localizations.dart';
+import '../utils/service_localization.dart';
 import '../models/test_metadata_model.dart';
 import 'app_log.dart';
 import 'database_service.dart';
@@ -10,14 +11,14 @@ class TestService {
   /// Allows finite non-negative prices (`>= 0`).
   static String? validatePriceInput(String? value, [AppLocalizations? l10n]) {
     if (value == null || value.trim().isEmpty) {
-      return l10n?.priceRequired ?? 'سعر التحليل مطلوب';
+      return l10n?.priceRequired ?? ServiceErrorCode.testPriceInvalid;
     }
     final parsed = double.tryParse(value.trim());
     if (parsed == null || parsed.isNaN || parsed.isInfinite) {
-      return l10n?.invalidPriceNumber ?? 'يرجى إدخال قيمة رقمية صحيحة للسعر';
+      return l10n?.invalidPriceNumber ?? ServiceErrorCode.testPriceInvalid;
     }
     if (parsed < 0) {
-      return l10n?.priceMustBeNonNegative ?? 'يجب أن يكون سعر التحليل صفراً أو أكبر';
+      return l10n?.priceMustBeNonNegative ?? ServiceErrorCode.testPriceInvalid;
     }
     return null;
   }
@@ -46,10 +47,10 @@ class TestService {
   Future<int> addTest(String name, double price, {String? templateType}) async {
     final cleanName = name.trim();
     if (cleanName.isEmpty) {
-      throw ArgumentError('اسم التحليل مطلوب ولا يمكن أن يكون فارغاً');
+      throw ArgumentError('${ServiceErrorCode.testNameRequired}: Test name is required.');
     }
     if (price.isNaN || price.isInfinite || price < 0) {
-      throw ArgumentError('سعر التحليل يجب أن يكون قيمة رقمية غير سالبة (أكبر من أو يساوي الصفر)');
+      throw ArgumentError('${ServiceErrorCode.testPriceInvalid}: Test price must be a non-negative number.');
     }
     final db = await _dbService.database;
     final map = <String, dynamic>{
@@ -65,14 +66,14 @@ class TestService {
 
   Future<void> updateTest(int id, String name, double price, {String? templateType}) async {
     if (id <= 0) {
-      throw ArgumentError('معرف التحليل يجب أن يكون قيمة موجبة صالحة');
+      throw ArgumentError('${ServiceErrorCode.testIdInvalid}: Test ID must be a positive integer.');
     }
     final cleanName = name.trim();
     if (cleanName.isEmpty) {
-      throw ArgumentError('اسم التحليل مطلوب ولا يمكن أن يكون فارغاً');
+      throw ArgumentError('${ServiceErrorCode.testNameRequired}: Test name is required.');
     }
     if (price.isNaN || price.isInfinite || price < 0) {
-      throw ArgumentError('سعر التحليل يجب أن يكون قيمة رقمية غير سالبة (أكبر من أو يساوي الصفر)');
+      throw ArgumentError('${ServiceErrorCode.testPriceInvalid}: Test price must be a non-negative number.');
     }
     final db = await _dbService.database;
     final map = <String, dynamic>{'name': cleanName, 'price': price};
@@ -151,7 +152,7 @@ class TestService {
         final rawQty = item['quantity'] ?? item['quantity_consumed'];
         final qty = rawQty is num ? rawQty.toDouble() : double.tryParse(rawQty.toString());
         if (qty == null || qty.isNaN || qty.isInfinite || qty <= 0) {
-          throw ArgumentError('كمية استهلاك المخزون يجب أن تكون قيمة رقمية موجبة أكبر من الصفر');
+          throw ArgumentError('${ServiceErrorCode.testConsumptionInvalid}: Inventory consumption quantity must be positive.');
         }
         await txn.insert('test_inventory_usage', {
           'test_id': testId,
@@ -175,11 +176,11 @@ class TestService {
 
   Future<int> addTestField(int testMetadataId, String fieldName, String? unit, String? defaultRange) async {
     if (testMetadataId <= 0) {
-      throw ArgumentError('معرف التحليل الرئيسي يجب أن يكون قيمة موجبة صالحة');
+      throw ArgumentError('${ServiceErrorCode.testIdInvalid}: Parent test ID must be a positive integer.');
     }
     final cleanFieldName = fieldName.trim();
     if (cleanFieldName.isEmpty) {
-      throw ArgumentError('اسم الحقل مطلوب ولا يمكن أن يكون فارغاً');
+      throw ArgumentError('${ServiceErrorCode.testFieldNameRequired}: Field name is required.');
     }
     final db = await _dbService.database;
     return await db.insert('test_fields', {
@@ -192,11 +193,11 @@ class TestService {
 
   Future<void> updateTestField(int fieldId, String fieldName, String? unit, String? defaultRange) async {
     if (fieldId <= 0) {
-      throw ArgumentError('معرف الحقل يجب أن يكون قيمة موجبة صالحة');
+      throw ArgumentError('${ServiceErrorCode.testFieldIdInvalid}: Field ID must be a positive integer.');
     }
     final cleanFieldName = fieldName.trim();
     if (cleanFieldName.isEmpty) {
-      throw ArgumentError('اسم الحقل مطلوب ولا يمكن أن يكون فارغاً');
+      throw ArgumentError('${ServiceErrorCode.testFieldNameRequired}: Field name is required.');
     }
     final db = await _dbService.database;
     await db.update(

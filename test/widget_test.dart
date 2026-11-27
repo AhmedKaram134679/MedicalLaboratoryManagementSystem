@@ -26,6 +26,7 @@ import 'package:provider/provider.dart';
 import 'package:lab_managment_system/main.dart';
 
 import 'package:lab_managment_system/utils/service_localization.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'test_helpers.dart';
 
 void main() {
@@ -1522,6 +1523,23 @@ void main() {
       expect(AuditService.sanitizeCsvCell('@evil'), equals('"\'@evil"'));
 
       DatabaseService.setDatabaseForTesting(null);
+    });
+
+    test('Test 167: Path 3 Item 7 - AppProvider.loadInitialThemeMode prevents first-frame light theme flash', () async {
+      SharedPreferences.setMockInitialValues({'isDark': true});
+      final initialDark = await AppProvider.loadInitialThemeMode();
+      expect(initialDark, equals(ThemeMode.dark));
+
+      // Synchronous first-frame themeMode is already ThemeMode.dark before _loadSettings completes
+      final provider = AppProvider(initialThemeMode: initialDark);
+      expect(provider.themeMode, equals(ThemeMode.dark));
+      await provider.sessionReady;
+      expect(provider.themeMode, equals(ThemeMode.dark));
+
+      // Light preference defaults to ThemeMode.light
+      SharedPreferences.setMockInitialValues({'isDark': false});
+      final initialLight = await AppProvider.loadInitialThemeMode();
+      expect(initialLight, equals(ThemeMode.light));
     });
 
   });
