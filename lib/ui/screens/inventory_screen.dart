@@ -236,17 +236,17 @@ class InventoryScreenState extends State<InventoryScreen> {
     final user = Provider.of<AppProvider>(context, listen: false).currentUser;
     final report = ReportModel(
       id: 'INV-${DateTime.now().millisecondsSinceEpoch}',
-      title: 'تقرير المخزون',
+      title: _l10n(context).inventoryReportTitle,
       type: ReportType.inventory,
       generatedBy: user?.fullName ?? 'Unknown',
       generatedAt: DateTime.now(),
       status: ReportStatus.draft,
       columns: [
-        const ReportColumn(title: 'اسم المادة', key: 'item_name', width: 150),
-        const ReportColumn(title: 'النوع', key: 'category'),
-        const ReportColumn(title: 'الكمية', key: 'quantity', isNumeric: true),
-        const ReportColumn(title: 'الواحدة', key: 'unit'),
-        const ReportColumn(title: 'الحالة', key: 'status'),
+        ReportColumn(title: _l10n(context).itemNameColumn, key: 'item_name', width: 150),
+        ReportColumn(title: _l10n(context).typeColumn, key: 'category'),
+        ReportColumn(title: _l10n(context).quantityColumn, key: 'quantity', isNumeric: true),
+        ReportColumn(title: _l10n(context).unitColumn, key: 'unit'),
+        ReportColumn(title: _l10n(context).statusColumn, key: 'status'),
       ],
       data: _items,
     );
@@ -267,21 +267,21 @@ class InventoryScreenState extends State<InventoryScreen> {
     return Row(
       children: [
         _buildSummaryCard(
-          'آمن (Safe)',
+          _l10n(context).safeStatusLabel,
           safe.toString(),
           Theme.of(context).colorScheme.secondary,
           Icons.check_circle,
         ),
         const SizedBox(width: 16),
         _buildSummaryCard(
-          'تحذير (Warning)',
+          _l10n(context).warningStatusLabel,
           warning.toString(),
           Theme.of(context).colorScheme.tertiary,
           Icons.warning,
         ),
         const SizedBox(width: 16),
         _buildSummaryCard(
-          'حرج (Critical)',
+          _l10n(context).criticalStatusLabel,
           critical.toString(),
           Theme.of(context).colorScheme.error,
           Icons.error,
@@ -480,7 +480,7 @@ class InventoryScreenState extends State<InventoryScreen> {
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
       child: Text(
-        status == 'Critical' ? 'حرج' : (status == 'Warning' ? 'تحذير' : 'آمن'),
+        status == 'Critical' ? _l10n(context).criticalStatusLabel : (status == 'Warning' ? _l10n(context).warningStatusLabel : _l10n(context).safeStatusLabel),
         style: TextStyle(
           color: color,
           fontSize: 12,
@@ -548,16 +548,16 @@ class InventoryScreenState extends State<InventoryScreen> {
         unitMapping[item?['unit']] ?? (item?['unit'] != null ? 'Piece' : null);
 
     final Map<String, String> itemTypes = {
-      'Chemical': 'كاشف (Chemical)',
-      'Tool': 'أداة (Tool)',
-      'Consumable': 'مستهلك (Consumable)',
+      'Chemical': InventoryScreenState.getLocalizedType('Chemical', _l10n(context)),
+      'Tool': InventoryScreenState.getLocalizedType('Tool', _l10n(context)),
+      'Consumable': InventoryScreenState.getLocalizedType('Consumable', _l10n(context)),
     };
     final Map<String, String> units = {
-      'Piece': 'قطعة (Piece)',
-      'Box': 'علبة (Box)',
-      'Liter': 'لتر (Liter)',
-      'ml': 'مل (ml)',
-      'Gram': 'جرام (Gram)',
+      'Piece': InventoryScreenState.getLocalizedUnit('Piece', _l10n(context)),
+      'Box': InventoryScreenState.getLocalizedUnit('Box', _l10n(context)),
+      'Liter': InventoryScreenState.getLocalizedUnit('Liter', _l10n(context)),
+      'ml': InventoryScreenState.getLocalizedUnit('ml', _l10n(context)),
+      'Gram': InventoryScreenState.getLocalizedUnit('Gram', _l10n(context)),
     };
 
     showDialog(
@@ -575,7 +575,7 @@ class InventoryScreenState extends State<InventoryScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                item == null ? 'إضافة مادة جديدة' : 'تعديل بيانات مادة',
+                item == null ? _l10n(context).addNewItemTitle : _l10n(context).editItemTitle,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -600,7 +600,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                 children: [
                   const Divider(),
                   const SizedBox(height: 16),
-                  _buildFieldLabel('اسم المادة (Item Name) *'),
+                  _buildFieldLabel(_l10n(context).itemNameRequiredLabel),
                   TextFormField(
                     controller: nameController,
                     decoration: InputDecoration(
@@ -610,7 +610,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                       isDense: true,
                     ),
                     validator: (v) =>
-                        v == null || v.isEmpty ? 'هذا الحقل مطلوب' : null,
+                        v == null || v.isEmpty ? _l10n(context).fieldRequiredError : null,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -619,7 +619,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildFieldLabel('النوع (Type) *'),
+                            _buildFieldLabel(_l10n(context).typeRequiredLabel),
                             DropdownButtonFormField<String>(
                               initialValue: selectedType,
                               decoration: const InputDecoration(
@@ -636,7 +636,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                                   )
                                   .toList(),
                               onChanged: (v) => selectedType = v,
-                              validator: (v) => v == null ? 'مطلوب' : null,
+                              validator: (v) => v == null ? _l10n(context).requiredError : null,
                             ),
                           ],
                         ),
@@ -646,7 +646,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildFieldLabel('الوحدة (Unit) *'),
+                            _buildFieldLabel(_l10n(context).unitRequiredLabel),
                             DropdownButtonFormField<String>(
                               initialValue: selectedUnit,
                               decoration: const InputDecoration(
@@ -663,7 +663,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                                   )
                                   .toList(),
                               onChanged: (v) => selectedUnit = v,
-                              validator: (v) => v == null ? 'مطلوب' : null,
+                              validator: (v) => v == null ? _l10n(context).requiredError : null,
                             ),
                           ],
                         ),
@@ -677,7 +677,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildFieldLabel('الكمية الحالية *'),
+                            _buildFieldLabel(_l10n(context).currentQuantityRequiredLabel),
                             TextFormField(
                               controller: qtyController,
                               decoration: const InputDecoration(
@@ -690,9 +690,9 @@ class InventoryScreenState extends State<InventoryScreen> {
                                     decimal: true,
                                   ),
                               validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'مطلوب';
+                                if (v == null || v.trim().isEmpty) return _l10n(context).requiredError;
                                 final parsed = double.tryParse(v.trim());
-                                if (parsed == null || parsed < 0) return 'يجب أن تكون قيمة موجبة أو صفراً';
+                                if (parsed == null || parsed < 0) return _l10n(context).nonNegativeNumberError;
                                 return null;
                               },
                             ),
@@ -704,7 +704,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildFieldLabel('حد التنبيه *'),
+                            _buildFieldLabel(_l10n(context).alertThresholdRequiredLabel),
                             TextFormField(
                               controller: thresholdController,
                               decoration: const InputDecoration(
@@ -719,9 +719,9 @@ class InventoryScreenState extends State<InventoryScreen> {
                                     decimal: true,
                                   ),
                               validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'مطلوب';
+                                if (v == null || v.trim().isEmpty) return _l10n(context).requiredError;
                                 final parsed = double.tryParse(v.trim());
-                                if (parsed == null || parsed < 0) return 'يجب أن تكون قيمة موجبة أو صفراً';
+                                if (parsed == null || parsed < 0) return _l10n(context).nonNegativeNumberError;
                                 return null;
                               },
                             ),
@@ -731,7 +731,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _buildFieldLabel('تاريخ الصلاحية (Expiry Date)'),
+                  _buildFieldLabel(_l10n(context).expiryDateLabel),
                   TextFormField(
                     controller: expiryController,
                     decoration: const InputDecoration(
@@ -746,13 +746,13 @@ class InventoryScreenState extends State<InventoryScreen> {
                       if (value != null && value.trim().isNotEmpty) {
                         final parsed = DateTime.tryParse(value.trim());
                         if (parsed == null) {
-                          return 'صيغة التاريخ غير صحيحة';
+                          return _l10n(context).invalidDateFormatError;
                         }
                         final now = DateTime.now();
                         final today = DateTime(now.year, now.month, now.day);
                         final expDate = DateTime(parsed.year, parsed.month, parsed.day);
                         if (expDate.isBefore(today)) {
-                          return 'لا يمكن اختيار تاريخ صلاحية منتهي في الماضي';
+                          return _l10n(context).expiredDateInPastError;
                         }
                       }
                       return null;
@@ -900,34 +900,34 @@ class InventoryScreenState extends State<InventoryScreen> {
             Text(_l10n(context).inventoryEntryGuidelines),
           ],
         ),
-        content: const SingleChildScrollView(
+        content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _HelpItem(
-                title: 'اسم المادة:',
-                description: 'الاسم الكامل والواضح (مثال: Glucose Reagent).',
+                title: _l10n(context).helpItemNameTitle,
+                description: _l10n(context).helpItemNameDesc,
               ),
               _HelpItem(
-                title: 'النوع:',
-                description: 'تصنيف المادة (كواشف، مستهلكات، أجهزة).',
+                title: _l10n(context).helpTypeTitle,
+                description: _l10n(context).helpTypeDesc,
               ),
               _HelpItem(
-                title: 'الكمية:',
-                description: 'الرقم المتوفر حالياً في المختبر.',
+                title: _l10n(context).helpQuantityTitle,
+                description: _l10n(context).helpQuantityDesc,
               ),
               _HelpItem(
-                title: 'الوحدة:',
-                description: 'وحدة القياس (كيس، علبة، لتر، إلخ).',
+                title: _l10n(context).helpUnitTitle,
+                description: _l10n(context).helpUnitDesc,
               ),
               _HelpItem(
-                title: 'الحد الأدنى:',
-                description: 'أقل كمية تسمح بها قبل ظهور تنبيه نقص المخزون.',
+                title: _l10n(context).helpMinThresholdTitle,
+                description: _l10n(context).helpMinThresholdDesc,
               ),
               _HelpItem(
-                title: 'تاريخ الصلاحية:',
-                description: 'تاريخ انتهاء المادة (هام جداً للتنبيهات).',
+                title: _l10n(context).helpExpiryDateTitle,
+                description: _l10n(context).helpExpiryDateDesc,
               ),
             ],
           ),
@@ -947,7 +947,7 @@ class InventoryScreenState extends State<InventoryScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_l10n(context).confirmDeleteTitle),
-        content: Text('هل أنت متأكد من حذف "${item['item_name']}"؟'),
+        content: Text(_l10n(context).confirmDeleteItemNamed('${item['item_name']}')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),

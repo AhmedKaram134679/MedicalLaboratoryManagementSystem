@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../services/user_service.dart';
 import '../../services/app_log.dart';
+
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -19,7 +23,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (cleanUsername.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('يرجى إدخال اسم المستخدم')));
+      ).showSnackBar(SnackBar(content: Text(_l10n(context).pleaseEnterUsername)));
       return;
     }
 
@@ -28,7 +32,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         DateTime.now().difference(_lastLocalSubmitTime!).inSeconds < 15) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('يرجى الانتظار بضع ثوانٍ قبل محاولة إرسال طلب جديد.'),
+          content: Text(_l10n(context).waitBeforeNewRequest),
           backgroundColor: Theme.of(context).colorScheme.tertiary,
         ),
       );
@@ -45,9 +49,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('تم استلام الطلب'),
-          content: const Text(
-            'إذا كان الحساب مسجلاً في النظام، فقد تم إرسال طلب استعادة كلمة المرور إلى إدارة المختبر للمراجعة والاعتماد.',
+          title: Text(_l10n(context).requestReceivedTitle),
+          content: Text(
+            _l10n(context).recoveryRequestSubmittedBody,
           ),
           actions: [
             TextButton(
@@ -55,7 +59,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 Navigator.pop(context); // Close dialog
                 Navigator.pop(context); // Back to login
               },
-              child: const Text('موافق'),
+              child: Text(_l10n(context).okAction),
             ),
           ],
         ),
@@ -72,14 +76,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 color: Theme.of(context).colorScheme.tertiary,
               ),
               const SizedBox(width: 8),
-              Text(e.hasPendingRequest ? 'طلب استعادة معلق' : 'تجاوز حد الطلبات'),
+              Text(e.hasPendingRequest ? _l10n(context).pendingRecoveryRequestTitle : _l10n(context).requestLimitExceededTitle),
             ],
           ),
           content: Text(e.message),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('حسناً'),
+              child: Text(_l10n(context).gotItAction),
             ),
           ],
         ),
@@ -89,7 +93,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       AppLog.error('ForgotPasswordScreen Error: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('تعذر إرسال الطلب في الوقت الحالي. يرجى المحاولة لاحقاً.'),
+          content: Text(_l10n(context).unableToSendRequestNow),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -101,7 +105,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('استعادة كلمة المرور')),
+      appBar: AppBar(title: Text(_l10n(context).passwordRecoveryTitle)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
@@ -113,24 +117,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               children: [
                 Icon(Icons.lock_reset, size: 80, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(height: 24),
-                const Text(
-                  'طلب استعادة كلمة المرور',
+                Text(
+                  _l10n(context).requestPasswordRecoveryHeading,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور إلى مسؤول النظام.',
+                  _l10n(context).enterUsernameForRecoveryHint,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color ?? Theme.of(context).hintColor),
                 ),
                 const SizedBox(height: 32),
                 TextField(
                   controller: _usernameController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم المستخدم',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: _l10n(context).username,
+                    prefixIcon: const Icon(Icons.person_outline),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -143,12 +147,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                   child: _isLoading
                       ? CircularProgressIndicator(color: Theme.of(context).colorScheme.onPrimary)
-                      : const Text('إرسال الطلب'),
+                      : Text(_l10n(context).sendRequestAction),
                 ),
                 const SizedBox(height: 16),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('العودة لتسجيل الدخول'),
+                  child: Text(_l10n(context).backToLoginAction),
                 ),
               ],
             ),

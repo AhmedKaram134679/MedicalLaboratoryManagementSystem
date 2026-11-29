@@ -149,8 +149,7 @@ class UserManagementService {
   }) async {
     await UserAuthService.awaitSessionReady();
 
-    // ignore: invalid_use_of_visible_for_testing_member
-    if (UserAuthService.activeSessionUserId == null && !UserAuthService.allowCallerIdFallbackForTesting) {
+    if (UserAuthService.activeSessionUserId == null && !UserAuthService.isCallerIdFallbackAllowed) {
       throw const SecurityException(
         'Authenticated user session is required to update user data.',
         code: ServiceErrorCode.authenticatedUserRequired,

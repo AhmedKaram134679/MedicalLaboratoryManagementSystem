@@ -193,10 +193,9 @@ class _SettingsScreenState extends State<SettingsScreen>
       _tabController = TabController(length: tabs.length, initialIndex: oldIndex, vsync: this);
     }
 
-    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.systemSettings ?? 'إعدادات النظام'),
+        title: Text(_l10n(context).systemSettings),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
@@ -253,7 +252,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     final test = tests[index];
                     return ListTile(
                       title: Text(test.name),
-                      subtitle: Text('السعر: ${test.price}'),
+                      subtitle: Text(_l10n(context).priceWithValue('${test.price}')),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -456,7 +455,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ],
                       ),
                       subtitle: Text(
-                        'اسم المستخدم: ${user.username} - النوع: ${user.role}',
+                        _l10n(context).userRowSubtitle(user.username, user.role),
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -533,7 +532,6 @@ class _SettingsScreenState extends State<SettingsScreen>
 
           return StatefulBuilder(
             builder: (context, setInternalState) {
-              final l10n = AppLocalizations.of(context);
               return SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,7 +611,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                     const Divider(height: 48),
                     Text(
-                      l10n?.reportCustomization ?? 'تخصيص التقرير',
+                      _l10n(context).reportCustomization,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -630,7 +628,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       },
                     ),
                     SwitchListTile(
-                      title: Text(l10n?.preprintedLetterhead ?? 'استخدام ورق ترويسة مطبوع مسبقاً'),
+                      title: Text(_l10n(context).preprintedLetterhead),
                       subtitle: Text(
                         _l10n(context).preprintedLetterheadSubtitle,
                       ),
@@ -642,22 +640,22 @@ class _SettingsScreenState extends State<SettingsScreen>
                     if (includeInfo && !usePreprintedLetterhead) ...[
                       const SizedBox(height: 16),
                       _buildPosDropdown(
-                        'موقع اسم المعمل',
+                        _l10n(context).labNamePositionLabel,
                         posName,
                         (v) => setInternalState(() => posName = v!),
                       ),
                       _buildPosDropdown(
-                        'موقع الشعار',
+                        _l10n(context).logoPositionLabel,
                         posLogo,
                         (v) => setInternalState(() => posLogo = v!),
                       ),
                       _buildPosDropdown(
-                        'موقع الهاتف',
+                        _l10n(context).phonePositionLabel,
                         posPhone,
                         (v) => setInternalState(() => posPhone = v!),
                       ),
                       _buildPosDropdown(
-                        'موقع العنوان',
+                        _l10n(context).addressPositionLabel,
                         posAddress,
                         (v) => setInternalState(() => posAddress = v!),
                       ),
@@ -678,7 +676,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         );
 
                         await AuditService().logAction(
-                          action: 'تعديل بيانات المعمل وتخصيص التقرير',
+                          action: 'Updated lab profile and report customization',
                           dataType: 'Settings',
                           userName: _currentUsername,
                         );
@@ -710,7 +708,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     setState(() => _isExportingAudit = true);
     try {
       final String? outputPath = await FilePicker.platform.saveFile(
-        dialogTitle: 'تصدير سجل العمليات والتدقيق (CSV)',
+        dialogTitle: _l10n(context).exportAuditCsvTitle,
         fileName: 'audit_logs_${DateTime.now().toIso8601String().replaceAll(':', '-')}.csv',
         type: FileType.custom,
         allowedExtensions: ['csv'],
@@ -728,7 +726,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('تم تصدير سجل التدقيق بنجاح إلى: $outputPath'),
+            content: Text(_l10n(context).auditExportSuccess(outputPath)),
             backgroundColor: Theme.of(context).colorScheme.secondary,
           ),
         );
@@ -737,7 +735,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('فشل تصدير سجل التدقيق: $e'),
+          content: Text(_l10n(context).auditExportError(e.toString())),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -842,8 +840,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                 children: [
                   Text(
                     _auditSearchQuery.trim().isEmpty
-                        ? 'إجمالي السجلات: $_auditTotalCount (عرض $startRecord - $endRecord)'
-                        : 'نتائج البحث: $_auditTotalCount سجل (عرض $startRecord - $endRecord)',
+                        ? _l10n(context).totalLogsRangeLabel(_auditTotalCount, startRecord, endRecord)
+                        : _l10n(context).searchLogsRangeLabel(_auditTotalCount, startRecord, endRecord),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
@@ -904,8 +902,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                       const SizedBox(height: 8),
                       Text(
                         _auditSearchQuery.trim().isNotEmpty
-                            ? 'لا توجد سجلات مطابقة للبحث "${_auditSearchQuery.trim()}"'
-                            : 'لا توجد سجلات تدقيق حالياً',
+                            ? _l10n(context).noAuditLogsMatchingQuery(_auditSearchQuery.trim())
+                            : _l10n(context).noAuditLogsCurrently,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                         ),
@@ -989,7 +987,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'صفحة ${_auditCurrentPage + 1} من $displayTotalPages',
+                    _l10n(context).pageOfTotal(_auditCurrentPage + 1, displayTotalPages),
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   const SizedBox(width: 8),
@@ -1070,7 +1068,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(test == null ? 'إضافة تحليل جديد' : 'تعديل تحليل'),
+          title: Text(test == null ? _l10n(context).addNewTestTitle : _l10n(context).editTestTitle),
           content: SizedBox(
             width: 500,
             child: SingleChildScrollView(
@@ -1085,7 +1083,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       decoration: InputDecoration(labelText: _l10n(context).testNameLabel),
                       validator: (value) {
                         if (value == null || ArabicUtils.stripDirectionalMarks(value.trim()).isEmpty) {
-                          return 'اسم التحليل مطلوب ولا يمكن أن يكون فارغاً';
+                          return _l10n(context).testNameRequiredError;
                         }
                         return null;
                       },
@@ -1125,7 +1123,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ...consumption.map((item) {
                       return ListTile(
                         title: Text(item['item_name'] ?? 'Unknown'),
-                        subtitle: Text('الوحدة: ${item['unit'] ?? ''}'),
+                        subtitle: Text(_l10n(context).unitWithValue('${item['unit'] ?? ''}')),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1144,11 +1142,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                                 },
                                 validator: (val) {
                                   if (val == null || val.trim().isEmpty) {
-                                    return 'مطلوب';
+                                    return _l10n(context).requiredError;
                                   }
                                   final parsed = double.tryParse(val.trim());
                                   if (parsed == null || parsed.isNaN || parsed.isInfinite) {
-                                    return 'غير صالح';
+                                    return _l10n(context).invalidValueError;
                                   }
                                   if (parsed <= 0) {
                                     return '> 0';
@@ -1240,7 +1238,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       templateType: selectedTemplateType,
                     );
                     await AuditService().logAction(
-                      action: 'إضافة تحليل: $name ($selectedTemplateType)',
+                      action: 'Added test: $name ($selectedTemplateType)',
                       dataType: 'Tests',
                       userName: _currentUsername,
                     );
@@ -1253,7 +1251,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       templateType: selectedTemplateType,
                     );
                     await AuditService().logAction(
-                      action: 'تعديل تحليل: ${test.name} -> $name ($selectedTemplateType)',
+                      action: 'Updated test: ${test.name} -> $name ($selectedTemplateType)',
                       dataType: 'Tests',
                       userName: _currentUsername,
                     );
@@ -1301,7 +1299,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () async {
                 await TestService().disableTest(test.id!);
                 await AuditService().logAction(
-                  action: 'تعطيل تحليل: ${test.name}',
+                  action: 'Disabled test: ${test.name}',
                   dataType: 'Tests',
                   userName: _currentUsername,
                 );
@@ -1325,7 +1323,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(_l10n(context).confirmDeleteTitle),
-          content: Text('هل أنت متأكد من حذف التحليل "${test.name}"؟'),
+          content: Text(_l10n(context).confirmDeleteTestNamed(test.name)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -1335,7 +1333,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () async {
                 await TestService().deleteTest(test.id!);
                 await AuditService().logAction(
-                  action: 'حذف تحليل: ${test.name}',
+                  action: 'Deleted test: ${test.name}',
                   dataType: 'Tests',
                   userName: _currentUsername,
                 );
@@ -1369,7 +1367,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               Icon(Icons.list_alt, color: Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('عناصر فحص: ${test.name} (Test Fields)'),
+                child: Text(_l10n(context).testFieldsTitle(test.name)),
               ),
             ],
           ),
@@ -1408,7 +1406,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   child: fields.isEmpty
                       ? Center(
                           child: Text(
-                            'لا توجد عناصر مخصصة بعد لهذا التحليل.\nالتحاليل القياسية (Stool, Urine, Vitamin D) تستخدم قوالب مدمجة، أو يمكنك إضافة عناصر إضافية هنا.',
+                            _l10n(context).noCustomTestFieldsHint,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
@@ -1423,7 +1421,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                             return ListTile(
                               title: Text(item['field_name'] ?? ''),
                               subtitle: Text(
-                                'الوحدة: ${item['unit'] ?? '-'} | المعدل الطبيعي: ${item['default_range'] ?? '-'}',
+                                _l10n(context).unitAndRangeSubtitle('${item['unit'] ?? '-'}', '${item['default_range'] ?? '-'}'),
                               ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -1454,7 +1452,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                           builder: (ctx) => AlertDialog(
                                             title: Text(_l10n(context).warningTestFieldInUse),
                                             content: Text(
-                                              'لا يمكن حذف العنصر "${item['field_name']}" لأنه مرتبط بنتائج فحوصات سابقة للمرضى.',
+                                              _l10n(context).cannotDeleteLinkedTestField('${item['field_name']}'),
                                             ),
                                             actions: [
                                               TextButton(
@@ -1471,7 +1469,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         context: context,
                                         builder: (ctx) => AlertDialog(
                                           title: Text(_l10n(context).confirmDeleteTestField),
-                                          content: Text('هل أنت متأكد من حذف العنصر "${item['field_name']}" من هذا التحليل؟'),
+                                          content: Text(_l10n(context).confirmDeleteTestFieldNamed('${item['field_name']}')),
                                           actions: [
                                             TextButton(
                                               onPressed: () => Navigator.pop(ctx, false),
@@ -1489,7 +1487,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         try {
                                           await testService.deleteTestField(item['id'] as int);
                                           await AuditService().logAction(
-                                            action: 'حذف عنصر تحليل: ${item['field_name']} من التحليل ${test.name}',
+                                            action: 'Deleted test field: ${item['field_name']} from ${test.name}',
                                             dataType: 'Tests',
                                             userName: _currentUsername,
                                           );
@@ -1500,7 +1498,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         } catch (e) {
                                           if (context.mounted) {
                                             ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('تعذر حذف العنصر: $e')),
+                                              SnackBar(content: Text(_l10n(context).deleteFieldError(e.toString()))),
                                             );
                                           }
                                         }
@@ -1539,7 +1537,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     showDialog(
       context: context,
       builder: (subCtx) => AlertDialog(
-        title: Text(field == null ? 'إضافة عنصر للتحليل' : 'تعديل عنصر التحليل'),
+        title: Text(field == null ? _l10n(context).addTestFieldTitle : _l10n(context).editTestFieldTitle),
         content: SizedBox(
           width: 400,
           child: Column(
@@ -1614,7 +1612,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(doctor == null ? 'إضافة طبيب جديد' : 'تعديل اسم الطبيب'),
+        title: Text(doctor == null ? _l10n(context).addNewDoctorTitle : _l10n(context).editDoctorNameTitle),
         content: TextField(
           controller: nameController,
           decoration: InputDecoration(labelText: _l10n(context).doctorName),
@@ -1633,14 +1631,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                 if (doctor == null) {
                   await DoctorService().addDoctor(name);
                   await AuditService().logAction(
-                    action: 'إضافة طبيب: $name',
+                    action: 'Added doctor: $name',
                     dataType: 'Doctors',
                     userName: _currentUsername,
                   );
                 } else {
                   await DoctorService().updateDoctor(doctor.id!, name);
                   await AuditService().logAction(
-                    action: 'تعديل طبيب: ${doctor.name} -> $name',
+                    action: 'Updated doctor: ${doctor.name} -> $name',
                     dataType: 'Doctors',
                     userName: _currentUsername,
                   );
@@ -1677,7 +1675,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(_l10n(context).confirmDeleteTitle),
-          content: Text('هل أنت متأكد من حذف الطبيب "${doctor.name}"؟'),
+          content: Text(_l10n(context).confirmDeleteDoctorNamed(doctor.name)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -1687,7 +1685,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () async {
                 await DoctorService().deleteDoctor(doctor.id!);
                 await AuditService().logAction(
-                  action: 'حذف طبيب: ${doctor.name}',
+                  action: 'Deleted doctor: ${doctor.name}',
                   dataType: 'Doctors',
                   userName: _currentUsername,
                 );
@@ -1718,7 +1716,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         String persistedPath = await SettingsScreen.copyImageToAppStorage(sourcePath);
         await SettingsService().saveSetting(settingKey, persistedPath);
         await AuditService().logAction(
-          action: 'تغيير صورة $settingKey',
+          action: 'Updated image setting: $settingKey',
           dataType: 'Settings',
           userName: _currentUsername,
         );
@@ -1728,7 +1726,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حفظ صورة الشعار: $e')),
+          SnackBar(content: Text(_l10n(context).saveLogoError(e.toString()))),
         );
       }
     }
@@ -1797,7 +1795,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContextInternal, setDialogState) {
           return AlertDialog(
-            title: Text(user == null ? 'إضافة مستخدم جديد' : 'تعديل مستخدم: ${user.username}'),
+            title: Text(user == null ? _l10n(context).addNewUserTitle : _l10n(context).editUserTitle(user.username)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1814,8 +1812,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                       controller: passwordController,
                       decoration: InputDecoration(
                         labelText: user == null
-                            ? 'كلمة المرور'
-                            : 'كلمة المرور الجديدة (اختياري)',
+                            ? _l10n(context).password
+                            : _l10n(context).newPasswordOptionalLabel,
                       ),
                       obscureText: true,
                     ),
@@ -1871,7 +1869,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('تم إلغاء قفل حساب "${user.username}" بنجاح'),
+                            content: Text(_l10n(context).accountUnlockedSuccess(user.username)),
                             backgroundColor: Theme.of(context).colorScheme.secondary,
                           ),
                         );
@@ -1946,7 +1944,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     _refreshFutures();
                     setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(user == null ? 'تمت إضافة المستخدم بنجاح' : 'تم تعديل المستخدم بنجاح')),
+                      SnackBar(content: Text(user == null ? _l10n(context).userAddedSuccess : _l10n(context).userUpdatedSuccess)),
                     );
                   } catch (e) {
                     if (!mounted) return;
@@ -1979,7 +1977,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           ],
         ),
         content: Text(
-          'هل أنت متأكد من إلغاء القفل الأمني لحساب المستخدم "${user.username}" وإعادة تمكينه من تسجيل الدخول فوراً؟',
+          _l10n(context).confirmUnlockUserPrompt(user.username),
         ),
         actions: [
           TextButton(
@@ -2008,7 +2006,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('تم إلغاء قفل حساب "${user.username}" بنجاح'),
+                  content: Text(_l10n(context).accountUnlockedSuccess(user.username)),
                   backgroundColor: Theme.of(context).colorScheme.secondary,
                 ),
               );
@@ -2028,7 +2026,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_l10n(context).confirmDeleteTitle),
-        content: Text('هل أنت متأكد من حذف المستخدم "${user.username}"؟'),
+        content: Text(_l10n(context).confirmDeleteUserNamed(user.username)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),

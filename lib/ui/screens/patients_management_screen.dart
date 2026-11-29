@@ -76,7 +76,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
         builder: (context) => AlertDialog(
           title: Text(_l10n(context).confirmPermanentDelete),
           content: Text(
-            'المريض "$name" لديه نتائج مسجلة.\n\nتأكيد الحذف سيقوم بحذف المريض وجميع النتائج المتعلقة به نهائياً.\n\nهل أنت متأكد؟',
+            _l10n(context).confirmDeletePatientWithResults(name),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           actions: [
@@ -108,7 +108,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('تم حذف المريض "$name" بنجاح')));
+    ).showSnackBar(SnackBar(content: Text(_l10n(context).patientDeletedSuccess(name))));
     _loadPatients();
   }
 
@@ -119,10 +119,9 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.patients ?? 'إدارة المرضى'),
+        title: Text(_l10n(context).patients),
         actions: [
           IconButton(onPressed: _loadPatients, icon: const Icon(Icons.refresh)),
         ],
@@ -203,10 +202,10 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
                         DataCell(
                           Text(
                             (p['gender'].toString().toLowerCase() == 'male')
-                                ? 'ذكر'
+                                ? _l10n(context).male
                                 : (p['gender'].toString().toLowerCase() ==
                                       'female')
-                                ? 'أنثى'
+                                ? _l10n(context).female
                                 : p['gender'],
                           ),
                         ),
@@ -281,7 +280,7 @@ class PatientsManagementScreenState extends State<PatientsManagementScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('الصفحة ${_currentPage + 1} (العدد: ${_patients.length})'),
+                Text(_l10n(context).pageWithCount(_currentPage + 1, _patients.length)),
                 Row(
                   children: [
                     ElevatedButton(

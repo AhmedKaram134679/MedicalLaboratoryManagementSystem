@@ -72,8 +72,8 @@ class PatientService {
              d.name as doctor_name,
              (SELECT COUNT(*) FROM patient_tests WHERE patient_id = p.id) as test_count,
              (SELECT CASE 
-                WHEN COUNT(*) = SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) THEN 'مكتمل'
-                ELSE 'غير مكتمل'
+                WHEN COUNT(*) = SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) THEN 'complete'
+                ELSE 'incomplete'
               END FROM patient_tests WHERE patient_id = p.id) as overall_status
       FROM patients p
       LEFT JOIN doctors d ON p.doctor_id = d.id
@@ -96,8 +96,8 @@ class PatientService {
              d.name as doctor_name,
              (SELECT COUNT(*) FROM patient_tests WHERE patient_id = p.id) as test_count,
              (SELECT CASE 
-                WHEN COUNT(*) = SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) THEN 'مكتمل'
-                ELSE 'غير مكتمل'
+                WHEN COUNT(*) = SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) THEN 'complete'
+                ELSE 'incomplete'
               END FROM patient_tests WHERE patient_id = p.id) as overall_status
       FROM patients p
       LEFT JOIN doctors d ON p.doctor_id = d.id
@@ -307,8 +307,7 @@ class PatientService {
       );
     }
 
-    // ignore: invalid_use_of_visible_for_testing_member
-    final allowFallback = UserService.allowCallerIdFallbackForTesting;
+    final allowFallback = UserService.isCallerIdFallbackAllowed;
     if (requireExists && sessionUserId == null && !allowFallback) {
       throw const SecurityException(
         'Active authenticated session is required for this operation.',

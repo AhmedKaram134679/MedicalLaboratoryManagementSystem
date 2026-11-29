@@ -21,7 +21,7 @@ class ReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final l10n = AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
     return Card(
       elevation: 2, // Slight elevation for depth
       margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
@@ -101,7 +101,7 @@ class ReportCard extends StatelessWidget {
                     _buildMetaInfo(
                       context,
                       Icons.list_alt,
-                      l10n != null ? l10n.items(report.itemCount) : '${report.itemCount} عنصر',
+                      l10n.items(report.itemCount),
                     ),
                 ],
               ),
@@ -116,21 +116,21 @@ class ReportCard extends StatelessWidget {
                       IconButton(
                         icon: const Icon(Icons.print_outlined, size: 20),
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        tooltip: l10n?.print ?? 'طباعة',
+                        tooltip: l10n.print,
                         onPressed: onPrint,
                       ),
                     if (onEdit != null && report.status == ReportStatus.draft)
                       IconButton(
                         icon: const Icon(Icons.edit_outlined, size: 20),
                         color: Theme.of(context).colorScheme.primary,
-                        tooltip: l10n?.edit ?? 'تعديل',
+                        tooltip: l10n.edit,
                         onPressed: onEdit,
                       ),
                     if (onDelete != null && report.status == ReportStatus.draft)
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 20),
                         color: Theme.of(context).colorScheme.error,
-                        tooltip: l10n?.delete ?? 'حذف',
+                        tooltip: l10n.delete,
                         onPressed: onDelete,
                       ),
                   ],
@@ -144,25 +144,26 @@ class ReportCard extends StatelessWidget {
   }
 
   Widget _buildStatusBadge(BuildContext context, ReportStatus status, [AppLocalizations? l10n]) {
+    final effectiveL10n = l10n ?? AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
     final colorScheme = Theme.of(context).colorScheme;
     Color color;
     String text;
     switch (status) {
       case ReportStatus.draft:
         color = colorScheme.tertiary;
-        text = l10n?.draft ?? 'مسودة';
+        text = effectiveL10n.draft;
         break;
       case ReportStatus.ready:
         color = colorScheme.primary;
-        text = l10n?.ready ?? 'جاهز';
+        text = effectiveL10n.ready;
         break;
       case ReportStatus.approved:
         color = colorScheme.secondary;
-        text = l10n?.approved ?? 'معتمد';
+        text = effectiveL10n.approved;
         break;
       case ReportStatus.rejected:
         color = colorScheme.error;
-        text = l10n?.rejected ?? 'مرفوض';
+        text = effectiveL10n.rejected;
         break;
     }
 

@@ -2568,5 +2568,162 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('Test 171: Path 3 Item 9 - Report template TextFormField ValueKeys refresh field values when switching patients', (WidgetTester tester) async {
+      final patientA = PatientModel(
+        id: 1,
+        dailyId: 10,
+        name: 'Patient Alpha',
+        gender: 'Male',
+        age: 30,
+        createdAt: DateTime(2026, 11, 29),
+      );
+      final patientB = PatientModel(
+        id: 2,
+        dailyId: 11,
+        name: 'Patient Beta',
+        gender: 'Female',
+        age: 28,
+        createdAt: DateTime(2026, 11, 29),
+      );
+
+      String fieldText(String key) {
+        final fieldFinder = find.byKey(ValueKey(key));
+        expect(fieldFinder, findsOneWidget);
+        final editable = tester.widget<EditableText>(
+          find.descendant(of: fieldFinder, matching: find.byType(EditableText)),
+        );
+        return editable.controller.text;
+      }
+
+      // 1. StoolTemplate: switch from patientTestId 101 -> 202
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Builder(
+                builder: (ctx) => StoolTemplate(
+                  patient: patientA,
+                  patientTestId: 101,
+                  isEditable: true,
+                  labSettings: const {},
+                  results: const [{'field_name': 'Color', 'result_value': 'Dark Brown'}],
+                  resultsBuffer: const {'101_Color': 'Dark Brown'},
+                ).buildUI(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fieldText('101_Color'), equals('Dark Brown'));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Builder(
+                builder: (ctx) => StoolTemplate(
+                  patient: patientB,
+                  patientTestId: 202,
+                  isEditable: true,
+                  labSettings: const {},
+                  results: const [{'field_name': 'Color', 'result_value': 'Yellow'}],
+                  resultsBuffer: const {'202_Color': 'Yellow'},
+                ).buildUI(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fieldText('202_Color'), equals('Yellow'));
+
+      // 2. UrinalysisTemplate: switch from patientTestId 301 -> 402
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Builder(
+                builder: (ctx) => UrinalysisTemplate(
+                  patient: patientA,
+                  patientTestId: 301,
+                  isEditable: true,
+                  labSettings: const {},
+                  results: const [{'field_name': 'Color', 'result_value': 'Amber'}],
+                  resultsBuffer: const {'301_Color': 'Amber'},
+                ).buildUI(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fieldText('301_Color'), equals('Amber'));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Builder(
+                builder: (ctx) => UrinalysisTemplate(
+                  patient: patientB,
+                  patientTestId: 402,
+                  isEditable: true,
+                  labSettings: const {},
+                  results: const [{'field_name': 'Color', 'result_value': 'Pale'}],
+                  resultsBuffer: const {'402_Color': 'Pale'},
+                ).buildUI(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fieldText('402_Color'), equals('Pale'));
+
+      // 3. VitaminDTemplate: switch from patientTestId 501 -> 602
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Builder(
+                builder: (ctx) => VitaminDTemplate(
+                  patient: patientA,
+                  patientTestId: 501,
+                  isEditable: true,
+                  labSettings: const {},
+                  results: const [{'field_name': 'Vitamin D (25-OH)', 'result_value': '18.5'}],
+                  resultsBuffer: const {'501_Vitamin D (25-OH)': '18.5'},
+                ).buildUI(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fieldText('501_Vitamin D (25-OH)'), equals('18.5'));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Builder(
+                builder: (ctx) => VitaminDTemplate(
+                  patient: patientB,
+                  patientTestId: 602,
+                  isEditable: true,
+                  labSettings: const {},
+                  results: const [{'field_name': 'Vitamin D (25-OH)', 'result_value': '42.0'}],
+                  resultsBuffer: const {'602_Vitamin D (25-OH)': '42.0'},
+                ).buildUI(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fieldText('602_Vitamin D (25-OH)'), equals('42.0'));
+    });
+
   });
 }

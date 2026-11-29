@@ -116,6 +116,7 @@ class AuditActionCode {
   static const String dbMigrationCancelled = 'db.migration_cancelled';
   static const String dbMigrationCompleted = 'db.migration_completed';
   static const String dbMigrationWarning = 'db.migration_warning';
+  static const String dbMigrationDecision = 'db.migration_decision';
   static const String dbDoctorsMerged = 'db.doctors_merged';
 }
 
@@ -294,6 +295,10 @@ class ServiceLocalization {
         return ar
             ? 'تحذير ترقية قاعدة البيانات: ${p('details')}'
             : 'Database migration warning: ${p('details')}';
+      case AuditActionCode.dbMigrationDecision:
+        return ar
+            ? 'قرار المستخدم حول ترقية قاعدة البيانات (v${p('oldVersion')} -> v${p('newVersion')}): ${p('decision')}'
+            : 'User database migration decision (v${p('oldVersion')} -> v${p('newVersion')}): ${p('decision')}';
       case AuditActionCode.dbDoctorsMerged:
         return ar
             ? 'دمج الأطباء المكررين تلقائياً: ${p('doctors')}'

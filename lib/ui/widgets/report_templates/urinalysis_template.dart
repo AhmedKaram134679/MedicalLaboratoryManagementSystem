@@ -398,6 +398,7 @@ class UrinalysisTemplate implements ReportTemplate {
           padding: const EdgeInsets.all(4),
           child: isEditable
               ? TextFormField(
+                  key: ValueKey('${patientTestId}_$fieldName'),
                   initialValue: value,
                   style: style,
                   textAlign: TextAlign.center,

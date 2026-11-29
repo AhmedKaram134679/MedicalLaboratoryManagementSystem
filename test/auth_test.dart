@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:lab_managment_system/services/user_service.dart';
 import 'package:lab_managment_system/services/database_service.dart';
+import 'package:lab_managment_system/services/settings_service.dart';
 import 'package:lab_managment_system/services/patient_service.dart';
 import 'package:lab_managment_system/models/report_model.dart';
 import 'package:lab_managment_system/services/report_service.dart';
@@ -1964,7 +1965,7 @@ void main() {
       // 5. Verify audit log was recorded with active admin attribution and contains rejection reason
       final auditLogs = await auditService.getAllLogs(limit: 10);
       final rejectionAudit = auditLogs.firstWhere(
-        (l) => l.action.contains('رفض الطلب الإداري #$req1Id') && l.action.contains(rejectionReason1),
+        (l) => l.action.contains('Rejected admin request #$req1Id') && l.action.contains(rejectionReason1),
       );
       expect(rejectionAudit.userName, equals('ChiefAdmin'));
       expect(rejectionAudit.dataType, equals('AdminRequests'));
@@ -1990,7 +1991,7 @@ void main() {
 
       final secondAuditLogs = await auditService.getAllLogs(limit: 5);
       final secondAudit = secondAuditLogs.firstWhere(
-        (l) => l.action.contains('رفض الطلب الإداري #$req2Id'),
+        (l) => l.action.contains('Rejected admin request #$req2Id'),
       );
       expect(secondAudit.userName, equals('SupervisorJane'));
       expect(secondAudit.action, contains(rejectionReason2));
@@ -3087,6 +3088,68 @@ void main() {
       expect(parsedAfter.iterations, equals(600000));
       expect(parsedAfter.salt, isNot(equals(oldSalt)));
       expect(await PasswordHasher.verifyPasswordDirectly('LegacyUpgrade#2026', upgradedHash), isTrue);
+    });
+
+    test('Test 169: Path 1 Item 1 - PBKDF2 calibration persists with app version in app_settings, reuses saved value on startup, and re-calibrates on version change', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+      addTearDown(() {
+        PasswordHasher.hashIterations = PasswordHasher.defaultIterations;
+      });
+
+      final settings = SettingsService();
+
+      // 1. Initial startup with no persisted calibration runs calibration and persists result + version
+      final firstRun = await PasswordHasher.initializeCalibratedIterations(
+        settingsService: settings,
+        appVersion: '1.0.0+1',
+        simulatedDurationsForTesting: const [
+          Duration(milliseconds: 1400),
+          Duration(milliseconds: 1550),
+          Duration(milliseconds: 1650),
+          Duration(milliseconds: 1700),
+          Duration(milliseconds: 1800),
+        ],
+      );
+      expect(firstRun, equals(210000));
+      expect(PasswordHasher.hashIterations, equals(210000));
+      expect(await settings.getPbkdf2Iterations(), equals(210000));
+      expect(await settings.getPbkdf2CalibratedAppVersion(), equals('1.0.0+1'));
+
+      // 2. Subsequent startup with the SAME app version applies persisted 210,000 WITHOUT re-running calibration
+      PasswordHasher.hashIterations = PasswordHasher.defaultIterations; // Simulate fresh process default
+      final secondRun = await PasswordHasher.initializeCalibratedIterations(
+        settingsService: settings,
+        appVersion: '1.0.0+1',
+        // Fast durations that would yield 600,000 if calibration mistakenly re-ran
+        simulatedDurationsForTesting: const [
+          Duration(milliseconds: 200),
+          Duration(milliseconds: 250),
+          Duration(milliseconds: 300),
+          Duration(milliseconds: 350),
+          Duration(milliseconds: 400),
+        ],
+      );
+      expect(secondRun, equals(210000));
+      expect(PasswordHasher.hashIterations, equals(210000));
+      expect(await settings.getPbkdf2CalibratedAppVersion(), equals('1.0.0+1'));
+
+      // 3. Startup after app version change re-runs calibration and updates persisted values
+      final upgradedRun = await PasswordHasher.initializeCalibratedIterations(
+        settingsService: settings,
+        appVersion: '1.0.1+2',
+        simulatedDurationsForTesting: const [
+          Duration(milliseconds: 700),
+          Duration(milliseconds: 800),
+          Duration(milliseconds: 900),
+          Duration(milliseconds: 1000),
+          Duration(milliseconds: 1100),
+        ],
+      );
+      expect(upgradedRun, equals(600000));
+      expect(PasswordHasher.hashIterations, equals(600000));
+      expect(await settings.getPbkdf2Iterations(), equals(600000));
+      expect(await settings.getPbkdf2CalibratedAppVersion(), equals('1.0.1+2'));
     });
   });
 }

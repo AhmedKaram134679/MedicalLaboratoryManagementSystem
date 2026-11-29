@@ -175,7 +175,7 @@ class _MainLayoutState extends State<MainLayout> {
                                         size: 32,
                                         color: Theme.of(context).colorScheme.primary,
                                       ),
-                                      tooltip: isNarrow ? 'MLMS' : (isArabic ? 'توسيع القائمة' : 'Expand Sidebar'),
+                                      tooltip: isNarrow ? 'MLMS' : _l10n(context).expandSidebarTooltip,
                                       onPressed: isNarrow
                                           ? null
                                           : () {
@@ -212,7 +212,7 @@ class _MainLayoutState extends State<MainLayout> {
                                             isArabic ? Icons.chevron_right : Icons.chevron_left,
                                             size: 20,
                                           ),
-                                          tooltip: isArabic ? 'طي القائمة' : 'Collapse Sidebar',
+                                          tooltip: _l10n(context).collapseSidebarTooltip,
                                           onPressed: () {
                                             setState(() {
                                               _isSidebarCollapsed = !_isSidebarCollapsed;
@@ -229,56 +229,56 @@ class _MainLayoutState extends State<MainLayout> {
                           children: [
                             _buildNavItem(
                               0,
-                              loc?.dashboard ?? (isArabic ? 'لوحة التحكم' : 'Dashboard'),
+                              _l10n(context).dashboard,
                               Icons.dashboard_outlined,
                               Icons.dashboard,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               1,
-                              loc?.patients ?? (isArabic ? 'إدارة المرضى' : 'Patients'),
+                              _l10n(context).patients,
                               Icons.people_alt_outlined,
                               Icons.people_alt,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               2,
-                              loc?.registration ?? (isArabic ? 'تسجيل مريض' : 'Register Patient'),
+                              _l10n(context).registration,
                               Icons.person_add_outlined,
                               Icons.person_add,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               3,
-                              loc?.resultsEntry ?? (isArabic ? 'إدخال النتائج' : 'Results Entry'),
+                              _l10n(context).resultsEntry,
                               Icons.assignment_outlined,
                               Icons.assignment,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               4,
-                              loc?.inventory ?? (isArabic ? 'المخزون' : 'Inventory'),
+                              _l10n(context).inventory,
                               Icons.inventory_2_outlined,
                               Icons.inventory_2,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               5,
-                              isArabic ? 'التقارير' : 'Reports',
+                              _l10n(context).reportsNav,
                               Icons.bar_chart_outlined,
                               Icons.bar_chart,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               6,
-                              isArabic ? 'النسخ الاحتياطي' : 'Backups',
+                              _l10n(context).backupsNav,
                               Icons.backup_outlined,
                               Icons.backup,
                               effectiveCollapsed,
                             ),
                             _buildNavItem(
                               7,
-                              loc?.settings ?? (isArabic ? 'الإعدادات' : 'Settings'),
+                              _l10n(context).settings,
                               Icons.settings_outlined,
                               Icons.settings,
                               effectiveCollapsed,
@@ -286,7 +286,7 @@ class _MainLayoutState extends State<MainLayout> {
                             if (isAdmin)
                               _buildNavItem(
                                 8,
-                                isArabic ? 'طلبات الإدارة' : 'Admin Requests',
+                                _l10n(context).adminRequestsNav,
                                 Icons.admin_panel_settings_outlined,
                                 Icons.admin_panel_settings,
                                 effectiveCollapsed,
@@ -311,11 +311,11 @@ class _MainLayoutState extends State<MainLayout> {
                             ? Icons.light_mode
                             : Icons.dark_mode,
                         title: Provider.of<AppProvider>(context).themeMode == ThemeMode.dark
-                            ? (isArabic ? 'الوضع الفاتح' : 'Light Mode')
-                            : (isArabic ? 'الوضع الداكن' : 'Dark Mode'),
+                            ? _l10n(context).lightModeLabel
+                            : _l10n(context).darkModeLabel,
                         tooltip: Provider.of<AppProvider>(context).themeMode == ThemeMode.dark
-                            ? (isArabic ? 'الوضع الفاتح' : 'Light Mode')
-                            : (isArabic ? 'الوضع الداكن' : 'Dark Mode'),
+                            ? _l10n(context).lightModeLabel
+                            : _l10n(context).darkModeLabel,
                         collapsed: effectiveCollapsed,
                         onTap: () {
                           Provider.of<AppProvider>(context, listen: false).toggleTheme();
@@ -324,16 +324,16 @@ class _MainLayoutState extends State<MainLayout> {
                       // Change Password
                       _buildBottomActionTile(
                         icon: Icons.lock_reset,
-                        title: isArabic ? 'تغيير كلمة المرور' : 'Change Password',
-                        tooltip: isArabic ? 'تغيير كلمة المرور' : 'Change Password',
+                        title: _l10n(context).changePasswordTitle,
+                        tooltip: _l10n(context).changePasswordTitle,
                         collapsed: effectiveCollapsed,
                         onTap: _showChangePasswordDialog,
                       ),
                       // Logout
                       _buildBottomActionTile(
                         icon: Icons.logout,
-                        title: loc?.logout ?? (isArabic ? 'تسجيل الخروج' : 'Logout'),
-                        tooltip: loc?.logout ?? (isArabic ? 'خروج' : 'Logout'),
+                        title: _l10n(context).logout,
+                        tooltip: _l10n(context).logout,
                         collapsed: effectiveCollapsed,
                         textColor: Theme.of(context).colorScheme.error,
                         iconColor: Theme.of(context).colorScheme.error,
@@ -364,12 +364,12 @@ class _MainLayoutState extends State<MainLayout> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(loc?.logout ?? (isArabic ? 'تسجيل الخروج' : 'Logout')),
-        content: Text(isArabic ? 'هل أنت متأكد من تسجيل الخروج؟' : 'Are you sure you want to log out?'),
+        title: Text(_l10n(context).logout),
+        content: Text(_l10n(context).confirmLogoutPrompt),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(loc?.cancel ?? (isArabic ? 'إلغاء' : 'Cancel')),
+            child: Text(_l10n(context).cancel),
           ),
           TextButton(
             onPressed: () {
@@ -377,7 +377,7 @@ class _MainLayoutState extends State<MainLayout> {
               Provider.of<AppProvider>(context, listen: false).logout();
             },
             child: Text(
-              loc?.logout ?? (isArabic ? 'خروج' : 'Logout'),
+              _l10n(context).logout,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
@@ -595,7 +595,7 @@ class _MainLayoutState extends State<MainLayout> {
                       ),
                       validator: (val) {
                         if (val == null || val.isEmpty) {
-                          return 'يرجى إدخال كلمة المرور الحالية';
+                          return _l10n(context).enterCurrentPasswordError;
                         }
                         return null;
                       },
@@ -615,7 +615,7 @@ class _MainLayoutState extends State<MainLayout> {
                       ),
                       validator: (val) {
                         if (val == null || val.isEmpty) {
-                          return 'يرجى إدخال كلمة المرور الجديدة';
+                          return _l10n(context).enterNewPasswordError;
                         }
                         return ClinicalUtils.validatePasswordComplexity(val);
                       },
@@ -634,7 +634,7 @@ class _MainLayoutState extends State<MainLayout> {
                       ),
                       validator: (val) {
                         if (val != newPasswordController.text) {
-                          return 'كلمات المرور غير متطابقة';
+                          return _l10n(context).passwordsDoNotMatch;
                         }
                         return null;
                       },
@@ -673,7 +673,7 @@ class _MainLayoutState extends State<MainLayout> {
                           if (!isCurrentPasswordValid) {
                             setDialogState(() {
                               isLoading = false;
-                              errorMessage = 'كلمة المرور الحالية غير صحيحة';
+                              errorMessage = _l10n(context).incorrectCurrentPasswordError;
                             });
                             return;
                           }
@@ -704,7 +704,7 @@ class _MainLayoutState extends State<MainLayout> {
                         } catch (e) {
                           setDialogState(() {
                             isLoading = false;
-                            errorMessage = 'حدث خطأ أثناء تغيير كلمة المرور: $e';
+                            errorMessage = _l10n(context).changePasswordError(e.toString());
                           });
                         }
                       },

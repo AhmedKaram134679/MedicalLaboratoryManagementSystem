@@ -10,6 +10,9 @@ import '../../services/audit_service.dart';
 import '../../utils/clinical_utils.dart';
 import 'package:intl/intl.dart';
 
+AppLocalizations _l10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
+
 class AdminRequestsScreen extends StatefulWidget {
   const AdminRequestsScreen({super.key});
 
@@ -60,7 +63,7 @@ class AdminRequestsScreen extends StatefulWidget {
   }) async {
     final cleanReason = reason.trim();
     if (cleanReason.isEmpty) {
-      throw ArgumentError('سبب رفض الطلب مطلوب ولا يمكن تركه فارغاً');
+      throw ArgumentError(lookupAppLocalizations(const Locale('ar')).rejectionReasonRequired);
     }
 
     final uService = userService ?? UserService();
@@ -78,11 +81,11 @@ class AdminRequestsScreen extends StatefulWidget {
     // 2. Explicit audit logging tracking the rejection action and reason
     final reqTypeStr = requestType ?? 'Request';
     final targetUserStr = (targetUsername != null && targetUsername.isNotEmpty)
-        ? ' للمستخدم "$targetUsername"'
+        ? ' ($targetUsername)'
         : '';
 
     await aService.logAction(
-      action: 'رفض الطلب الإداري #$requestId ($reqTypeStr$targetUserStr) - سبب الرفض: $cleanReason',
+      action: 'Rejected admin request #$requestId ($reqTypeStr$targetUserStr) - reason: $cleanReason',
       dataType: 'AdminRequests',
       userName: performedByUsername,
     );
@@ -133,7 +136,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       _loadRequests();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تم إلغاء قفل حساب "$targetUsername" بنجاح'),
+          content: Text(_l10n(context).accountUnlockedSuccess(targetUsername)),
           backgroundColor: Theme.of(context).colorScheme.secondary,
         ),
       );
@@ -202,7 +205,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'رفض الطلب: $displayType',
+                    _l10n(context).rejectRequestTitle(displayType),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -214,7 +217,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'يرجى إدخال سبب رفض الطلب للمستخدم "$targetUser" (إلزامي):',
+                    _l10n(context).enterRejectionReasonPrompt(targetUser),
                     style: const TextStyle(fontSize: 14),
                   ),
                   const SizedBox(height: 12),
@@ -222,8 +225,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     controller: reasonController,
                     maxLines: 3,
                     decoration: InputDecoration(
-                      labelText: 'سبب الرفض *',
-                      hintText: 'اكتب سبب الرفض الإداري هنا...',
+                      labelText: _l10n(context).rejectionReasonLabel,
+                      hintText: _l10n(context).rejectionReasonHint,
                       errorText: validationError,
                       border: const OutlineInputBorder(),
                     ),
@@ -239,7 +242,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogCtx),
-                child: Text(l10n?.cancel ?? 'إلغاء'),
+                child: Text(_l10n(context).cancel),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -250,7 +253,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   final reason = reasonController.text.trim();
                   if (reason.isEmpty) {
                     setDialogState(() {
-                      validationError = 'سبب الرفض مطلوب ولا يمكن تركه فارغاً';
+                      validationError = _l10n(context).rejectionReasonRequired;
                     });
                     return;
                   }
@@ -264,7 +267,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('تم رفض الطلب #$requestId بنجاح'),
+                        content: Text(_l10n(context).requestRejectedSuccess(requestId)),
                         backgroundColor: Theme.of(context).colorScheme.tertiary,
                       ),
                     );
@@ -272,13 +275,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('حدث خطأ أثناء رفض الطلب: $e'),
+                        content: Text(_l10n(context).rejectRequestError(e.toString())),
                         backgroundColor: Theme.of(context).colorScheme.error,
                       ),
                     );
                   }
                 },
-                child: const Text('تأكيد الرفض'),
+                child: Text(_l10n(context).confirmRejectionAction),
               ),
             ],
           );
@@ -364,7 +367,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     if (rawType == 'Password Recovery') {
       return l10n.passwordRecovery;
     } else if (rawType == 'Account Unlock') {
-      return 'إلغاء قفل الحساب';
+      return _l10n(context).unlockAccountRequestType;
     } else if (rawType == 'Unapprove Test') {
       return l10n.unapproveTest;
     }

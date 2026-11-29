@@ -1250,6 +1250,823 @@ class AppLocalizationsAr extends AppLocalizations {
       'هناك بيانات أو نتائج غير محفوظة في الصفحة الحالية. هل تود تجاهلها والمتابعة؟';
 
   @override
-  String get clickRelinkToReauth =>
-      'يرجى الضغط على \"إعادة ربط الحساب الآن\" لإعادة المصادقة.';
+  String get statusComplete => 'مكتمل';
+
+  @override
+  String get statusIncomplete => 'غير مكتمل';
+
+  @override
+  String get statusUnknown => 'غير معروف';
+
+  @override
+  String get continueUpgrade => 'متابعة الترقية';
+
+  @override
+  String get passwordCannotBeAdmin =>
+      'لا يمكن استخدام \"admin\" ككلمة مرور لأسباب أمنية';
+
+  @override
+  String get passwordMinLengthError =>
+      'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
+
+  @override
+  String get requestUnlockAction => 'طلب إلغاء القفل';
+
+  @override
+  String get defaultAdminSecurityNotice =>
+      'لقد قمت بتسجيل الدخول باستخدام بيانات المشرف الافتراضية (admin / admin).\n\nلضمان أمان النظام وحماية بيانات المختبر، يُنصح بشدة بتحديث كلمة المرور أو إنشاء حساب مشرف جديد ببيانات مخصصة.';
+
+  @override
+  String get passwordsDoNotMatch => 'كلمتا المرور غير متطابقتين';
+
+  @override
+  String updateErrorWithDetails(String error) {
+    return 'حدث خطأ أثناء التحديث: $error';
+  }
+
+  @override
+  String confirmDeletePatientWithResults(String name) {
+    return 'المريض \"$name\" لديه نتائج مسجلة.\n\nتأكيد الحذف سيقوم بحذف المريض وجميع النتائج المتعلقة به نهائياً.\n\nهل أنت متأكد؟';
+  }
+
+  @override
+  String patientDeletedSuccess(String name) {
+    return 'تم حذف المريض \"$name\" بنجاح';
+  }
+
+  @override
+  String pageWithCount(int page, int count) {
+    return 'الصفحة $page (العدد: $count)';
+  }
+
+  @override
+  String get pleaseEnterUsername => 'يرجى إدخال اسم المستخدم';
+
+  @override
+  String get waitBeforeNewRequest =>
+      'يرجى الانتظار بضع ثوانٍ قبل محاولة إرسال طلب جديد.';
+
+  @override
+  String get requestReceivedTitle => 'تم استلام الطلب';
+
+  @override
+  String get recoveryRequestSubmittedBody =>
+      'إذا كان الحساب مسجلاً في النظام، فقد تم إرسال طلب استعادة كلمة المرور إلى إدارة المختبر للمراجعة والاعتماد.';
+
+  @override
+  String get okAction => 'موافق';
+
+  @override
+  String get pendingRecoveryRequestTitle => 'طلب استعادة معلق';
+
+  @override
+  String get requestLimitExceededTitle => 'تجاوز حد الطلبات';
+
+  @override
+  String get gotItAction => 'حسناً';
+
+  @override
+  String get unableToSendRequestNow =>
+      'تعذر إرسال الطلب في الوقت الحالي. يرجى المحاولة لاحقاً.';
+
+  @override
+  String get passwordRecoveryTitle => 'استعادة كلمة المرور';
+
+  @override
+  String get requestPasswordRecoveryHeading => 'طلب استعادة كلمة المرور';
+
+  @override
+  String get enterUsernameForRecoveryHint =>
+      'أدخل اسم المستخدم الخاص بك لإرسال طلب استعادة كلمة المرور إلى مسؤول النظام.';
+
+  @override
+  String get sendRequestAction => 'إرسال الطلب';
+
+  @override
+  String get backToLoginAction => 'العودة لتسجيل الدخول';
+
+  @override
+  String reportIdLabel(String id) {
+    return 'رقم التقرير: $id';
+  }
+
+  @override
+  String createdAtLabel(String date) {
+    return 'تاريخ الإنشاء: $date';
+  }
+
+  @override
+  String createdByLabel(String user) {
+    return 'بواسطة: $user';
+  }
+
+  @override
+  String saveErrorWithDetails(String error) {
+    return 'خطأ في الحفظ: $error';
+  }
+
+  @override
+  String approveErrorWithDetails(String error) {
+    return 'خطأ في الاعتماد: $error';
+  }
+
+  @override
+  String get readyForApprovalStatus => 'جاهز للاعتماد';
+
+  @override
+  String get notesColonLabel => 'ملاحظات:';
+
+  @override
+  String liveLabStatusSubtitle(String date) {
+    return 'متابعة حالة المعمل لحظياً - $date';
+  }
+
+  @override
+  String get todayPatientsStat => 'مرضى اليوم';
+
+  @override
+  String get todayTestsStat => 'تحاليل اليوم';
+
+  @override
+  String get pendingResultsStat => 'نتائج معلقة';
+
+  @override
+  String get todayRevenueStat => 'إيراد اليوم';
+
+  @override
+  String get todayDebtsStat => 'ديون اليوم';
+
+  @override
+  String get patientColumn => 'المريض';
+
+  @override
+  String get testColumn => 'التحليل';
+
+  @override
+  String get testsColumn => 'التحاليل';
+
+  @override
+  String get statusColumn => 'الحالة';
+
+  @override
+  String get timeColumn => 'الوقت';
+
+  @override
+  String get doctorColumn => 'الطبيب';
+
+  @override
+  String showingTopAlertsCount(int total) {
+    return 'عرض 10 من أصل $total تنبيهاً';
+  }
+
+  @override
+  String totalPendingTestsCount(int total) {
+    return 'إجمالي الفحوصات المعلقة: $total';
+  }
+
+  @override
+  String showingTopAlertsBadge(int total) {
+    return '   [عرض 10 من $total تنبيهاً]';
+  }
+
+  @override
+  String totalPendingBadge(int total) {
+    return '   [إجمالي المعلق: $total]';
+  }
+
+  @override
+  String get rejectionReasonRequired =>
+      'سبب رفض الطلب مطلوب ولا يمكن تركه فارغاً';
+
+  @override
+  String accountUnlockedSuccess(String username) {
+    return 'تم إلغاء قفل حساب \"$username\" بنجاح';
+  }
+
+  @override
+  String rejectRequestTitle(String requestType) {
+    return 'رفض الطلب: $requestType';
+  }
+
+  @override
+  String enterRejectionReasonPrompt(String username) {
+    return 'يرجى إدخال سبب رفض الطلب للمستخدم \"$username\" (إلزامي):';
+  }
+
+  @override
+  String get rejectionReasonLabel => 'سبب الرفض *';
+
+  @override
+  String get rejectionReasonHint => 'اكتب سبب الرفض الإداري هنا...';
+
+  @override
+  String requestRejectedSuccess(int id) {
+    return 'تم رفض الطلب #$id بنجاح';
+  }
+
+  @override
+  String rejectRequestError(String error) {
+    return 'حدث خطأ أثناء رفض الطلب: $error';
+  }
+
+  @override
+  String get confirmRejectionAction => 'تأكيد الرفض';
+
+  @override
+  String get unlockAccountRequestType => 'إلغاء قفل الحساب';
+
+  @override
+  String get expandSidebarTooltip => 'توسيع القائمة';
+
+  @override
+  String get collapseSidebarTooltip => 'طي القائمة';
+
+  @override
+  String get adminRequestsNav => 'طلبات الإدارة';
+
+  @override
+  String get lightModeLabel => 'الوضع الفاتح';
+
+  @override
+  String get darkModeLabel => 'الوضع الداكن';
+
+  @override
+  String get confirmLogoutPrompt => 'هل أنت متأكد من تسجيل الخروج؟';
+
+  @override
+  String get enterCurrentPasswordError => 'يرجى إدخال كلمة المرور الحالية';
+
+  @override
+  String get enterNewPasswordError => 'يرجى إدخال كلمة المرور الجديدة';
+
+  @override
+  String get incorrectCurrentPasswordError => 'كلمة المرور الحالية غير صحيحة';
+
+  @override
+  String changePasswordError(String error) {
+    return 'حدث خطأ أثناء تغيير كلمة المرور: $error';
+  }
+
+  @override
+  String testsCountLabel(int count) {
+    return '$count تحاليل';
+  }
+
+  @override
+  String get visitDateLabel => 'تاريخ الزيارة';
+
+  @override
+  String get unapproveAdminAction => 'إلغاء الاعتماد (Admin)';
+
+  @override
+  String get requestUnapproveAction => 'طلب إلغاء الاعتماد';
+
+  @override
+  String approveResultError(String error) {
+    return 'فشل اعتماد النتيجة: $error';
+  }
+
+  @override
+  String printErrorWithDetails(String error) {
+    return 'خطأ في الطباعة: $error';
+  }
+
+  @override
+  String get invalidPhoneNumberError =>
+      'رقم الهاتف غير صالح (يجب أن يحتوي على أرقام فقط بين 7 إلى 15 رقماً)';
+
+  @override
+  String get pleaseEnterNameError => 'يرجى إدخال الاسم';
+
+  @override
+  String get fileNoOptionalLabel => 'رقم الملف / ID (اختياري)';
+
+  @override
+  String get invalidAgeRangeError => 'يرجى إدخال سن صحيح (0 - 150)';
+
+  @override
+  String get whatsappNumberQuestion => 'رقم واتساب؟';
+
+  @override
+  String testNumberLabel(int number) {
+    return 'التحليل $number';
+  }
+
+  @override
+  String get testsTotalLabel => 'إجمالي التحاليل';
+
+  @override
+  String get discountNonNegativeError =>
+      'يجب أن تكون قيمة الخصم رقماً موجباً أو صفراً';
+
+  @override
+  String discountExceedsTotalError(String total) {
+    return 'لا يمكن أن يتجاوز الخصم إجمالي التحاليل ($total)';
+  }
+
+  @override
+  String get netTotalLabel => 'الإجمالي الصافي';
+
+  @override
+  String get paidNonNegativeError =>
+      'يجب أن يكون المبلغ المدفوع رقماً موجباً أو صفراً';
+
+  @override
+  String remainingDueValue(String amount) {
+    return '$amount (دين / مستحق)';
+  }
+
+  @override
+  String overpaymentRefundValue(String amount) {
+    return '$amount (فائض / مسترد)';
+  }
+
+  @override
+  String get settledZeroValue => '0.00 (خالص)';
+
+  @override
+  String get updateAndPrintAction => 'تحديث وطباعة';
+
+  @override
+  String get saveAndPrintAction => 'حفظ وطباعة';
+
+  @override
+  String get updateDataAction => 'تحديث البيانات';
+
+  @override
+  String get saveAndRegisterAction => 'حفظ وتسجيل';
+
+  @override
+  String confirmRemoveTestsWithResults(int count) {
+    return 'تنبيه: إزالة بعض الفحوصات سيؤدي إلى حذف $count نتيجة مسجلة بالفعل لها.\nهل أنت متأكد من المتابعة وحذف هذه النتائج؟';
+  }
+
+  @override
+  String get statementColumn => 'البيان';
+
+  @override
+  String get valueColumn => 'القيمة';
+
+  @override
+  String get totalPatientsLabel => 'إجمالي المرضى';
+
+  @override
+  String get totalTestsLabel => 'إجمالي التحاليل';
+
+  @override
+  String get revenuesLabel => 'الإيرادات';
+
+  @override
+  String get collectedAmountsLabel => 'المبالغ المحصلة';
+
+  @override
+  String get remainingDebtsLabel => 'الديون المتبقية';
+
+  @override
+  String get overpaidAmountsLabel => 'المبالغ المدفوعة بالزيادة';
+
+  @override
+  String get approvedResultsLabel => 'نتائج معتمدة';
+
+  @override
+  String get awaitingApprovalLabel => 'بانتظار الموافقة';
+
+  @override
+  String get financialSummaryTitle => 'الملخص المالي';
+
+  @override
+  String overpaidSummaryLabel(String amount) {
+    return 'فائض مدفوع: $amount';
+  }
+
+  @override
+  String get netRevenueLabel => 'صافي الإيراد';
+
+  @override
+  String get patientsByDoctorTitle => 'توزيع المرضى حسب الطبيب';
+
+  @override
+  String summaryReportDefaultTitle(String date) {
+    return 'تقرير موجز - $date';
+  }
+
+  @override
+  String get pleaseEnterReportTitle => 'يرجى إدخال عنوان التقرير';
+
+  @override
+  String confirmDeleteReportPermanent(String title) {
+    return 'هل أنت متأكد من حذف التقرير \"$title\" نهائياً؟';
+  }
+
+  @override
+  String reportDeletedSuccess(String title) {
+    return 'تم حذف التقرير \"$title\" بنجاح';
+  }
+
+  @override
+  String get backupUnexpectedError =>
+      'حدث خطأ غير متوقع أثناء عملية النسخ الاحتياطي.';
+
+  @override
+  String get backupFolderNotSelectedError =>
+      'لم يتم تحديد مجلد النسخ الاحتياطي على Google Drive. يرجى اختيار المجلد أولاً من الإعدادات.';
+
+  @override
+  String get driveNotConnectedError =>
+      'تطبيق Google Drive غير متصل أو غير مسجل الدخول. يرجى إعداد الاتصال أولاً.';
+
+  @override
+  String get legacyCredentialsDetectedError =>
+      'تم اكتشاف بيانات اعتماد بالصيغة القديمة. يرجى إعادة ربط حساب Google Drive لتحديث التشفير.';
+
+  @override
+  String get dpapiKeyAccessFailedError =>
+      'فشل الوصول إلى مفتاح التشفير الآمن لنظام التشغيل (Windows DPAPI). يرجى التحقق من صلاحيات النظام.';
+
+  @override
+  String get backupCryptoFailedError =>
+      'فشل تشفير أو فك تشفير النسخة الاحتياطية. يرجى التحقق من مفتاح التشفير وصلاحيات التطبيق.';
+
+  @override
+  String get restoreIntegrityFailedError =>
+      'فشل فحص سلامة قاعدة البيانات المستعادة. تم الاحتفاظ بنسخة احتياطية سابقة تلقائياً.';
+
+  @override
+  String get driveNetworkError =>
+      'تعذر الاتصال بخوادم Google Drive. يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.';
+
+  @override
+  String get insufficientStorageError =>
+      'مساحة التخزين غير كافية على Google Drive أو على القرص الصلب لإتمام العملية.';
+
+  @override
+  String get backupFileNotFoundError =>
+      'ملف النسخة الاحتياطية المطلوب غير موجود أو تم حذفه من Google Drive.';
+
+  @override
+  String get driveSessionExpiredError =>
+      'انتهت صلاحية جلسة Google Drive أو لا تملك الصلاحيات الكافية. يرجى إعادة إعداد الاتصال.';
+
+  @override
+  String get backupFileCorruptError =>
+      'صيغة ملف النسخة الاحتياطية غير صالحة أو الملف تالف.';
+
+  @override
+  String backupFailedWithDetails(String details) {
+    return 'فشلت عملية النسخ الاحتياطي: $details';
+  }
+
+  @override
+  String get existingFolderVerifyAccount => 'مجلد موجود (تحقق الحساب)';
+
+  @override
+  String get startingProgressStatus => 'جاري البدء...';
+
+  @override
+  String get connectedToDriveStatus => 'متصل بـ Google Drive';
+
+  @override
+  String get notConnectedToDriveStatus => 'غير متصل بـ Google Drive';
+
+  @override
+  String get driveConnectedSubtitle =>
+      'يمكنك الآن إجراء عمليات النسخ والجدولة.';
+
+  @override
+  String get driveDisconnectedSubtitle =>
+      'يرجى إعداد الاتصال للتمكن من النسخ السحابي.';
+
+  @override
+  String get reconfigureAction => 'إعادة الإعداد';
+
+  @override
+  String get setupConnectionAction => 'إعداد الاتصال';
+
+  @override
+  String monthNumberLabel(int month) {
+    return 'شهر $month';
+  }
+
+  @override
+  String get fileNameColumn => 'اسم الملف';
+
+  @override
+  String get dateColumn => 'التاريخ';
+
+  @override
+  String get sizeColumn => 'الحجم';
+
+  @override
+  String get restoringDataTitle => 'جاري استعادة البيانات';
+
+  @override
+  String get downloadingFromDriveStatus => 'جاري التحميل من Google Drive...';
+
+  @override
+  String get restoreSuccessRestartNotice =>
+      'تمت الاستعادة بنجاح. يرجى إعادة تشغيل التطبيق.';
+
+  @override
+  String detailsWithValue(String details) {
+    return 'التفاصيل: $details';
+  }
+
+  @override
+  String rollbackBackupPreservedNotice(String path) {
+    return 'لحماية بيانات المعمل، تم الاحتفاظ بنسخة تراجعية كاملة من قاعدة بياناتك السابقة في:\n$path';
+  }
+
+  @override
+  String rollbackFailedWithDetails(String message) {
+    return 'فشل التراجع: $message';
+  }
+
+  @override
+  String get noFolderSelectedYet => 'لم يتم اختيار مجلد بعد.';
+
+  @override
+  String get untitledFolder => 'بدون اسم';
+
+  @override
+  String get scheduledBackupType => 'نسخ مجدول';
+
+  @override
+  String get manualBackupType => 'نسخ يدوي';
+
+  @override
+  String errorWithMessage(String message) {
+    return 'خطأ: $message';
+  }
+
+  @override
+  String get succeededLabel => 'نجح';
+
+  @override
+  String get failedLabel => 'فشل';
+
+  @override
+  String get inventoryReportTitle => 'تقرير المخزون';
+
+  @override
+  String get itemNameColumn => 'اسم المادة';
+
+  @override
+  String get typeColumn => 'النوع';
+
+  @override
+  String get quantityColumn => 'الكمية';
+
+  @override
+  String get safeStatusLabel => 'آمن';
+
+  @override
+  String get warningStatusLabel => 'تحذير';
+
+  @override
+  String get criticalStatusLabel => 'حرج';
+
+  @override
+  String get addNewItemTitle => 'إضافة مادة جديدة';
+
+  @override
+  String get editItemTitle => 'تعديل بيانات مادة';
+
+  @override
+  String get itemNameRequiredLabel => 'اسم المادة *';
+
+  @override
+  String get fieldRequiredError => 'هذا الحقل مطلوب';
+
+  @override
+  String get typeRequiredLabel => 'النوع *';
+
+  @override
+  String get requiredError => 'مطلوب';
+
+  @override
+  String get unitRequiredLabel => 'الوحدة *';
+
+  @override
+  String get currentQuantityRequiredLabel => 'الكمية الحالية *';
+
+  @override
+  String get nonNegativeNumberError => 'يجب أن تكون قيمة موجبة أو صفراً';
+
+  @override
+  String get alertThresholdRequiredLabel => 'حد التنبيه *';
+
+  @override
+  String get invalidDateFormatError => 'صيغة التاريخ غير صحيحة';
+
+  @override
+  String get expiredDateInPastError =>
+      'لا يمكن اختيار تاريخ صلاحية منتهي في الماضي';
+
+  @override
+  String get helpItemNameTitle => 'اسم المادة:';
+
+  @override
+  String get helpItemNameDesc =>
+      'الاسم الكامل والواضح (مثال: Glucose Reagent).';
+
+  @override
+  String get helpTypeTitle => 'النوع:';
+
+  @override
+  String get helpTypeDesc => 'تصنيف المادة (كواشف، مستهلكات، أجهزة).';
+
+  @override
+  String get helpQuantityTitle => 'الكمية:';
+
+  @override
+  String get helpQuantityDesc => 'الرقم المتوفر حالياً في المختبر.';
+
+  @override
+  String get helpUnitTitle => 'الوحدة:';
+
+  @override
+  String get helpUnitDesc => 'وحدة القياس (كيس، علبة، لتر، إلخ).';
+
+  @override
+  String get helpMinThresholdTitle => 'الحد الأدنى:';
+
+  @override
+  String get helpMinThresholdDesc =>
+      'أقل كمية تسمح بها قبل ظهور تنبيه نقص المخزون.';
+
+  @override
+  String get helpExpiryDateTitle => 'تاريخ الصلاحية:';
+
+  @override
+  String get helpExpiryDateDesc => 'تاريخ انتهاء المادة (هام جداً للتنبيهات).';
+
+  @override
+  String confirmDeleteItemNamed(String name) {
+    return 'هل أنت متأكد من حذف \"$name\"؟';
+  }
+
+  @override
+  String priceWithValue(String price) {
+    return 'السعر: $price';
+  }
+
+  @override
+  String userRowSubtitle(String username, String role) {
+    return 'اسم المستخدم: $username - النوع: $role';
+  }
+
+  @override
+  String get labNamePositionLabel => 'موقع اسم المعمل';
+
+  @override
+  String get logoPositionLabel => 'موقع الشعار';
+
+  @override
+  String get phonePositionLabel => 'موقع الهاتف';
+
+  @override
+  String get addressPositionLabel => 'موقع العنوان';
+
+  @override
+  String get exportAuditCsvTitle => 'تصدير سجل العمليات والتدقيق (CSV)';
+
+  @override
+  String auditExportSuccess(String path) {
+    return 'تم تصدير سجل التدقيق بنجاح إلى: $path';
+  }
+
+  @override
+  String auditExportError(String error) {
+    return 'فشل تصدير سجل التدقيق: $error';
+  }
+
+  @override
+  String totalLogsRangeLabel(int total, int start, int end) {
+    return 'إجمالي السجلات: $total (عرض $start - $end)';
+  }
+
+  @override
+  String searchLogsRangeLabel(int total, int start, int end) {
+    return 'نتائج البحث: $total سجل (عرض $start - $end)';
+  }
+
+  @override
+  String noAuditLogsMatchingQuery(String query) {
+    return 'لا توجد سجلات مطابقة للبحث \"$query\"';
+  }
+
+  @override
+  String get noAuditLogsCurrently => 'لا توجد سجلات تدقيق حالياً';
+
+  @override
+  String pageOfTotal(int page, int total) {
+    return 'صفحة $page من $total';
+  }
+
+  @override
+  String get addNewTestTitle => 'إضافة تحليل جديد';
+
+  @override
+  String get editTestTitle => 'تعديل تحليل';
+
+  @override
+  String get testNameRequiredError =>
+      'اسم التحليل مطلوب ولا يمكن أن يكون فارغاً';
+
+  @override
+  String unitWithValue(String unit) {
+    return 'الوحدة: $unit';
+  }
+
+  @override
+  String get invalidValueError => 'غير صالح';
+
+  @override
+  String confirmDeleteTestNamed(String name) {
+    return 'هل أنت متأكد من حذف التحليل \"$name\"؟';
+  }
+
+  @override
+  String testFieldsTitle(String name) {
+    return 'عناصر فحص: $name';
+  }
+
+  @override
+  String get noCustomTestFieldsHint =>
+      'لا توجد عناصر مخصصة بعد لهذا التحليل.\nالتحاليل القياسية (Stool, Urine, Vitamin D) تستخدم قوالب مدمجة، أو يمكنك إضافة عناصر إضافية هنا.';
+
+  @override
+  String unitAndRangeSubtitle(String unit, String range) {
+    return 'الوحدة: $unit | المعدل الطبيعي: $range';
+  }
+
+  @override
+  String cannotDeleteLinkedTestField(String name) {
+    return 'لا يمكن حذف العنصر \"$name\" لأنه مرتبط بنتائج فحوصات سابقة للمرضى.';
+  }
+
+  @override
+  String confirmDeleteTestFieldNamed(String name) {
+    return 'هل أنت متأكد من حذف العنصر \"$name\" من هذا التحليل؟';
+  }
+
+  @override
+  String deleteFieldError(String error) {
+    return 'تعذر حذف العنصر: $error';
+  }
+
+  @override
+  String get addTestFieldTitle => 'إضافة عنصر للتحليل';
+
+  @override
+  String get editTestFieldTitle => 'تعديل عنصر التحليل';
+
+  @override
+  String get addNewDoctorTitle => 'إضافة طبيب جديد';
+
+  @override
+  String get editDoctorNameTitle => 'تعديل اسم الطبيب';
+
+  @override
+  String confirmDeleteDoctorNamed(String name) {
+    return 'هل أنت متأكد من حذف الطبيب \"$name\"؟';
+  }
+
+  @override
+  String saveLogoError(String error) {
+    return 'تعذر حفظ صورة الشعار: $error';
+  }
+
+  @override
+  String get addNewUserTitle => 'إضافة مستخدم جديد';
+
+  @override
+  String editUserTitle(String username) {
+    return 'تعديل مستخدم: $username';
+  }
+
+  @override
+  String get newPasswordOptionalLabel => 'كلمة المرور الجديدة (اختياري)';
+
+  @override
+  String get userAddedSuccess => 'تمت إضافة المستخدم بنجاح';
+
+  @override
+  String get userUpdatedSuccess => 'تم تعديل المستخدم بنجاح';
+
+  @override
+  String confirmUnlockUserPrompt(String username) {
+    return 'هل أنت متأكد من إلغاء القفل الأمني لحساب المستخدم \"$username\" وإعادة تمكينه من تسجيل الدخول فوراً؟';
+  }
+
+  @override
+  String confirmDeleteUserNamed(String username) {
+    return 'هل أنت متأكد من حذف المستخدم \"$username\"؟';
+  }
+
+  @override
+  String get reportsNav => 'التقارير';
+
+  @override
+  String get backupsNav => 'النسخ الاحتياطي';
 }

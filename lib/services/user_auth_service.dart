@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/user_model.dart';
@@ -32,10 +33,48 @@ class UserAuthService {
     }
   }
 
+  static bool _allowCallerIdFallbackForTesting = false;
+
+  /// Returns `true` only when executing inside a debug Flutter test environment.
+  static bool get _isTestEnvironment =>
+      kDebugMode &&
+      !kReleaseMode &&
+      !kProfileMode &&
+      Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// Internal guarded accessor used by services; guaranteed `false` in release/profile
+  /// builds and outside Flutter test execution.
+  static bool get isCallerIdFallbackAllowed {
+    if (!kDebugMode || kReleaseMode || kProfileMode) return false;
+    var assertionsEnabled = false;
+    assert(() {
+      assertionsEnabled = true;
+      return true;
+    }());
+    if (!assertionsEnabled || !Platform.environment.containsKey('FLUTTER_TEST')) {
+      return false;
+    }
+    return _allowCallerIdFallbackForTesting;
+  }
+
   /// Test-only hook allowing explicit caller ID fallback when no active session is set.
-  /// Always `false` in production so restricted operations strictly require an active session.
+  /// Always `false` in production/release/non-test builds; attempting to enable it
+  /// outside test execution trips an `assert` and is ignored.
   @visibleForTesting
-  static bool allowCallerIdFallbackForTesting = false;
+  static bool get allowCallerIdFallbackForTesting => isCallerIdFallbackAllowed;
+
+  @visibleForTesting
+  static set allowCallerIdFallbackForTesting(bool value) {
+    assert(
+      !value || _isTestEnvironment,
+      'allowCallerIdFallbackForTesting may only be enabled during Flutter test execution in debug mode.',
+    );
+    if (!value || !_isTestEnvironment) {
+      _allowCallerIdFallbackForTesting = false;
+      return;
+    }
+    _allowCallerIdFallbackForTesting = true;
+  }
 
   static const String keyPendingLegacyHashesCount = 'pending_legacy_hash_migrations_count';
   static const String keyLegacyHashesRetired = 'legacy_hash_formats_retired';
@@ -180,7 +219,7 @@ class UserAuthService {
       );
     }
 
-    if (requireActiveSession && _activeSessionUserId == null && !allowCallerIdFallbackForTesting) {
+    if (requireActiveSession && _activeSessionUserId == null && !isCallerIdFallbackAllowed) {
       throw const SecurityException(
         'Active authenticated session is required for this operation.',
         code: ServiceErrorCode.adminSessionRequired,
@@ -188,7 +227,7 @@ class UserAuthService {
     }
 
     final int? effectiveUserId = _activeSessionUserId ??
-        ((!requireActiveSession || allowCallerIdFallbackForTesting) ? userId : null);
+        ((!requireActiveSession || isCallerIdFallbackAllowed) ? userId : null);
 
     if (effectiveUserId != null) {
       final rows = await db.query('users', where: 'id = ?', whereArgs: [effectiveUserId]);
@@ -229,7 +268,7 @@ class UserAuthService {
   }) async {
     await awaitSessionReady();
 
-    if (_activeSessionUserId == null && !allowCallerIdFallbackForTesting) {
+    if (_activeSessionUserId == null && !isCallerIdFallbackAllowed) {
       throw const SecurityException(
         'Authenticated admin session ID is required.',
         code: ServiceErrorCode.adminSessionRequired,

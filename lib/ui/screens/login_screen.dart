@@ -81,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: Theme.of(context).colorScheme.tertiary,
           duration: const Duration(seconds: 8),
           action: SnackBarAction(
-            label: 'طلب إلغاء القفل',
+            label: _l10n(context).requestUnlockAction,
             textColor: Theme.of(context).colorScheme.onPrimary,
             onPressed: () async {
               if (lockedUsername.isNotEmpty) {
@@ -235,10 +235,9 @@ class _LoginScreenState extends State<LoginScreen> {
             Expanded(child: Text(_l10n(context).securityWarningDefaultAdmin)),
           ],
         ),
-        content: const Text(
-          'لقد قمت بتسجيل الدخول باستخدام بيانات المشرف الافتراضية (admin / admin).\n\n'
-          'لضمان أمان النظام وحماية بيانات المختبر، يُنصح بشدة بتحديث كلمة المرور أو إنشاء حساب مشرف جديد ببيانات مخصصة.',
-          style: TextStyle(height: 1.5),
+        content: Text(
+              _l10n(context).defaultAdminSecurityNotice,
+          style: const TextStyle(height: 1.5),
         ),
         actions: [
           TextButton(
@@ -342,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       if (newPass != confirmPass) {
                         setDialogState(() {
-                          errorMessage = 'كلمتا المرور غير متطابقتين';
+                          errorMessage = _l10n(context).passwordsDoNotMatch;
                         });
                         return;
                       }
@@ -387,7 +386,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       } catch (e) {
                         setDialogState(() {
                           isUpdating = false;
-                          errorMessage = 'حدث خطأ أثناء التحديث: $e';
+                          errorMessage = _l10n(context).updateErrorWithDetails(e.toString());
                         });
                       }
                     },

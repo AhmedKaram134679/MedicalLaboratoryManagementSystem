@@ -54,13 +54,13 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final l10n = AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('ar'));
     return Card(
       child: Column(
         children: [
           ListTile(
             leading: const Icon(Icons.filter_list),
-            title: Text(l10n?.filterResults ?? 'تصفية النتائج والتحليلات'),
+            title: Text(l10n.filterResults),
             trailing: IconButton(
               icon: Icon(_isExpanded ? Icons.expand_less : Icons.expand_more),
               onPressed: () => setState(() => _isExpanded = !_isExpanded),
@@ -76,32 +76,32 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       Expanded(
                         child: DropdownButtonFormField<ReportType>(
                           decoration: InputDecoration(
-                            labelText: l10n?.reportType ?? 'نوع التقرير',
+                            labelText: l10n.reportType,
                             border: const OutlineInputBorder(),
                             prefixIcon: const Icon(Icons.category),
                           ),
                           initialValue: _selectedType,
                           items: [
-                            DropdownMenuItem(value: null, child: Text(l10n?.all ?? 'الكل')),
+                            DropdownMenuItem(value: null, child: Text(l10n.all)),
                             DropdownMenuItem(
                               value: ReportType.inventory,
-                              child: Text(l10n?.inventory ?? 'مخزون'),
+                              child: Text(l10n.inventory),
                             ),
                             DropdownMenuItem(
                               value: ReportType.financial,
-                              child: Text(l10n?.financial ?? 'مالي'),
+                              child: Text(l10n.financial),
                             ),
                             DropdownMenuItem(
                               value: ReportType.tests,
-                              child: Text(l10n?.tests ?? 'تحاليل'),
+                              child: Text(l10n.tests),
                             ),
                             DropdownMenuItem(
                               value: ReportType.daily,
-                              child: Text(l10n?.daily ?? 'يومي'),
+                              child: Text(l10n.daily),
                             ),
                             DropdownMenuItem(
                               value: ReportType.monthly,
-                              child: Text(l10n?.monthly ?? 'شهري'),
+                              child: Text(l10n.monthly),
                             ),
                           ],
                           onChanged: (value) {
@@ -114,28 +114,28 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       Expanded(
                         child: DropdownButtonFormField<ReportStatus>(
                           decoration: InputDecoration(
-                            labelText: l10n?.reportStatus ?? 'حالة التقرير / الفحص',
+                            labelText: l10n.reportStatus,
                             border: const OutlineInputBorder(),
                             prefixIcon: const Icon(Icons.info_outline),
                           ),
                           initialValue: _selectedStatus,
                           items: [
-                            DropdownMenuItem(value: null, child: Text(l10n?.all ?? 'الكل')),
+                            DropdownMenuItem(value: null, child: Text(l10n.all)),
                             DropdownMenuItem(
                               value: ReportStatus.draft,
-                              child: Text(l10n?.draft ?? 'مسودة'),
+                              child: Text(l10n.draft),
                             ),
                             DropdownMenuItem(
                               value: ReportStatus.ready,
-                              child: Text(l10n?.ready ?? 'جاهز'),
+                              child: Text(l10n.ready),
                             ),
                             DropdownMenuItem(
                               value: ReportStatus.approved,
-                              child: Text(l10n?.approved ?? 'معتمد'),
+                              child: Text(l10n.approved),
                             ),
                             DropdownMenuItem(
                               value: ReportStatus.rejected,
-                              child: Text(l10n?.rejected ?? 'مرفوض'),
+                              child: Text(l10n.rejected),
                             ),
                           ],
                           onChanged: (value) {
@@ -152,7 +152,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           decoration: InputDecoration(
-                            labelText: l10n?.referredDoctor ?? 'الطبيب المُحيل',
+                            labelText: l10n.referredDoctor,
                             border: const OutlineInputBorder(),
                             prefixIcon: const Icon(Icons.person),
                           ),
@@ -160,7 +160,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           items: [
                             DropdownMenuItem(
                               value: null,
-                              child: Text(l10n?.allDoctors ?? 'كل الأطباء'),
+                              child: Text(l10n.allDoctors),
                             ),
                             ...widget.doctors.map(
                               (d) => DropdownMenuItem(
@@ -179,7 +179,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           decoration: InputDecoration(
-                            labelText: l10n?.tests ?? 'نوع التحليل',
+                            labelText: l10n.tests,
                             border: const OutlineInputBorder(),
                             prefixIcon: const Icon(Icons.science),
                           ),
@@ -187,7 +187,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           items: [
                             DropdownMenuItem(
                               value: null,
-                              child: Text(l10n?.allTests ?? 'كل التحاليل'),
+                              child: Text(l10n.allTests),
                             ),
                             ...widget.tests.map(
                               (t) => DropdownMenuItem(
@@ -222,7 +222,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(l10n?.startDateAfterEndDate ?? 'تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية'),
+                                    content: Text(l10n.startDateAfterEndDate),
                                     backgroundColor: Theme.of(context).colorScheme.error,
                                   ),
                                 );
@@ -236,7 +236,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           icon: const Icon(Icons.date_range),
                           label: Text(
                             _startDate == null
-                                ? (l10n?.startDate ?? 'من تاريخ')
+                                ? l10n.startDate
                                 : ReportFilterBar.formatDate(_startDate),
                           ),
                         ),
@@ -256,7 +256,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(l10n?.endDateBeforeStartDate ?? 'تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية'),
+                                    content: Text(l10n.endDateBeforeStartDate),
                                     backgroundColor: Theme.of(context).colorScheme.error,
                                   ),
                                 );
@@ -270,7 +270,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                           icon: const Icon(Icons.date_range),
                           label: Text(
                             _endDate == null
-                                ? (l10n?.endDate ?? 'إلى تاريخ')
+                                ? l10n.endDate
                                 : ReportFilterBar.formatDate(_endDate),
                           ),
                         ),
@@ -292,7 +292,7 @@ class _ReportFilterBarState extends State<ReportFilterBar> {
                       _applyFilters();
                     },
                     icon: const Icon(Icons.clear_all),
-                    label: Text(l10n?.resetFilters ?? 'إعادة تعيين الفلاتر'),
+                    label: Text(l10n.resetFilters),
                   ),
                 ],
               ),

@@ -66,10 +66,10 @@ class BackupManagementScreen extends StatefulWidget {
                     children: [
                       Icon(Icons.info_outline, color: Theme.of(context).colorScheme.tertiary, size: 20),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'يرجى الضغط على "إعادة ربط الحساب الآن" لإعادة المصادقة.',
-                          style: TextStyle(fontSize: 12),
+                          _l10n(context).legacyCredentialsDetectedError,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ],
@@ -103,7 +103,7 @@ class BackupManagementScreen extends StatefulWidget {
 
   /// Formats raw technical exceptions into clear, localized user-friendly messages.
   static String formatBackupErrorMessage(dynamic error) {
-    if (error == null) return 'حدث خطأ غير متوقع أثناء عملية النسخ الاحتياطي.';
+    if (error == null) return lookupAppLocalizations(const Locale('ar')).backupUnexpectedError;
 
     final raw = error.toString().trim();
 
@@ -111,29 +111,29 @@ class BackupManagementScreen extends StatefulWidget {
     if (raw.contains('Google Drive backup folder has not been selected') ||
         raw.contains('gdrive_backup_folder_id') ||
         raw.contains('مجلد النسخ الاحتياطي')) {
-      return 'لم يتم تحديد مجلد النسخ الاحتياطي على Google Drive. يرجى اختيار المجلد أولاً من الإعدادات.';
+      return lookupAppLocalizations(const Locale('ar')).backupFolderNotSelectedError;
     }
     if (raw.contains('Google Drive is not authenticated or connected') ||
         raw.contains('غير متصل بـ Google Drive') ||
         raw.contains('not connected') ||
         raw.contains('not authenticated')) {
-      return 'تطبيق Google Drive غير متصل أو غير مسجل الدخول. يرجى إعداد الاتصال أولاً.';
+      return lookupAppLocalizations(const Locale('ar')).driveNotConnectedError;
     }
 
     // 2. Vault and Security Exceptions
     if (error is LegacyVaultTokenException || raw.contains('LegacyVaultTokenException')) {
-      return 'تم اكتشاف بيانات اعتماد بالصيغة القديمة. يرجى إعادة ربط حساب Google Drive لتحديث التشفير.';
+      return lookupAppLocalizations(const Locale('ar')).legacyCredentialsDetectedError;
     }
     if (error is VaultKeyPersistenceException || raw.contains('VaultKeyPersistenceException')) {
-      return 'فشل الوصول إلى مفتاح التشفير الآمن لنظام التشغيل (Windows DPAPI). يرجى التحقق من صلاحيات النظام.';
+      return lookupAppLocalizations(const Locale('ar')).dpapiKeyAccessFailedError;
     }
     if (error is VaultEncryptionException || raw.contains('VaultEncryptionException')) {
-      return 'فشل تشفير أو فك تشفير النسخة الاحتياطية. يرجى التحقق من مفتاح التشفير وصلاحيات التطبيق.';
+      return lookupAppLocalizations(const Locale('ar')).backupCryptoFailedError;
     }
 
     // 3. Database Integrity Failures
     if (error is DatabaseIntegrityException || raw.contains('DatabaseIntegrityException')) {
-      return 'فشل فحص سلامة قاعدة البيانات المستعادة. تم الاحتفاظ بنسخة احتياطية سابقة تلقائياً.';
+      return lookupAppLocalizations(const Locale('ar')).restoreIntegrityFailedError;
     }
 
     // 4. Network and Connection Failures
@@ -146,7 +146,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('TimeoutException') ||
         raw.contains('HandshakeException') ||
         raw.contains('HttpException')) {
-      return 'تعذر الاتصال بخوادم Google Drive. يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.';
+      return lookupAppLocalizations(const Locale('ar')).driveNetworkError;
     }
 
     // 5. Storage Quota Exceeded
@@ -155,7 +155,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('insufficient space') ||
         raw.contains('disk full') ||
         raw.contains('No space left')) {
-      return 'مساحة التخزين غير كافية على Google Drive أو على القرص الصلب لإتمام العملية.';
+      return lookupAppLocalizations(const Locale('ar')).insufficientStorageError;
     }
 
     // 6. File Not Found
@@ -163,7 +163,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('notFound') ||
         raw.contains('File not found') ||
         raw.contains('الملف غير موجود')) {
-      return 'ملف النسخة الاحتياطية المطلوب غير موجود أو تم حذفه من Google Drive.';
+      return lookupAppLocalizations(const Locale('ar')).backupFileNotFoundError;
     }
 
     // 7. Authentication, Token Expiry, and Permissions
@@ -174,7 +174,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('insufficient permissions') ||
         raw.contains('Access denied') ||
         raw.contains('Token expired')) {
-      return 'انتهت صلاحية جلسة Google Drive أو لا تملك الصلاحيات الكافية. يرجى إعادة إعداد الاتصال.';
+      return lookupAppLocalizations(const Locale('ar')).driveSessionExpiredError;
     }
 
     // 8. Corrupt or Invalid File
@@ -183,7 +183,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('corrupt') ||
         raw.contains('invalid archive') ||
         raw.contains('not a valid database')) {
-      return 'صيغة ملف النسخة الاحتياطية غير صالحة أو الملف تالف.';
+      return lookupAppLocalizations(const Locale('ar')).backupFileCorruptError;
     }
 
     // 9. Generic Exception fallback: strip prefixes like 'Exception: '
@@ -193,7 +193,7 @@ class BackupManagementScreen extends StatefulWidget {
     } else if (cleaned.startsWith('StateError: ')) {
       cleaned = cleaned.substring('StateError: '.length).trim();
     }
-    return 'فشلت عملية النسخ الاحتياطي: $cleaned';
+    return lookupAppLocalizations(const Locale('ar')).backupFailedWithDetails(cleaned);
   }
 
   /// Formats Google Drive file creation timestamps or log timestamps into local time strings.
@@ -297,7 +297,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         if (!mounted) return;
         setState(() {
           _selectedFolderId = folderId;
-          _selectedFolderName = "مجلد موجود (تحقق الحساب)";
+          _selectedFolderName = _l10n(context).existingFolderVerifyAccount;
         });
         // Try to get actual name
         final api = await _gDriveService.getDriveApi();
@@ -413,7 +413,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     Future<void> Function(Function(double), Function(String)) task,
   ) async {
     double progress = 0;
-    String status = "جاري البدء...";
+    String status = _l10n(context).startingProgressStatus;
 
     showDialog(
       context: context,
@@ -562,16 +562,16 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
           size: 40,
         ),
         title: Text(
-          _isConnected ? 'متصل بـ Google Drive' : 'غير متصل بـ Google Drive',
+          _isConnected ? _l10n(context).connectedToDriveStatus : _l10n(context).notConnectedToDriveStatus,
         ),
         subtitle: Text(
           _isConnected
-              ? 'يمكنك الآن إجراء عمليات النسخ والجدولة.'
-              : 'يرجى إعداد الاتصال للتمكن من النسخ السحابي.',
+              ? _l10n(context).driveConnectedSubtitle
+              : _l10n(context).driveDisconnectedSubtitle,
         ),
         trailing: ElevatedButton(
           onPressed: _showConfigDialog,
-          child: Text(_isConnected ? 'إعادة الإعداد' : 'إعداد الاتصال'),
+          child: Text(_isConnected ? _l10n(context).reconfigureAction : _l10n(context).setupConnectionAction),
         ),
       ),
     );
@@ -673,7 +673,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                         try {
                           final l10n = AppLocalizations.of(context);
                           await _showProgressDialog(
-                            l10n?.createBackup ?? 'إنشاء نسخة احتياطية',
+                            _l10n(context).createBackup,
                             (p, s) => _backupService.performFullBackup(
                               onProgress: p,
                               onStatus: s,
@@ -816,7 +816,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                               12,
                               (i) => DropdownMenuItem(
                                 value: i + 1,
-                                child: Text('شهر ${i + 1}'),
+                                child: Text(_l10n(context).monthNumberLabel(i + 1)),
                               ),
                             ),
                           ],
@@ -869,7 +869,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
             children: [
               TableRow(
                 decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)),
-                children: ['اسم الملف', 'التاريخ', 'الحجم', 'إجراءات']
+                children: [_l10n(context).fileNameColumn, _l10n(context).dateColumn, _l10n(context).sizeColumn, _l10n(context).actionsColumn]
                     .map(
                       (e) => Padding(
                         padding: const EdgeInsets.all(12),
@@ -956,10 +956,11 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
     if (confirm == true) {
       if (!mounted) return;
       try {
-        await _showProgressDialog('جاري استعادة البيانات', (p, s) async {
-          s('جاري التحميل من Google Drive...');
+        final l10n = _l10n(context);
+        await _showProgressDialog(l10n.restoringDataTitle, (p, s) async {
+          s(l10n.downloadingFromDriveStatus);
           await _backupService.restoreFromGDrive(file.id!, onProgress: p);
-          s('تمت الاستعادة بنجاح. يرجى إعادة تشغيل التطبيق.');
+          s(l10n.restoreSuccessRestartNotice);
         });
       } on LegacyVaultTokenException {
         if (!mounted) return;
@@ -1007,7 +1008,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    'التفاصيل: ${exception.details}',
+                    _l10n(context).detailsWithValue(exception.details),
                     style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer, fontSize: 12),
                   ),
                 );
@@ -1015,7 +1016,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'لحماية بيانات المعمل، تم الاحتفاظ بنسخة تراجعية كاملة من قاعدة بياناتك السابقة في:\n${exception.backupPath}',
+              _l10n(context).rollbackBackupPreservedNotice(exception.backupPath),
               style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 8),
@@ -1058,7 +1059,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         final msg = BackupManagementScreen.formatBackupErrorMessage(err);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('فشل التراجع: $msg'),
+            content: Text(_l10n(context).rollbackFailedWithDetails(msg)),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -1109,7 +1110,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    _selectedFolderName ?? 'لم يتم اختيار مجلد بعد.',
+                    _selectedFolderName ?? _l10n(context).noFolderSelectedYet,
                     style: TextStyle(
                       color: _selectedFolderName == null ? Theme.of(context).colorScheme.error : null,
                       fontWeight: _selectedFolderName == null
@@ -1171,7 +1172,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                     final folder = folders[index];
                     return ListTile(
                       leading: const Icon(Icons.folder),
-                      title: Text(folder.name ?? 'بدون اسم'),
+                      title: Text(folder.name ?? _l10n(context).untitledFolder),
                       onTap: () async {
                         await _gDriveService.saveFolderId(folder.id!);
                         if (!mounted) return;
@@ -1244,8 +1245,8 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                   ),
                   title: Text(
                     log['trigger_type'] == 'scheduled'
-                        ? 'نسخ مجدول'
-                        : 'نسخ يدوي',
+                        ? _l10n(context).scheduledBackupType
+                        : _l10n(context).manualBackupType,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Column(
@@ -1254,7 +1255,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                       Text(formattedTime),
                       if (log['error_message'] != null)
                         Text(
-                          'خطأ: ${log['error_message']}',
+                          _l10n(context).errorWithMessage('${log['error_message']}'),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                             fontSize: 12,
@@ -1263,7 +1264,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                     ],
                   ),
                   trailing: Text(
-                    isSuccess ? 'نجح' : 'فشل',
+                    isSuccess ? _l10n(context).succeededLabel : _l10n(context).failedLabel,
                     style: TextStyle(
                       color: isSuccess ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.error,
                       fontWeight: FontWeight.bold,

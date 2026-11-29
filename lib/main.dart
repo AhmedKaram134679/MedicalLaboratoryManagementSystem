@@ -10,6 +10,8 @@ import 'services/automation_service.dart';
 import 'services/database_service.dart';
 import 'services/app_log.dart';
 import 'services/audit_service.dart';
+import 'services/password_hasher.dart';
+import 'utils/service_localization.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/main_layout.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -75,6 +77,15 @@ void main() async {
   );
 
   // Defer non-critical startup tasks until after the immediate UI is ready
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(
+      PasswordHasher.initializeCalibratedIterations().catchError((Object e, StackTrace stack) {
+        AppLog.warning('[Startup] PBKDF2 iteration calibration skipped due to error: $e');
+        return PasswordHasher.hashIterations;
+      }),
+    );
+  });
+
   Future.delayed(const Duration(milliseconds: 500), () {
     AutomationService().start();
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
@@ -127,23 +138,23 @@ Future<bool> promptMigrationConfirmation(
         children: [
           Icon(Icons.system_update_alt, color: Theme.of(ctx).colorScheme.primary),
           const SizedBox(width: 8),
-          Text(l10n?.databaseUpgradeRequired ?? 'تحديث قاعدة البيانات'),
+          Text(l10n?.databaseUpgradeRequired ?? 'Database Upgrade Required'),
         ],
       ),
       content: Text(
         l10n?.databaseUpgradePrompt(oldVersion, newVersion) ??
-            'تتطلب النسخة الجديدة من البرنامج ترقية مخطط قاعدة البيانات من الإصدار $oldVersion إلى $newVersion.\n'
-            'سيتم أخذ نسخة احتياطية تلقائية قبل بدء العملية.\n\n'
-            'هل تريد المتابعة وترقية قاعدة البيانات الآن؟',
+            'A newer application version requires upgrading the database schema from v$oldVersion to v$newVersion.\n'
+            'An automatic backup will be created before proceeding.\n\n'
+            'Do you want to proceed and upgrade the database now?',
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(l10n?.cancel ?? 'إلغاء'),
+          child: Text(l10n?.cancel ?? 'Cancel'),
         ),
         ElevatedButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(l10n?.approve ?? 'متابعة الترقية'),
+          child: Text(l10n?.continueUpgrade ?? 'Continue Upgrade'),
         ),
       ],
     ),
@@ -160,7 +171,13 @@ Future<bool> promptMigrationConfirmation(
     Future<void>.delayed(const Duration(milliseconds: 300), () async {
       try {
         await AuditService().logAction(
-          action: 'قرار المستخدم حول ترقية قاعدة البيانات (v$oldVersion -> v$newVersion): $decisionText',
+          action: AuditActionCode.dbMigrationDecision,
+          actionCode: AuditActionCode.dbMigrationDecision,
+          params: {
+            'oldVersion': oldVersion,
+            'newVersion': newVersion,
+            'decision': decisionText,
+          },
           dataType: 'DatabaseMigration',
           userName: 'System',
         );

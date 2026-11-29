@@ -32,9 +32,12 @@ class UserService {
 
   static Future<void> awaitSessionReady() => UserAuthService.awaitSessionReady();
 
+  /// Guarded internal accessor; guaranteed `false` in release/profile builds
+  /// and outside Flutter test execution.
+  static bool get isCallerIdFallbackAllowed => UserAuthService.isCallerIdFallbackAllowed;
+
   @visibleForTesting
-  // ignore: invalid_use_of_visible_for_testing_member
-  static bool get allowCallerIdFallbackForTesting => UserAuthService.allowCallerIdFallbackForTesting;
+  static bool get allowCallerIdFallbackForTesting => UserAuthService.isCallerIdFallbackAllowed;
 
   @visibleForTesting
   static set allowCallerIdFallbackForTesting(bool value) {

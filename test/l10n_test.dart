@@ -10,6 +10,7 @@ import 'package:lab_managment_system/services/user_service.dart';
 import 'package:lab_managment_system/services/database_service.dart';
 import 'package:lab_managment_system/services/google_drive_service.dart';
 import 'package:lab_managment_system/utils/arabic_utils.dart';
+import 'package:lab_managment_system/utils/clinical_utils.dart';
 import 'package:lab_managment_system/models/audit_log_model.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
 import 'package:lab_managment_system/services/automation_service.dart';
@@ -398,29 +399,76 @@ void main() {
       await db.close();
     });
 
-    test('Test 168: Path 4 Item 9 - Regression guard against hardcoded static Arabic UI strings in localized screens', () {
-      const guardedScreens = [
-        'lib/ui/screens/inventory_screen.dart',
-        'lib/ui/screens/settings_screen.dart',
-        'lib/ui/screens/main_layout.dart',
-        'lib/ui/screens/dashboard_screen.dart',
-        'lib/ui/screens/patients_management_screen.dart',
-        'lib/ui/screens/login_screen.dart',
-        'lib/ui/screens/report_preview_screen.dart',
-      ];
-      final staticArabicUiPattern = RegExp(
-        r'''(?:(?:const\s+)?Text\(\s*|labelText:\s*|hintText:\s*|tooltip:\s*|helperText:\s*|text:\s*)('([^'\\\n$]*[\u0600-\u06FF][^'\\\n$]*)'|"([^"\\\n$]*[\u0600-\u06FF][^"\\\n$]*)")''',
+    test('Test 168: Path 2 Item 4 - Regression guard against hardcoded Arabic UI strings across lib/ui with documented allowlist', () {
+      // Explicit documented allowlist for intentional non-UI / owner-approved Arabic exceptions:
+      // - Non-UI codebase exceptions (outside lib/ui):
+      //   * lib/services/pdf_receipt_builder.dart (line 276: Arabic receipt layout kept per owner decision)
+      //   * lib/services/pdf_font_cache.dart (line 128: Cairo Arabic TrueType font certification sample)
+      //   * lib/services/database_migrations.dart (lines 350-352: SQL LIKE patterns for legacy Arabic test names)
+      //   * lib/utils/arabic_utils.dart (Arabic text shaping / doctor-title normalization utilities)
+      //   * lib/utils/clinical_utils.dart (lines 356-400: Arabic gender/input normalization helpers)
+      //   * lib/utils/report_date_formatter.dart (Arabic/English date formatting utility)
+      // - Intentional non-UI data-matching / native language autonym exceptions inside lib/ui:
+      const uiFileAllowlistPatterns = <String, List<String>>{
+        'lib/ui/screens/inventory_screen.dart': [
+          // Legacy Arabic DB category/unit normalization keys (verified by Test 113)
+          'كاشف', 'اداة', 'أداة', 'مستهلك', 'مستهلكات',
+          'قطعة', 'علبة', 'لتر', 'مل', 'جرام',
+        ],
+        'lib/ui/screens/patient_registration_screen.dart': [
+          // Legacy Arabic DB gender normalization
+          'ذكر', 'أنثى',
+        ],
+        'lib/ui/screens/results_entry_screen.dart': [
+          // Legacy Arabic test-template name & error-substring matchers + DB gender match
+          'فيتامين د', 'بول', 'براز', 'ذكر', 'كمية غير كافية', 'منتهية الصلاحية',
+        ],
+        'lib/ui/screens/backup_management_screen.dart': [
+          // Legacy Arabic service error-substring matchers
+          'مجلد النسخ الاحتياطي', 'غير متصل بـ Google Drive', 'الملف غير موجود',
+        ],
+        'lib/ui/screens/main_layout.dart': [
+          // Intentional native language autonym on the language toggle button
+          'العربية',
+        ],
+      };
+
+      final arabicCharRegex = RegExp(r'[\u0600-\u06FF]');
+      final uiDir = Directory('lib/ui');
+      final violations = <String>[];
+
+      for (final entity in uiDir.listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final relPath = entity.path.replaceAll('\\', '/');
+        final allowlist = uiFileAllowlistPatterns[relPath] ?? const <String>[];
+        final lines = entity.readAsLinesSync();
+        for (int i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+            continue;
+          }
+          final codeOnly = lines[i].replaceFirst(RegExp(r'//.*$'), '');
+          if (!arabicCharRegex.hasMatch(codeOnly)) continue;
+          final isAllowlisted = allowlist.any((token) => codeOnly.contains(token));
+          if (!isAllowlisted) {
+            violations.add('$relPath:${i + 1}: ${codeOnly.trim()}');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason: 'Unexpected hardcoded Arabic UI strings found in lib/ui:\n${violations.join('\n')}',
       );
 
-      for (final relPath in guardedScreens) {
-        final content = File(relPath).readAsStringSync();
-        final matches = staticArabicUiPattern.allMatches(content).map((m) => m.group(0)).toList();
-        expect(
-          matches,
-          isEmpty,
-          reason: '$relPath must not contain hardcoded static Arabic UI literals; found: $matches',
-        );
-      }
+      // Verify ClinicalUtils.validatePasswordComplexity uses localized ARB messages (no hardcoded Arabic)
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      expect(ClinicalUtils.validatePasswordComplexity('admin', l10n: en), equals(en.passwordCannotBeAdmin));
+      expect(ClinicalUtils.validatePasswordComplexity('short', l10n: en), equals(en.passwordMinLengthError));
+      expect(ClinicalUtils.validatePasswordComplexity('admin', l10n: ar), equals(ar.passwordCannotBeAdmin));
+      expect(ClinicalUtils.validatePasswordComplexity('short', l10n: ar), equals(ar.passwordMinLengthError));
 
       // Verify ARB catalogs remain symmetric and exportExcel is preserved
       final enJson = jsonDecode(File('lib/core/localization/app_en.arb').readAsStringSync()) as Map<String, dynamic>;

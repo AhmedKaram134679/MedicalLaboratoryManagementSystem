@@ -1252,6 +1252,825 @@ class AppLocalizationsEn extends AppLocalizations {
       'There are unsaved changes on the current page. Do you want to discard them and continue?';
 
   @override
-  String get clickRelinkToReauth =>
-      'Please click \"Relink Account Now\" to re-authenticate.';
+  String get statusComplete => 'Complete';
+
+  @override
+  String get statusIncomplete => 'Incomplete';
+
+  @override
+  String get statusUnknown => 'Unknown';
+
+  @override
+  String get continueUpgrade => 'Continue Upgrade';
+
+  @override
+  String get passwordCannotBeAdmin =>
+      'Cannot use \"admin\" as a password for security reasons';
+
+  @override
+  String get passwordMinLengthError => 'Password must be at least 8 characters';
+
+  @override
+  String get requestUnlockAction => 'Request Unlock';
+
+  @override
+  String get defaultAdminSecurityNotice =>
+      'You signed in using the default administrator credentials (admin / admin).\n\nFor system security and laboratory data protection, it is strongly recommended to update the password or create a dedicated administrator account.';
+
+  @override
+  String get passwordsDoNotMatch => 'Passwords do not match';
+
+  @override
+  String updateErrorWithDetails(String error) {
+    return 'Error updating: $error';
+  }
+
+  @override
+  String confirmDeletePatientWithResults(String name) {
+    return 'Patient \"$name\" has recorded test results.\n\nConfirming deletion will permanently delete the patient and all related results.\n\nAre you sure?';
+  }
+
+  @override
+  String patientDeletedSuccess(String name) {
+    return 'Patient \"$name\" deleted successfully';
+  }
+
+  @override
+  String pageWithCount(int page, int count) {
+    return 'Page $page (Count: $count)';
+  }
+
+  @override
+  String get pleaseEnterUsername => 'Please enter username';
+
+  @override
+  String get waitBeforeNewRequest =>
+      'Please wait a few seconds before sending a new request.';
+
+  @override
+  String get requestReceivedTitle => 'Request Received';
+
+  @override
+  String get recoveryRequestSubmittedBody =>
+      'If the account is registered in the system, a password recovery request has been sent to the laboratory administrator for review and approval.';
+
+  @override
+  String get okAction => 'OK';
+
+  @override
+  String get pendingRecoveryRequestTitle => 'Pending Recovery Request';
+
+  @override
+  String get requestLimitExceededTitle => 'Request Limit Exceeded';
+
+  @override
+  String get gotItAction => 'OK';
+
+  @override
+  String get unableToSendRequestNow =>
+      'Unable to send request right now. Please try again later.';
+
+  @override
+  String get passwordRecoveryTitle => 'Password Recovery';
+
+  @override
+  String get requestPasswordRecoveryHeading => 'Request Password Recovery';
+
+  @override
+  String get enterUsernameForRecoveryHint =>
+      'Enter your username to send a password recovery request to the system administrator.';
+
+  @override
+  String get sendRequestAction => 'Send Request';
+
+  @override
+  String get backToLoginAction => 'Back to Login';
+
+  @override
+  String reportIdLabel(String id) {
+    return 'Report ID: $id';
+  }
+
+  @override
+  String createdAtLabel(String date) {
+    return 'Created At: $date';
+  }
+
+  @override
+  String createdByLabel(String user) {
+    return 'By: $user';
+  }
+
+  @override
+  String saveErrorWithDetails(String error) {
+    return 'Save error: $error';
+  }
+
+  @override
+  String approveErrorWithDetails(String error) {
+    return 'Approval error: $error';
+  }
+
+  @override
+  String get readyForApprovalStatus => 'Ready for Approval';
+
+  @override
+  String get notesColonLabel => 'Notes:';
+
+  @override
+  String liveLabStatusSubtitle(String date) {
+    return 'Live laboratory status - $date';
+  }
+
+  @override
+  String get todayPatientsStat => 'Today\'s Patients';
+
+  @override
+  String get todayTestsStat => 'Today\'s Tests';
+
+  @override
+  String get pendingResultsStat => 'Pending Results';
+
+  @override
+  String get todayRevenueStat => 'Today\'s Revenue';
+
+  @override
+  String get todayDebtsStat => 'Today\'s Debts';
+
+  @override
+  String get patientColumn => 'Patient';
+
+  @override
+  String get testColumn => 'Test';
+
+  @override
+  String get testsColumn => 'Tests';
+
+  @override
+  String get statusColumn => 'Status';
+
+  @override
+  String get timeColumn => 'Time';
+
+  @override
+  String get doctorColumn => 'Doctor';
+
+  @override
+  String showingTopAlertsCount(int total) {
+    return 'Showing 10 of $total alerts';
+  }
+
+  @override
+  String totalPendingTestsCount(int total) {
+    return 'Total pending tests: $total';
+  }
+
+  @override
+  String showingTopAlertsBadge(int total) {
+    return '   [Showing 10 of $total alerts]';
+  }
+
+  @override
+  String totalPendingBadge(int total) {
+    return '   [Total pending: $total]';
+  }
+
+  @override
+  String get rejectionReasonRequired =>
+      'Rejection reason is required and cannot be empty';
+
+  @override
+  String accountUnlockedSuccess(String username) {
+    return 'Account \"$username\" unlocked successfully';
+  }
+
+  @override
+  String rejectRequestTitle(String requestType) {
+    return 'Reject Request: $requestType';
+  }
+
+  @override
+  String enterRejectionReasonPrompt(String username) {
+    return 'Please enter a rejection reason for user \"$username\" (required):';
+  }
+
+  @override
+  String get rejectionReasonLabel => 'Rejection Reason *';
+
+  @override
+  String get rejectionReasonHint =>
+      'Enter administrative rejection reason here...';
+
+  @override
+  String requestRejectedSuccess(int id) {
+    return 'Request #$id rejected successfully';
+  }
+
+  @override
+  String rejectRequestError(String error) {
+    return 'Error rejecting request: $error';
+  }
+
+  @override
+  String get confirmRejectionAction => 'Confirm Rejection';
+
+  @override
+  String get unlockAccountRequestType => 'Unlock Account';
+
+  @override
+  String get expandSidebarTooltip => 'Expand Sidebar';
+
+  @override
+  String get collapseSidebarTooltip => 'Collapse Sidebar';
+
+  @override
+  String get adminRequestsNav => 'Admin Requests';
+
+  @override
+  String get lightModeLabel => 'Light Mode';
+
+  @override
+  String get darkModeLabel => 'Dark Mode';
+
+  @override
+  String get confirmLogoutPrompt => 'Are you sure you want to log out?';
+
+  @override
+  String get enterCurrentPasswordError => 'Please enter your current password';
+
+  @override
+  String get enterNewPasswordError => 'Please enter a new password';
+
+  @override
+  String get incorrectCurrentPasswordError => 'Current password is incorrect';
+
+  @override
+  String changePasswordError(String error) {
+    return 'Error changing password: $error';
+  }
+
+  @override
+  String testsCountLabel(int count) {
+    return '$count tests';
+  }
+
+  @override
+  String get visitDateLabel => 'Visit Date';
+
+  @override
+  String get unapproveAdminAction => 'Unapprove (Admin)';
+
+  @override
+  String get requestUnapproveAction => 'Request Unapproval';
+
+  @override
+  String approveResultError(String error) {
+    return 'Failed to approve result: $error';
+  }
+
+  @override
+  String printErrorWithDetails(String error) {
+    return 'Print error: $error';
+  }
+
+  @override
+  String get invalidPhoneNumberError =>
+      'Invalid phone number (must contain 7 to 15 digits only)';
+
+  @override
+  String get pleaseEnterNameError => 'Please enter name';
+
+  @override
+  String get fileNoOptionalLabel => 'File No / ID (Optional)';
+
+  @override
+  String get invalidAgeRangeError => 'Please enter a valid age (0 - 150)';
+
+  @override
+  String get whatsappNumberQuestion => 'WhatsApp number?';
+
+  @override
+  String testNumberLabel(int number) {
+    return 'Test $number';
+  }
+
+  @override
+  String get testsTotalLabel => 'Tests Total';
+
+  @override
+  String get discountNonNegativeError =>
+      'Discount must be zero or a positive number';
+
+  @override
+  String discountExceedsTotalError(String total) {
+    return 'Discount cannot exceed total tests ($total)';
+  }
+
+  @override
+  String get netTotalLabel => 'Net Total';
+
+  @override
+  String get paidNonNegativeError =>
+      'Paid amount must be zero or a positive number';
+
+  @override
+  String remainingDueValue(String amount) {
+    return '$amount (Debt / Due)';
+  }
+
+  @override
+  String overpaymentRefundValue(String amount) {
+    return '$amount (Overpayment / Change)';
+  }
+
+  @override
+  String get settledZeroValue => '0.00 (Settled)';
+
+  @override
+  String get updateAndPrintAction => 'Update & Print';
+
+  @override
+  String get saveAndPrintAction => 'Save & Print';
+
+  @override
+  String get updateDataAction => 'Update Data';
+
+  @override
+  String get saveAndRegisterAction => 'Save & Register';
+
+  @override
+  String confirmRemoveTestsWithResults(int count) {
+    return 'Warning: Removing some tests will delete $count already-recorded result(s).\nAre you sure you want to continue and delete these results?';
+  }
+
+  @override
+  String get statementColumn => 'Item';
+
+  @override
+  String get valueColumn => 'Value';
+
+  @override
+  String get totalPatientsLabel => 'Total Patients';
+
+  @override
+  String get totalTestsLabel => 'Total Tests';
+
+  @override
+  String get revenuesLabel => 'Revenue';
+
+  @override
+  String get collectedAmountsLabel => 'Collected Amounts';
+
+  @override
+  String get remainingDebtsLabel => 'Remaining Debts';
+
+  @override
+  String get overpaidAmountsLabel => 'Overpaid Amounts';
+
+  @override
+  String get approvedResultsLabel => 'Approved Results';
+
+  @override
+  String get awaitingApprovalLabel => 'Awaiting Approval';
+
+  @override
+  String get financialSummaryTitle => 'Financial Summary';
+
+  @override
+  String overpaidSummaryLabel(String amount) {
+    return 'Overpaid: $amount';
+  }
+
+  @override
+  String get netRevenueLabel => 'Net Revenue';
+
+  @override
+  String get patientsByDoctorTitle => 'Patients Distribution by Doctor';
+
+  @override
+  String summaryReportDefaultTitle(String date) {
+    return 'Summary Report - $date';
+  }
+
+  @override
+  String get pleaseEnterReportTitle => 'Please enter report title';
+
+  @override
+  String confirmDeleteReportPermanent(String title) {
+    return 'Are you sure you want to permanently delete report \"$title\"?';
+  }
+
+  @override
+  String reportDeletedSuccess(String title) {
+    return 'Report \"$title\" deleted successfully';
+  }
+
+  @override
+  String get backupUnexpectedError =>
+      'An unexpected error occurred during backup.';
+
+  @override
+  String get backupFolderNotSelectedError =>
+      'No Google Drive backup folder selected. Please select a folder from Settings first.';
+
+  @override
+  String get driveNotConnectedError =>
+      'Google Drive is not connected or signed in. Please set up the connection first.';
+
+  @override
+  String get legacyCredentialsDetectedError =>
+      'Legacy credentials format detected. Please relink your Google Drive account to upgrade encryption.';
+
+  @override
+  String get dpapiKeyAccessFailedError =>
+      'Failed to access Windows DPAPI secure encryption key. Please check system permissions.';
+
+  @override
+  String get backupCryptoFailedError =>
+      'Failed to encrypt or decrypt the backup. Please check the encryption key and app permissions.';
+
+  @override
+  String get restoreIntegrityFailedError =>
+      'Restored database integrity check failed. Your previous database backup was preserved automatically.';
+
+  @override
+  String get driveNetworkError =>
+      'Could not connect to Google Drive servers. Please check your internet connection and try again.';
+
+  @override
+  String get insufficientStorageError =>
+      'Insufficient storage space on Google Drive or local disk to complete the operation.';
+
+  @override
+  String get backupFileNotFoundError =>
+      'The requested backup file was not found or was deleted from Google Drive.';
+
+  @override
+  String get driveSessionExpiredError =>
+      'Google Drive session expired or insufficient permissions. Please reconfigure the connection.';
+
+  @override
+  String get backupFileCorruptError =>
+      'Backup file format is invalid or the file is corrupted.';
+
+  @override
+  String backupFailedWithDetails(String details) {
+    return 'Backup failed: $details';
+  }
+
+  @override
+  String get existingFolderVerifyAccount => 'Existing folder (check account)';
+
+  @override
+  String get startingProgressStatus => 'Starting...';
+
+  @override
+  String get connectedToDriveStatus => 'Connected to Google Drive';
+
+  @override
+  String get notConnectedToDriveStatus => 'Not connected to Google Drive';
+
+  @override
+  String get driveConnectedSubtitle =>
+      'You can now run manual and scheduled cloud backups.';
+
+  @override
+  String get driveDisconnectedSubtitle =>
+      'Please set up the connection to enable cloud backups.';
+
+  @override
+  String get reconfigureAction => 'Reconfigure';
+
+  @override
+  String get setupConnectionAction => 'Setup Connection';
+
+  @override
+  String monthNumberLabel(int month) {
+    return 'Month $month';
+  }
+
+  @override
+  String get fileNameColumn => 'File Name';
+
+  @override
+  String get dateColumn => 'Date';
+
+  @override
+  String get sizeColumn => 'Size';
+
+  @override
+  String get restoringDataTitle => 'Restoring Data';
+
+  @override
+  String get downloadingFromDriveStatus => 'Downloading from Google Drive...';
+
+  @override
+  String get restoreSuccessRestartNotice =>
+      'Restore completed successfully. Please restart the application.';
+
+  @override
+  String detailsWithValue(String details) {
+    return 'Details: $details';
+  }
+
+  @override
+  String rollbackBackupPreservedNotice(String path) {
+    return 'To protect laboratory data, a full rollback copy of your previous database was preserved at:\n$path';
+  }
+
+  @override
+  String rollbackFailedWithDetails(String message) {
+    return 'Rollback failed: $message';
+  }
+
+  @override
+  String get noFolderSelectedYet => 'No folder selected yet.';
+
+  @override
+  String get untitledFolder => 'Untitled';
+
+  @override
+  String get scheduledBackupType => 'Scheduled Backup';
+
+  @override
+  String get manualBackupType => 'Manual Backup';
+
+  @override
+  String errorWithMessage(String message) {
+    return 'Error: $message';
+  }
+
+  @override
+  String get succeededLabel => 'Succeeded';
+
+  @override
+  String get failedLabel => 'Failed';
+
+  @override
+  String get inventoryReportTitle => 'Inventory Report';
+
+  @override
+  String get itemNameColumn => 'Item Name';
+
+  @override
+  String get typeColumn => 'Type';
+
+  @override
+  String get quantityColumn => 'Quantity';
+
+  @override
+  String get safeStatusLabel => 'Safe';
+
+  @override
+  String get warningStatusLabel => 'Warning';
+
+  @override
+  String get criticalStatusLabel => 'Critical';
+
+  @override
+  String get addNewItemTitle => 'Add New Item';
+
+  @override
+  String get editItemTitle => 'Edit Item';
+
+  @override
+  String get itemNameRequiredLabel => 'Item Name *';
+
+  @override
+  String get fieldRequiredError => 'This field is required';
+
+  @override
+  String get typeRequiredLabel => 'Type *';
+
+  @override
+  String get requiredError => 'Required';
+
+  @override
+  String get unitRequiredLabel => 'Unit *';
+
+  @override
+  String get currentQuantityRequiredLabel => 'Current Quantity *';
+
+  @override
+  String get nonNegativeNumberError => 'Must be zero or a positive value';
+
+  @override
+  String get alertThresholdRequiredLabel => 'Alert Threshold *';
+
+  @override
+  String get invalidDateFormatError => 'Invalid date format';
+
+  @override
+  String get expiredDateInPastError =>
+      'Cannot select an expiry date in the past';
+
+  @override
+  String get helpItemNameTitle => 'Item Name:';
+
+  @override
+  String get helpItemNameDesc => 'Full clear name (e.g., Glucose Reagent).';
+
+  @override
+  String get helpTypeTitle => 'Type:';
+
+  @override
+  String get helpTypeDesc =>
+      'Item classification (Reagents, Consumables, Tools).';
+
+  @override
+  String get helpQuantityTitle => 'Quantity:';
+
+  @override
+  String get helpQuantityDesc =>
+      'Current quantity available in the laboratory.';
+
+  @override
+  String get helpUnitTitle => 'Unit:';
+
+  @override
+  String get helpUnitDesc => 'Unit of measurement (Piece, Box, Liter, etc.).';
+
+  @override
+  String get helpMinThresholdTitle => 'Minimum Threshold:';
+
+  @override
+  String get helpMinThresholdDesc =>
+      'Lowest allowed quantity before a low-stock alert appears.';
+
+  @override
+  String get helpExpiryDateTitle => 'Expiry Date:';
+
+  @override
+  String get helpExpiryDateDesc =>
+      'Item expiration date (important for alerts).';
+
+  @override
+  String confirmDeleteItemNamed(String name) {
+    return 'Are you sure you want to delete \"$name\"?';
+  }
+
+  @override
+  String priceWithValue(String price) {
+    return 'Price: $price';
+  }
+
+  @override
+  String userRowSubtitle(String username, String role) {
+    return 'Username: $username - Role: $role';
+  }
+
+  @override
+  String get labNamePositionLabel => 'Lab Name Position';
+
+  @override
+  String get logoPositionLabel => 'Logo Position';
+
+  @override
+  String get phonePositionLabel => 'Phone Position';
+
+  @override
+  String get addressPositionLabel => 'Address Position';
+
+  @override
+  String get exportAuditCsvTitle => 'Export Audit Logs (CSV)';
+
+  @override
+  String auditExportSuccess(String path) {
+    return 'Audit log exported successfully to: $path';
+  }
+
+  @override
+  String auditExportError(String error) {
+    return 'Failed to export audit log: $error';
+  }
+
+  @override
+  String totalLogsRangeLabel(int total, int start, int end) {
+    return 'Total logs: $total (showing $start - $end)';
+  }
+
+  @override
+  String searchLogsRangeLabel(int total, int start, int end) {
+    return 'Search results: $total log(s) (showing $start - $end)';
+  }
+
+  @override
+  String noAuditLogsMatchingQuery(String query) {
+    return 'No logs matching \"$query\"';
+  }
+
+  @override
+  String get noAuditLogsCurrently => 'No audit logs currently';
+
+  @override
+  String pageOfTotal(int page, int total) {
+    return 'Page $page of $total';
+  }
+
+  @override
+  String get addNewTestTitle => 'Add New Test';
+
+  @override
+  String get editTestTitle => 'Edit Test';
+
+  @override
+  String get testNameRequiredError =>
+      'Test name is required and cannot be empty';
+
+  @override
+  String unitWithValue(String unit) {
+    return 'Unit: $unit';
+  }
+
+  @override
+  String get invalidValueError => 'Invalid';
+
+  @override
+  String confirmDeleteTestNamed(String name) {
+    return 'Are you sure you want to delete test \"$name\"?';
+  }
+
+  @override
+  String testFieldsTitle(String name) {
+    return 'Test Fields: $name';
+  }
+
+  @override
+  String get noCustomTestFieldsHint =>
+      'No custom fields added for this test yet.\nStandard tests (Stool, Urine, Vitamin D) use built-in templates, or you can add additional fields here.';
+
+  @override
+  String unitAndRangeSubtitle(String unit, String range) {
+    return 'Unit: $unit | Normal Range: $range';
+  }
+
+  @override
+  String cannotDeleteLinkedTestField(String name) {
+    return 'Cannot delete field \"$name\" because it is linked to previous patient test results.';
+  }
+
+  @override
+  String confirmDeleteTestFieldNamed(String name) {
+    return 'Are you sure you want to delete field \"$name\" from this test?';
+  }
+
+  @override
+  String deleteFieldError(String error) {
+    return 'Failed to delete field: $error';
+  }
+
+  @override
+  String get addTestFieldTitle => 'Add Test Field';
+
+  @override
+  String get editTestFieldTitle => 'Edit Test Field';
+
+  @override
+  String get addNewDoctorTitle => 'Add New Doctor';
+
+  @override
+  String get editDoctorNameTitle => 'Edit Doctor Name';
+
+  @override
+  String confirmDeleteDoctorNamed(String name) {
+    return 'Are you sure you want to delete doctor \"$name\"?';
+  }
+
+  @override
+  String saveLogoError(String error) {
+    return 'Failed to save logo image: $error';
+  }
+
+  @override
+  String get addNewUserTitle => 'Add New User';
+
+  @override
+  String editUserTitle(String username) {
+    return 'Edit User: $username';
+  }
+
+  @override
+  String get newPasswordOptionalLabel => 'New Password (Optional)';
+
+  @override
+  String get userAddedSuccess => 'User added successfully';
+
+  @override
+  String get userUpdatedSuccess => 'User updated successfully';
+
+  @override
+  String confirmUnlockUserPrompt(String username) {
+    return 'Are you sure you want to remove the security lockout for \"$username\" and allow immediate sign-in?';
+  }
+
+  @override
+  String confirmDeleteUserNamed(String username) {
+    return 'Are you sure you want to delete user \"$username\"?';
+  }
+
+  @override
+  String get reportsNav => 'Reports';
+
+  @override
+  String get backupsNav => 'Backups';
 }

@@ -77,7 +77,7 @@ class StatisticsService {
       '''
       SELECT p.id, p.name, d.name as doctor_name, 
              (SELECT COUNT(*) FROM patient_tests WHERE patient_id = p.id) as test_count,
-             (SELECT CASE WHEN COUNT(*) > 0 THEN 'غير مكتمل' ELSE 'مكتمل' END 
+             (SELECT CASE WHEN COUNT(*) > 0 THEN 'incomplete' ELSE 'complete' END 
               FROM patient_tests WHERE patient_id = p.id AND status != 'Approved') as overall_status
       FROM patients p
       LEFT JOIN doctors d ON p.doctor_id = d.id

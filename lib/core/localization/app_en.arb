@@ -431,5 +431,665 @@
   "yesRevertToDraft": "Yes, Revert to Draft",
   "confirmRevertApprovedReportDesc": "This report is already approved. Are you sure you want to unapprove it and revert to draft? This action will be recorded in the audit log.",
   "unsavedPageDataPrompt": "There are unsaved changes on the current page. Do you want to discard them and continue?",
-  "clickRelinkToReauth": "Please click \"Relink Account Now\" to re-authenticate."
+  "statusComplete": "Complete",
+  "statusIncomplete": "Incomplete",
+  "statusUnknown": "Unknown",
+  "continueUpgrade": "Continue Upgrade",
+  "passwordCannotBeAdmin": "Cannot use \"admin\" as a password for security reasons",
+  "passwordMinLengthError": "Password must be at least 8 characters",
+  "requestUnlockAction": "Request Unlock",
+  "defaultAdminSecurityNotice": "You signed in using the default administrator credentials (admin / admin).\n\nFor system security and laboratory data protection, it is strongly recommended to update the password or create a dedicated administrator account.",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "updateErrorWithDetails": "Error updating: {error}",
+  "@updateErrorWithDetails": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDeletePatientWithResults": "Patient \"{name}\" has recorded test results.\n\nConfirming deletion will permanently delete the patient and all related results.\n\nAre you sure?",
+  "@confirmDeletePatientWithResults": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "patientDeletedSuccess": "Patient \"{name}\" deleted successfully",
+  "@patientDeletedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pageWithCount": "Page {page} (Count: {count})",
+  "@pageWithCount": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pleaseEnterUsername": "Please enter username",
+  "waitBeforeNewRequest": "Please wait a few seconds before sending a new request.",
+  "requestReceivedTitle": "Request Received",
+  "recoveryRequestSubmittedBody": "If the account is registered in the system, a password recovery request has been sent to the laboratory administrator for review and approval.",
+  "okAction": "OK",
+  "pendingRecoveryRequestTitle": "Pending Recovery Request",
+  "requestLimitExceededTitle": "Request Limit Exceeded",
+  "gotItAction": "OK",
+  "unableToSendRequestNow": "Unable to send request right now. Please try again later.",
+  "passwordRecoveryTitle": "Password Recovery",
+  "requestPasswordRecoveryHeading": "Request Password Recovery",
+  "enterUsernameForRecoveryHint": "Enter your username to send a password recovery request to the system administrator.",
+  "sendRequestAction": "Send Request",
+  "backToLoginAction": "Back to Login",
+  "reportIdLabel": "Report ID: {id}",
+  "@reportIdLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "createdAtLabel": "Created At: {date}",
+  "@createdAtLabel": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "createdByLabel": "By: {user}",
+  "@createdByLabel": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "saveErrorWithDetails": "Save error: {error}",
+  "@saveErrorWithDetails": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approveErrorWithDetails": "Approval error: {error}",
+  "@approveErrorWithDetails": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "readyForApprovalStatus": "Ready for Approval",
+  "notesColonLabel": "Notes:",
+  "liveLabStatusSubtitle": "Live laboratory status - {date}",
+  "@liveLabStatusSubtitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todayPatientsStat": "Today's Patients",
+  "todayTestsStat": "Today's Tests",
+  "pendingResultsStat": "Pending Results",
+  "todayRevenueStat": "Today's Revenue",
+  "todayDebtsStat": "Today's Debts",
+  "patientColumn": "Patient",
+  "testColumn": "Test",
+  "testsColumn": "Tests",
+  "statusColumn": "Status",
+  "timeColumn": "Time",
+  "doctorColumn": "Doctor",
+  "showingTopAlertsCount": "Showing 10 of {total} alerts",
+  "@showingTopAlertsCount": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "totalPendingTestsCount": "Total pending tests: {total}",
+  "@totalPendingTestsCount": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "showingTopAlertsBadge": "   [Showing 10 of {total} alerts]",
+  "@showingTopAlertsBadge": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "totalPendingBadge": "   [Total pending: {total}]",
+  "@totalPendingBadge": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "rejectionReasonRequired": "Rejection reason is required and cannot be empty",
+  "accountUnlockedSuccess": "Account \"{username}\" unlocked successfully",
+  "@accountUnlockedSuccess": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectRequestTitle": "Reject Request: {requestType}",
+  "@rejectRequestTitle": {
+    "placeholders": {
+      "requestType": {
+        "type": "String"
+      }
+    }
+  },
+  "enterRejectionReasonPrompt": "Please enter a rejection reason for user \"{username}\" (required):",
+  "@enterRejectionReasonPrompt": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectionReasonLabel": "Rejection Reason *",
+  "rejectionReasonHint": "Enter administrative rejection reason here...",
+  "requestRejectedSuccess": "Request #{id} rejected successfully",
+  "@requestRejectedSuccess": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "rejectRequestError": "Error rejecting request: {error}",
+  "@rejectRequestError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmRejectionAction": "Confirm Rejection",
+  "unlockAccountRequestType": "Unlock Account",
+  "expandSidebarTooltip": "Expand Sidebar",
+  "collapseSidebarTooltip": "Collapse Sidebar",
+  "adminRequestsNav": "Admin Requests",
+  "lightModeLabel": "Light Mode",
+  "darkModeLabel": "Dark Mode",
+  "confirmLogoutPrompt": "Are you sure you want to log out?",
+  "enterCurrentPasswordError": "Please enter your current password",
+  "enterNewPasswordError": "Please enter a new password",
+  "incorrectCurrentPasswordError": "Current password is incorrect",
+  "changePasswordError": "Error changing password: {error}",
+  "@changePasswordError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "testsCountLabel": "{count} tests",
+  "@testsCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitDateLabel": "Visit Date",
+  "unapproveAdminAction": "Unapprove (Admin)",
+  "requestUnapproveAction": "Request Unapproval",
+  "approveResultError": "Failed to approve result: {error}",
+  "@approveResultError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "printErrorWithDetails": "Print error: {error}",
+  "@printErrorWithDetails": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "invalidPhoneNumberError": "Invalid phone number (must contain 7 to 15 digits only)",
+  "pleaseEnterNameError": "Please enter name",
+  "fileNoOptionalLabel": "File No / ID (Optional)",
+  "invalidAgeRangeError": "Please enter a valid age (0 - 150)",
+  "whatsappNumberQuestion": "WhatsApp number?",
+  "testNumberLabel": "Test {number}",
+  "@testNumberLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "testsTotalLabel": "Tests Total",
+  "discountNonNegativeError": "Discount must be zero or a positive number",
+  "discountExceedsTotalError": "Discount cannot exceed total tests ({total})",
+  "@discountExceedsTotalError": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "netTotalLabel": "Net Total",
+  "paidNonNegativeError": "Paid amount must be zero or a positive number",
+  "remainingDueValue": "{amount} (Debt / Due)",
+  "@remainingDueValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "overpaymentRefundValue": "{amount} (Overpayment / Change)",
+  "@overpaymentRefundValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "settledZeroValue": "0.00 (Settled)",
+  "updateAndPrintAction": "Update & Print",
+  "saveAndPrintAction": "Save & Print",
+  "updateDataAction": "Update Data",
+  "saveAndRegisterAction": "Save & Register",
+  "confirmRemoveTestsWithResults": "Warning: Removing some tests will delete {count} already-recorded result(s).\nAre you sure you want to continue and delete these results?",
+  "@confirmRemoveTestsWithResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statementColumn": "Item",
+  "valueColumn": "Value",
+  "totalPatientsLabel": "Total Patients",
+  "totalTestsLabel": "Total Tests",
+  "revenuesLabel": "Revenue",
+  "collectedAmountsLabel": "Collected Amounts",
+  "remainingDebtsLabel": "Remaining Debts",
+  "overpaidAmountsLabel": "Overpaid Amounts",
+  "approvedResultsLabel": "Approved Results",
+  "awaitingApprovalLabel": "Awaiting Approval",
+  "financialSummaryTitle": "Financial Summary",
+  "overpaidSummaryLabel": "Overpaid: {amount}",
+  "@overpaidSummaryLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "netRevenueLabel": "Net Revenue",
+  "patientsByDoctorTitle": "Patients Distribution by Doctor",
+  "summaryReportDefaultTitle": "Summary Report - {date}",
+  "@summaryReportDefaultTitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pleaseEnterReportTitle": "Please enter report title",
+  "confirmDeleteReportPermanent": "Are you sure you want to permanently delete report \"{title}\"?",
+  "@confirmDeleteReportPermanent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "reportDeletedSuccess": "Report \"{title}\" deleted successfully",
+  "@reportDeletedSuccess": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "backupUnexpectedError": "An unexpected error occurred during backup.",
+  "backupFolderNotSelectedError": "No Google Drive backup folder selected. Please select a folder from Settings first.",
+  "driveNotConnectedError": "Google Drive is not connected or signed in. Please set up the connection first.",
+  "legacyCredentialsDetectedError": "Legacy credentials format detected. Please relink your Google Drive account to upgrade encryption.",
+  "dpapiKeyAccessFailedError": "Failed to access Windows DPAPI secure encryption key. Please check system permissions.",
+  "backupCryptoFailedError": "Failed to encrypt or decrypt the backup. Please check the encryption key and app permissions.",
+  "restoreIntegrityFailedError": "Restored database integrity check failed. Your previous database backup was preserved automatically.",
+  "driveNetworkError": "Could not connect to Google Drive servers. Please check your internet connection and try again.",
+  "insufficientStorageError": "Insufficient storage space on Google Drive or local disk to complete the operation.",
+  "backupFileNotFoundError": "The requested backup file was not found or was deleted from Google Drive.",
+  "driveSessionExpiredError": "Google Drive session expired or insufficient permissions. Please reconfigure the connection.",
+  "backupFileCorruptError": "Backup file format is invalid or the file is corrupted.",
+  "backupFailedWithDetails": "Backup failed: {details}",
+  "@backupFailedWithDetails": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "existingFolderVerifyAccount": "Existing folder (check account)",
+  "startingProgressStatus": "Starting...",
+  "connectedToDriveStatus": "Connected to Google Drive",
+  "notConnectedToDriveStatus": "Not connected to Google Drive",
+  "driveConnectedSubtitle": "You can now run manual and scheduled cloud backups.",
+  "driveDisconnectedSubtitle": "Please set up the connection to enable cloud backups.",
+  "reconfigureAction": "Reconfigure",
+  "setupConnectionAction": "Setup Connection",
+  "monthNumberLabel": "Month {month}",
+  "@monthNumberLabel": {
+    "placeholders": {
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "fileNameColumn": "File Name",
+  "dateColumn": "Date",
+  "sizeColumn": "Size",
+  "restoringDataTitle": "Restoring Data",
+  "downloadingFromDriveStatus": "Downloading from Google Drive...",
+  "restoreSuccessRestartNotice": "Restore completed successfully. Please restart the application.",
+  "detailsWithValue": "Details: {details}",
+  "@detailsWithValue": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "rollbackBackupPreservedNotice": "To protect laboratory data, a full rollback copy of your previous database was preserved at:\n{path}",
+  "@rollbackBackupPreservedNotice": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "rollbackFailedWithDetails": "Rollback failed: {message}",
+  "@rollbackFailedWithDetails": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "noFolderSelectedYet": "No folder selected yet.",
+  "untitledFolder": "Untitled",
+  "scheduledBackupType": "Scheduled Backup",
+  "manualBackupType": "Manual Backup",
+  "errorWithMessage": "Error: {message}",
+  "@errorWithMessage": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "succeededLabel": "Succeeded",
+  "failedLabel": "Failed",
+  "inventoryReportTitle": "Inventory Report",
+  "itemNameColumn": "Item Name",
+  "typeColumn": "Type",
+  "quantityColumn": "Quantity",
+  "safeStatusLabel": "Safe",
+  "warningStatusLabel": "Warning",
+  "criticalStatusLabel": "Critical",
+  "addNewItemTitle": "Add New Item",
+  "editItemTitle": "Edit Item",
+  "itemNameRequiredLabel": "Item Name *",
+  "fieldRequiredError": "This field is required",
+  "typeRequiredLabel": "Type *",
+  "requiredError": "Required",
+  "unitRequiredLabel": "Unit *",
+  "currentQuantityRequiredLabel": "Current Quantity *",
+  "nonNegativeNumberError": "Must be zero or a positive value",
+  "alertThresholdRequiredLabel": "Alert Threshold *",
+  "invalidDateFormatError": "Invalid date format",
+  "expiredDateInPastError": "Cannot select an expiry date in the past",
+  "helpItemNameTitle": "Item Name:",
+  "helpItemNameDesc": "Full clear name (e.g., Glucose Reagent).",
+  "helpTypeTitle": "Type:",
+  "helpTypeDesc": "Item classification (Reagents, Consumables, Tools).",
+  "helpQuantityTitle": "Quantity:",
+  "helpQuantityDesc": "Current quantity available in the laboratory.",
+  "helpUnitTitle": "Unit:",
+  "helpUnitDesc": "Unit of measurement (Piece, Box, Liter, etc.).",
+  "helpMinThresholdTitle": "Minimum Threshold:",
+  "helpMinThresholdDesc": "Lowest allowed quantity before a low-stock alert appears.",
+  "helpExpiryDateTitle": "Expiry Date:",
+  "helpExpiryDateDesc": "Item expiration date (important for alerts).",
+  "confirmDeleteItemNamed": "Are you sure you want to delete \"{name}\"?",
+  "@confirmDeleteItemNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "priceWithValue": "Price: {price}",
+  "@priceWithValue": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "userRowSubtitle": "Username: {username} - Role: {role}",
+  "@userRowSubtitle": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "labNamePositionLabel": "Lab Name Position",
+  "logoPositionLabel": "Logo Position",
+  "phonePositionLabel": "Phone Position",
+  "addressPositionLabel": "Address Position",
+  "exportAuditCsvTitle": "Export Audit Logs (CSV)",
+  "auditExportSuccess": "Audit log exported successfully to: {path}",
+  "@auditExportSuccess": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "auditExportError": "Failed to export audit log: {error}",
+  "@auditExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "totalLogsRangeLabel": "Total logs: {total} (showing {start} - {end})",
+  "@totalLogsRangeLabel": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "searchLogsRangeLabel": "Search results: {total} log(s) (showing {start} - {end})",
+  "@searchLogsRangeLabel": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "noAuditLogsMatchingQuery": "No logs matching \"{query}\"",
+  "@noAuditLogsMatchingQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noAuditLogsCurrently": "No audit logs currently",
+  "pageOfTotal": "Page {page} of {total}",
+  "@pageOfTotal": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "addNewTestTitle": "Add New Test",
+  "editTestTitle": "Edit Test",
+  "testNameRequiredError": "Test name is required and cannot be empty",
+  "unitWithValue": "Unit: {unit}",
+  "@unitWithValue": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "invalidValueError": "Invalid",
+  "confirmDeleteTestNamed": "Are you sure you want to delete test \"{name}\"?",
+  "@confirmDeleteTestNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "testFieldsTitle": "Test Fields: {name}",
+  "@testFieldsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noCustomTestFieldsHint": "No custom fields added for this test yet.\nStandard tests (Stool, Urine, Vitamin D) use built-in templates, or you can add additional fields here.",
+  "unitAndRangeSubtitle": "Unit: {unit} | Normal Range: {range}",
+  "@unitAndRangeSubtitle": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotDeleteLinkedTestField": "Cannot delete field \"{name}\" because it is linked to previous patient test results.",
+  "@cannotDeleteLinkedTestField": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDeleteTestFieldNamed": "Are you sure you want to delete field \"{name}\" from this test?",
+  "@confirmDeleteTestFieldNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFieldError": "Failed to delete field: {error}",
+  "@deleteFieldError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "addTestFieldTitle": "Add Test Field",
+  "editTestFieldTitle": "Edit Test Field",
+  "addNewDoctorTitle": "Add New Doctor",
+  "editDoctorNameTitle": "Edit Doctor Name",
+  "confirmDeleteDoctorNamed": "Are you sure you want to delete doctor \"{name}\"?",
+  "@confirmDeleteDoctorNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "saveLogoError": "Failed to save logo image: {error}",
+  "@saveLogoError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "addNewUserTitle": "Add New User",
+  "editUserTitle": "Edit User: {username}",
+  "@editUserTitle": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasswordOptionalLabel": "New Password (Optional)",
+  "userAddedSuccess": "User added successfully",
+  "userUpdatedSuccess": "User updated successfully",
+  "confirmUnlockUserPrompt": "Are you sure you want to remove the security lockout for \"{username}\" and allow immediate sign-in?",
+  "@confirmUnlockUserPrompt": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmDeleteUserNamed": "Are you sure you want to delete user \"{username}\"?",
+  "@confirmDeleteUserNamed": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "reportsNav": "Reports",
+  "backupsNav": "Backups"
 }

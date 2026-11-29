@@ -83,7 +83,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'رقم التقرير: ${_report.id}',
+                  _l10n(context).reportIdLabel(_report.id),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 Container(
@@ -110,9 +110,9 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'تاريخ الإنشاء: ${ReportDateFormatter.formatDateTime(_report.generatedAt)}',
+                  _l10n(context).createdAtLabel(ReportDateFormatter.formatDateTime(_report.generatedAt)),
                 ),
-                Text('بواسطة: ${_report.generatedBy}'),
+                Text(_l10n(context).createdByLabel(_report.generatedBy)),
               ],
             ),
             if (_report.metadata.isNotEmpty) ...[
@@ -265,7 +265,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                               } catch (e) {
                                 if (!mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('خطأ في الحفظ: $e')),
+                                  SnackBar(content: Text(_l10n(context).saveErrorWithDetails(e.toString()))),
                                 );
                               }
                             },
@@ -303,7 +303,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                           } catch (e) {
                             if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('خطأ في الاعتماد: $e')),
+                              SnackBar(content: Text(_l10n(context).approveErrorWithDetails(e.toString()))),
                             );
                           }
                         },
@@ -339,13 +339,13 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   String _getStatusText(ReportStatus status) {
     switch (status) {
       case ReportStatus.draft:
-        return 'مسودة';
+        return _l10n(context).draft;
       case ReportStatus.ready:
-        return 'جاهز للاعتماد';
+        return _l10n(context).readyForApprovalStatus;
       case ReportStatus.approved:
-        return 'معتمد';
+        return _l10n(context).approved;
       case ReportStatus.rejected:
-        return 'مرفوض';
+        return _l10n(context).rejected;
     }
   }
 
@@ -364,8 +364,12 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
 
   Future<Uint8List> _generatePdf(PdfPageFormat format) async {
     final fontData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
+    final boldFontData = await rootBundle.load('assets/fonts/Cairo-Bold.ttf');
     final fontBytes = Uint8List.fromList(
       fontData.buffer.asUint8List(fontData.offsetInBytes, fontData.lengthInBytes),
+    );
+    final boldFontBytes = Uint8List.fromList(
+      boldFontData.buffer.asUint8List(boldFontData.offsetInBytes, boldFontData.lengthInBytes),
     );
     final usePreprinted = await SettingsService().getUsePreprintedLetterhead();
     final effectivePageFormat = usePreprinted
@@ -377,6 +381,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     final params = _SummaryReportPdfParams(
       reportMap: _report.toMap(),
       fontBytes: fontBytes,
+      boldFontBytes: boldFontBytes,
       pageWidth: effectivePageFormat.width,
       pageHeight: effectivePageFormat.height,
       marginTop: effectivePageFormat.marginTop,
@@ -397,6 +402,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
 class _SummaryReportPdfParams {
   final Map<String, dynamic> reportMap;
   final Uint8List fontBytes;
+  final Uint8List boldFontBytes;
   final double pageWidth;
   final double pageHeight;
   final double marginTop;
@@ -407,6 +413,7 @@ class _SummaryReportPdfParams {
   const _SummaryReportPdfParams({
     required this.reportMap,
     required this.fontBytes,
+    required this.boldFontBytes,
     required this.pageWidth,
     required this.pageHeight,
     required this.marginTop,
@@ -419,6 +426,7 @@ class _SummaryReportPdfParams {
 Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) async {
   final report = ReportModel.fromMap(params.reportMap);
   final ttf = pw.Font.ttf(ByteData.sublistView(params.fontBytes));
+  final ttfBold = pw.Font.ttf(ByteData.sublistView(params.boldFontBytes));
   final effectivePageFormat = PdfPageFormat(
     params.pageWidth,
     params.pageHeight,
@@ -432,7 +440,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
   pdf.addPage(
     pw.MultiPage(
       pageFormat: effectivePageFormat,
-      theme: pw.ThemeData.withFont(base: ttf),
+      theme: pw.ThemeData.withFont(base: ttf, bold: ttfBold),
       footer: (pw.Context context) {
         return pw.Container(
           alignment: pw.Alignment.centerRight,
@@ -462,7 +470,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
                     style: pw.TextStyle(
                       fontSize: 16,
                       fontWeight: pw.FontWeight.bold,
-                      font: ttf,
+                      font: ttfBold,
                     ),
                     textDirection: pw.TextDirection.rtl,
                     maxLines: 2,
@@ -518,7 +526,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
               fontWeight: pw.FontWeight.bold,
               color: PdfColors.white,
               fontSize: 10,
-              font: ttf,
+              font: ttfBold,
             ),
             headerDecoration: const pw.BoxDecoration(
               color: PdfColors.blueGrey,
@@ -538,8 +546,8 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
           if (report.notes != null && report.notes!.isNotEmpty) ...[
             pw.SizedBox(height: 20),
             pw.Text(
-              ArabicUtils.fix('ملاحظات:'),
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttf),
+              ArabicUtils.fix(lookupAppLocalizations(const Locale('ar')).notesColonLabel),
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttfBold),
               textDirection: pw.TextDirection.rtl,
             ),
             pw.Text(

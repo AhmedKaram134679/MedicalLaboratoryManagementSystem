@@ -32,7 +32,7 @@ class PatientRegistrationScreen extends StatefulWidget {
     // Allow digits and optional leading '+'
     final phoneRegex = RegExp(r'^\+?[0-9]{7,15}$');
     if (!phoneRegex.hasMatch(trimmed)) {
-      return 'رقم الهاتف غير صالح (يجب أن يحتوي على أرقام فقط بين 7 إلى 15 رقماً)';
+      return lookupAppLocalizations(const Locale('ar')).invalidPhoneNumberError;
     }
     return null;
   }
@@ -310,7 +310,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                       border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.person),
                     ),
-                    validator: (v) => v!.isEmpty ? 'يرجى إدخال الاسم' : null,
+                    validator: (v) => v!.isEmpty ? _l10n(context).pleaseEnterNameError : null,
                   ),
                 ),
               ],
@@ -318,10 +318,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             const SizedBox(height: 16),
             TextFormField(
               controller: _fileNoController,
-              decoration: const InputDecoration(
-                labelText: 'رقم الملف / ID (اختياري)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.description_outlined),
+              decoration: InputDecoration(
+                                labelText: _l10n(context).fileNoOptionalLabel,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.description_outlined),
               ),
             ),
             const SizedBox(height: 16),
@@ -340,7 +340,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                       if (v != null && v.trim().isNotEmpty) {
                         final parsed = int.tryParse(v.trim());
                         if (parsed == null || parsed < 0 || parsed > 150) {
-                          return 'يرجى إدخال سن صحيح (0 - 150)';
+                          return _l10n(context).invalidAgeRangeError;
                         }
                       }
                       return null;
@@ -469,7 +469,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             ),
             const SizedBox(height: 8),
             CheckboxListTile(
-              title: const Text('رقم واتساب؟'),
+              title: Text(_l10n(context).whatsappNumberQuestion),
               value: _isWhatsapp,
               onChanged: (v) => setState(() => _isWhatsapp = v!),
               controlAffinity: ListTileControlAffinity.leading,
@@ -522,7 +522,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                       child: DropdownButtonFormField<TestMetadataModel>(
                         initialValue: _selectedTests[index],
                         decoration: InputDecoration(
-                          labelText: 'التحليل ${index + 1}',
+                          labelText: _l10n(context).testNumberLabel(index + 1),
                           border: const OutlineInputBorder(),
                         ),
                         items: _availableTests
@@ -611,7 +611,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             Text(_l10n(context).billingSummaryTitle, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 20),
             _buildSummaryRow(
-              'إجمالي التحاليل (Total)',
+              _l10n(context).testsTotalLabel,
               _total.toStringAsFixed(2),
             ),
             const SizedBox(height: 12),
@@ -626,10 +626,10 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 if (v != null && v.trim().isNotEmpty) {
                   final parsed = double.tryParse(v.trim());
                   if (parsed == null || parsed < 0) {
-                    return 'يجب أن تكون قيمة الخصم رقماً موجباً أو صفراً';
+                    return _l10n(context).discountNonNegativeError;
                   }
                   if (parsed > _total) {
-                    return 'لا يمكن أن يتجاوز الخصم إجمالي التحاليل (${_total.toStringAsFixed(2)})';
+                    return _l10n(context).discountExceedsTotalError(_total.toStringAsFixed(2));
                   }
                 }
                 return null;
@@ -638,7 +638,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             ),
             const SizedBox(height: 12),
             _buildSummaryRow(
-              'الإجمالي الصافي (Net Total)',
+              _l10n(context).netTotalLabel,
               netTotal.toStringAsFixed(2),
               isBold: true,
             ),
@@ -654,7 +654,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 if (v != null && v.trim().isNotEmpty) {
                   final parsed = double.tryParse(v.trim());
                   if (parsed == null || parsed < 0) {
-                    return 'يجب أن يكون المبلغ المدفوع رقماً موجباً أو صفراً';
+                    return _l10n(context).paidNonNegativeError;
                   }
                 }
                 return null;
@@ -663,12 +663,12 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             ),
             const Divider(height: 32),
             _buildSummaryRow(
-              'المتبقي',
+              _l10n(context).remaining,
               remaining > 0
-                  ? '${remaining.toStringAsFixed(2)} (دين / مستحق)'
+                  ? _l10n(context).remainingDueValue(remaining.toStringAsFixed(2))
                   : overpayment > 0
-                      ? '${overpayment.toStringAsFixed(2)} (فائض / مسترد)'
-                      : '0.00 (خالص)',
+                      ? _l10n(context).overpaymentRefundValue(overpayment.toStringAsFixed(2))
+                      : _l10n(context).settledZeroValue,
               isBold: true,
               color: remaining > 0
                   ? Theme.of(context).colorScheme.error
@@ -699,11 +699,11 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 child: Text(
                   _isPrintingReceipt
                       ? (widget.editPatientId != null
-                            ? 'تحديث وطباعة'
-                            : 'حفظ وطباعة')
+                            ? _l10n(context).updateAndPrintAction
+                            : _l10n(context).saveAndPrintAction)
                       : (widget.editPatientId != null
-                            ? 'تحديث البيانات'
-                            : 'حفظ وتسجيل'),
+                            ? _l10n(context).updateDataAction
+                            : _l10n(context).saveAndRegisterAction),
                   style: const TextStyle(fontSize: 18),
                 ),
               ),
@@ -803,7 +803,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                   ],
                 ),
                 content: Text(
-                  'تنبيه: إزالة بعض الفحوصات سيؤدي إلى حذف $activeResultsCount نتيجة مسجلة بالفعل لها.\nهل أنت متأكد من المتابعة وحذف هذه النتائج؟',
+                  _l10n(context).confirmRemoveTestsWithResults(activeResultsCount),
                 ),
                 actions: [
                   TextButton(
@@ -910,7 +910,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
             if (mounted) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(SnackBar(content: Text('خطأ في الطباعة: $e')));
+              ).showSnackBar(SnackBar(content: Text(_l10n(context).printErrorWithDetails(e.toString()))));
             }
           }
         } else {
@@ -935,7 +935,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('خطأ في الحفظ: $e')));
+        ).showSnackBar(SnackBar(content: Text(_l10n(context).saveErrorWithDetails(e.toString()))));
       }
     }
   }

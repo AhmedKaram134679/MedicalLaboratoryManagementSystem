@@ -201,7 +201,6 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
 
   Widget _buildHeader() {
     final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -209,13 +208,13 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n?.dashboard ?? 'لوحة التحكم',
+              _l10n(context).dashboard,
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             Text(
-              'متابعة حالة المعمل لحظياً - ${intl.DateFormat('yyyy/MM/dd').format(DateTime.now())}',
+              _l10n(context).liveLabStatusSubtitle(intl.DateFormat('yyyy/MM/dd').format(DateTime.now())),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
               ),
@@ -254,28 +253,28 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         return Row(
           children: [
             _buildStatCard(
-              'مرضى اليوم',
+              _l10n(context).todayPatientsStat,
               data['patients'].toString(),
               Icons.people,
               Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
-              'تحاليل اليوم',
+              _l10n(context).todayTestsStat,
               data['tests'].toString(),
               Icons.science,
               Theme.of(context).colorScheme.tertiary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
-              'نتائج معلقة',
+              _l10n(context).pendingResultsStat,
               data['pending'].toString(),
               Icons.pending_actions,
               Theme.of(context).colorScheme.secondary,
             ),
             const SizedBox(width: 16),
             _buildStatCard(
-              'إيراد اليوم',
+              _l10n(context).todayRevenueStat,
               data['paid'] is num
                   ? (data['paid'] as num).toStringAsFixed(1)
                   : data['paid'].toString(),
@@ -284,7 +283,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
             ),
             const SizedBox(width: 16),
             _buildStatCard(
-              'ديون اليوم',
+              _l10n(context).todayDebtsStat,
               data['remaining'] is num
                   ? (data['remaining'] as num).toStringAsFixed(1)
                   : data['remaining'].toString(),
@@ -390,7 +389,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         final tests = snapshot.data!;
         return _buildCardTable(
-          columns: const ['ID', 'المريض', 'التحليل', 'الحالة', 'الوقت'],
+          columns: ['ID', _l10n(context).patientColumn, _l10n(context).testColumn, _l10n(context).statusColumn, _l10n(context).timeColumn],
           rows: tests
               .map(
                 (t) => [
@@ -434,7 +433,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         }
         final patients = snapshot.data!;
         return _buildCardTable(
-          columns: const ['ID', 'المريض', 'التحاليل', 'الطبيب', 'الحالة'],
+          columns: ['ID', _l10n(context).patientColumn, _l10n(context).testsColumn, _l10n(context).doctorColumn, _l10n(context).statusColumn],
           rows: patients
               .map(
                 (p) => [
@@ -443,7 +442,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                   p['test_count'].toString(),
                   p['doctor_name'] != null && p['doctor_name'].toString().isNotEmpty
                       ? ArabicUtils.formatDoctorName(p['doctor_name'].toString())
-                      : 'لا يوجد',
+                      : _l10n(context).noneLabel,
                   _buildStatusChip(p['overall_status']),
                 ],
               )
@@ -496,11 +495,21 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
   }
 
   Widget _buildStatusChip(String? status) {
+    final l10n = _l10n(context);
     Color color = Theme.of(context).colorScheme.onSurfaceVariant;
-    if (status == 'Pending' || status == 'غير مكتمل') color = Theme.of(context).colorScheme.tertiary;
+    if (status == 'Pending' || status == 'incomplete') color = Theme.of(context).colorScheme.tertiary;
     if (status == 'Draft') color = Theme.of(context).colorScheme.primary;
     if (status == 'Completed') color = Theme.of(context).colorScheme.secondary;
-    if (status == 'Approved' || status == 'مكتمل') color = Theme.of(context).colorScheme.secondary;
+    if (status == 'Approved' || status == 'complete') color = Theme.of(context).colorScheme.secondary;
+
+    final String label;
+    if (status == 'complete') {
+      label = l10n.statusComplete;
+    } else if (status == 'incomplete') {
+      label = l10n.statusIncomplete;
+    } else {
+      label = status ?? l10n.statusUnknown;
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -509,7 +518,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        status ?? 'غير معروف',
+        label,
         style: TextStyle(
           color: color,
           fontSize: 12,
@@ -593,7 +602,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                'عرض 10 من أصل $totalAlerts تنبيهاً',
+                                _l10n(context).showingTopAlertsCount(totalAlerts),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -615,7 +624,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
                                   Icon(Icons.pending_actions, size: 14, color: Theme.of(context).colorScheme.tertiary),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'إجمالي الفحوصات المعلقة: $totalPendingTests',
+                                    _l10n(context).totalPendingTestsCount(totalPendingTests),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -733,7 +742,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
         final totalAlerts = alerts.length;
         final displayAlerts = alerts.take(10).toList();
         final hasMore = totalAlerts > 10;
-        final summaryBadge = hasMore ? '   [عرض 10 من $totalAlerts تنبيهاً]' : '';
+        final summaryBadge = hasMore ? _l10n(context).showingTopAlertsBadge(totalAlerts) : '';
 
         // Extract total pending tests count indicator if available
         int? totalPendingTests;
@@ -743,7 +752,7 @@ class DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObs
             break;
           }
         }
-        final pendingBadge = totalPendingTests != null ? '   [إجمالي المعلق: $totalPendingTests]' : '';
+        final pendingBadge = totalPendingTests != null ? _l10n(context).totalPendingBadge(totalPendingTests) : '';
 
         final tickerText = displayAlerts.map((a) => a['message']).join('   |   ') + summaryBadge + pendingBadge;
 

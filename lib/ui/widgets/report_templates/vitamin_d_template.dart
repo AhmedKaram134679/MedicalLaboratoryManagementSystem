@@ -278,6 +278,7 @@ class VitaminDTemplate implements ReportTemplate {
                     ),
                   ),
                   child: TextFormField(
+                    key: ValueKey('${patientTestId}_$fieldName'),
                     initialValue: value,
                     style: style,
                     textAlign: TextAlign.center,

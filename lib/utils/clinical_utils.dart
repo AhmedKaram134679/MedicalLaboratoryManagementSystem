@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'arabic_utils.dart';
 import '../core/localization/app_localizations.dart';
+import 'arabic_utils.dart';
 import '../services/app_log.dart';
 
 /// Utility functions for clinical test evaluations and financial allocations
@@ -333,12 +333,16 @@ class ClinicalUtils {
   /// Validates password complexity against the system policy:
   /// - Cannot be 'admin'
   /// - Minimum 8 characters
-  static String? validatePasswordComplexity(String password) {
+  static String? validatePasswordComplexity(
+    String password, {
+    AppLocalizations? l10n,
+  }) {
+    final effectiveL10n = l10n ?? lookupAppLocalizations(const Locale('ar'));
     if (password.trim().toLowerCase() == 'admin') {
-      return 'لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية';
+      return effectiveL10n.passwordCannotBeAdmin;
     }
     if (password.length < 8) {
-      return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
+      return effectiveL10n.passwordMinLengthError;
     }
     return null;
   }

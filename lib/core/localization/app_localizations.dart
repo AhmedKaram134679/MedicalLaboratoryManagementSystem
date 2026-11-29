@@ -2456,11 +2456,1349 @@ abstract class AppLocalizations {
   /// **'There are unsaved changes on the current page. Do you want to discard them and continue?'**
   String get unsavedPageDataPrompt;
 
-  /// No description provided for @clickRelinkToReauth.
+  /// No description provided for @statusComplete.
   ///
   /// In en, this message translates to:
-  /// **'Please click \"Relink Account Now\" to re-authenticate.'**
-  String get clickRelinkToReauth;
+  /// **'Complete'**
+  String get statusComplete;
+
+  /// No description provided for @statusIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Incomplete'**
+  String get statusIncomplete;
+
+  /// No description provided for @statusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get statusUnknown;
+
+  /// No description provided for @continueUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Upgrade'**
+  String get continueUpgrade;
+
+  /// No description provided for @passwordCannotBeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot use \"admin\" as a password for security reasons'**
+  String get passwordCannotBeAdmin;
+
+  /// No description provided for @passwordMinLengthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters'**
+  String get passwordMinLengthError;
+
+  /// No description provided for @requestUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Unlock'**
+  String get requestUnlockAction;
+
+  /// No description provided for @defaultAdminSecurityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You signed in using the default administrator credentials (admin / admin).\n\nFor system security and laboratory data protection, it is strongly recommended to update the password or create a dedicated administrator account.'**
+  String get defaultAdminSecurityNotice;
+
+  /// No description provided for @passwordsDoNotMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get passwordsDoNotMatch;
+
+  /// No description provided for @updateErrorWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Error updating: {error}'**
+  String updateErrorWithDetails(String error);
+
+  /// No description provided for @confirmDeletePatientWithResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Patient \"{name}\" has recorded test results.\n\nConfirming deletion will permanently delete the patient and all related results.\n\nAre you sure?'**
+  String confirmDeletePatientWithResults(String name);
+
+  /// No description provided for @patientDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Patient \"{name}\" deleted successfully'**
+  String patientDeletedSuccess(String name);
+
+  /// No description provided for @pageWithCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} (Count: {count})'**
+  String pageWithCount(int page, int count);
+
+  /// No description provided for @pleaseEnterUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter username'**
+  String get pleaseEnterUsername;
+
+  /// No description provided for @waitBeforeNewRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait a few seconds before sending a new request.'**
+  String get waitBeforeNewRequest;
+
+  /// No description provided for @requestReceivedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Received'**
+  String get requestReceivedTitle;
+
+  /// No description provided for @recoveryRequestSubmittedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If the account is registered in the system, a password recovery request has been sent to the laboratory administrator for review and approval.'**
+  String get recoveryRequestSubmittedBody;
+
+  /// No description provided for @okAction.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get okAction;
+
+  /// No description provided for @pendingRecoveryRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Recovery Request'**
+  String get pendingRecoveryRequestTitle;
+
+  /// No description provided for @requestLimitExceededTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Limit Exceeded'**
+  String get requestLimitExceededTitle;
+
+  /// No description provided for @gotItAction.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get gotItAction;
+
+  /// No description provided for @unableToSendRequestNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to send request right now. Please try again later.'**
+  String get unableToSendRequestNow;
+
+  /// No description provided for @passwordRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Recovery'**
+  String get passwordRecoveryTitle;
+
+  /// No description provided for @requestPasswordRecoveryHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Password Recovery'**
+  String get requestPasswordRecoveryHeading;
+
+  /// No description provided for @enterUsernameForRecoveryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your username to send a password recovery request to the system administrator.'**
+  String get enterUsernameForRecoveryHint;
+
+  /// No description provided for @sendRequestAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Request'**
+  String get sendRequestAction;
+
+  /// No description provided for @backToLoginAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Login'**
+  String get backToLoginAction;
+
+  /// No description provided for @reportIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Report ID: {id}'**
+  String reportIdLabel(String id);
+
+  /// No description provided for @createdAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Created At: {date}'**
+  String createdAtLabel(String date);
+
+  /// No description provided for @createdByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'By: {user}'**
+  String createdByLabel(String user);
+
+  /// No description provided for @saveErrorWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Save error: {error}'**
+  String saveErrorWithDetails(String error);
+
+  /// No description provided for @approveErrorWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval error: {error}'**
+  String approveErrorWithDetails(String error);
+
+  /// No description provided for @readyForApprovalStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for Approval'**
+  String get readyForApprovalStatus;
+
+  /// No description provided for @notesColonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes:'**
+  String get notesColonLabel;
+
+  /// No description provided for @liveLabStatusSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live laboratory status - {date}'**
+  String liveLabStatusSubtitle(String date);
+
+  /// No description provided for @todayPatientsStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Patients'**
+  String get todayPatientsStat;
+
+  /// No description provided for @todayTestsStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Tests'**
+  String get todayTestsStat;
+
+  /// No description provided for @pendingResultsStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Results'**
+  String get pendingResultsStat;
+
+  /// No description provided for @todayRevenueStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Revenue'**
+  String get todayRevenueStat;
+
+  /// No description provided for @todayDebtsStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Debts'**
+  String get todayDebtsStat;
+
+  /// No description provided for @patientColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Patient'**
+  String get patientColumn;
+
+  /// No description provided for @testColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get testColumn;
+
+  /// No description provided for @testsColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests'**
+  String get testsColumn;
+
+  /// No description provided for @statusColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get statusColumn;
+
+  /// No description provided for @timeColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timeColumn;
+
+  /// No description provided for @doctorColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor'**
+  String get doctorColumn;
+
+  /// No description provided for @showingTopAlertsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing 10 of {total} alerts'**
+  String showingTopAlertsCount(int total);
+
+  /// No description provided for @totalPendingTestsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Total pending tests: {total}'**
+  String totalPendingTestsCount(int total);
+
+  /// No description provided for @showingTopAlertsBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'   [Showing 10 of {total} alerts]'**
+  String showingTopAlertsBadge(int total);
+
+  /// No description provided for @totalPendingBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'   [Total pending: {total}]'**
+  String totalPendingBadge(int total);
+
+  /// No description provided for @rejectionReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason is required and cannot be empty'**
+  String get rejectionReasonRequired;
+
+  /// No description provided for @accountUnlockedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Account \"{username}\" unlocked successfully'**
+  String accountUnlockedSuccess(String username);
+
+  /// No description provided for @rejectRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject Request: {requestType}'**
+  String rejectRequestTitle(String requestType);
+
+  /// No description provided for @enterRejectionReasonPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a rejection reason for user \"{username}\" (required):'**
+  String enterRejectionReasonPrompt(String username);
+
+  /// No description provided for @rejectionReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection Reason *'**
+  String get rejectionReasonLabel;
+
+  /// No description provided for @rejectionReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter administrative rejection reason here...'**
+  String get rejectionReasonHint;
+
+  /// No description provided for @requestRejectedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Request #{id} rejected successfully'**
+  String requestRejectedSuccess(int id);
+
+  /// No description provided for @rejectRequestError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error rejecting request: {error}'**
+  String rejectRequestError(String error);
+
+  /// No description provided for @confirmRejectionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Rejection'**
+  String get confirmRejectionAction;
+
+  /// No description provided for @unlockAccountRequestType.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Account'**
+  String get unlockAccountRequestType;
+
+  /// No description provided for @expandSidebarTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand Sidebar'**
+  String get expandSidebarTooltip;
+
+  /// No description provided for @collapseSidebarTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse Sidebar'**
+  String get collapseSidebarTooltip;
+
+  /// No description provided for @adminRequestsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin Requests'**
+  String get adminRequestsNav;
+
+  /// No description provided for @lightModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Mode'**
+  String get lightModeLabel;
+
+  /// No description provided for @darkModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark Mode'**
+  String get darkModeLabel;
+
+  /// No description provided for @confirmLogoutPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to log out?'**
+  String get confirmLogoutPrompt;
+
+  /// No description provided for @enterCurrentPasswordError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your current password'**
+  String get enterCurrentPasswordError;
+
+  /// No description provided for @enterNewPasswordError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a new password'**
+  String get enterNewPasswordError;
+
+  /// No description provided for @incorrectCurrentPasswordError.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password is incorrect'**
+  String get incorrectCurrentPasswordError;
+
+  /// No description provided for @changePasswordError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error changing password: {error}'**
+  String changePasswordError(String error);
+
+  /// No description provided for @testsCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tests'**
+  String testsCountLabel(int count);
+
+  /// No description provided for @visitDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit Date'**
+  String get visitDateLabel;
+
+  /// No description provided for @unapproveAdminAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unapprove (Admin)'**
+  String get unapproveAdminAction;
+
+  /// No description provided for @requestUnapproveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Unapproval'**
+  String get requestUnapproveAction;
+
+  /// No description provided for @approveResultError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to approve result: {error}'**
+  String approveResultError(String error);
+
+  /// No description provided for @printErrorWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Print error: {error}'**
+  String printErrorWithDetails(String error);
+
+  /// No description provided for @invalidPhoneNumberError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid phone number (must contain 7 to 15 digits only)'**
+  String get invalidPhoneNumberError;
+
+  /// No description provided for @pleaseEnterNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter name'**
+  String get pleaseEnterNameError;
+
+  /// No description provided for @fileNoOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'File No / ID (Optional)'**
+  String get fileNoOptionalLabel;
+
+  /// No description provided for @invalidAgeRangeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid age (0 - 150)'**
+  String get invalidAgeRangeError;
+
+  /// No description provided for @whatsappNumberQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp number?'**
+  String get whatsappNumberQuestion;
+
+  /// No description provided for @testNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test {number}'**
+  String testNumberLabel(int number);
+
+  /// No description provided for @testsTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests Total'**
+  String get testsTotalLabel;
+
+  /// No description provided for @discountNonNegativeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount must be zero or a positive number'**
+  String get discountNonNegativeError;
+
+  /// No description provided for @discountExceedsTotalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount cannot exceed total tests ({total})'**
+  String discountExceedsTotalError(String total);
+
+  /// No description provided for @netTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Net Total'**
+  String get netTotalLabel;
+
+  /// No description provided for @paidNonNegativeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid amount must be zero or a positive number'**
+  String get paidNonNegativeError;
+
+  /// No description provided for @remainingDueValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} (Debt / Due)'**
+  String remainingDueValue(String amount);
+
+  /// No description provided for @overpaymentRefundValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} (Overpayment / Change)'**
+  String overpaymentRefundValue(String amount);
+
+  /// No description provided for @settledZeroValue.
+  ///
+  /// In en, this message translates to:
+  /// **'0.00 (Settled)'**
+  String get settledZeroValue;
+
+  /// No description provided for @updateAndPrintAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update & Print'**
+  String get updateAndPrintAction;
+
+  /// No description provided for @saveAndPrintAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Print'**
+  String get saveAndPrintAction;
+
+  /// No description provided for @updateDataAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Data'**
+  String get updateDataAction;
+
+  /// No description provided for @saveAndRegisterAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Register'**
+  String get saveAndRegisterAction;
+
+  /// No description provided for @confirmRemoveTestsWithResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Removing some tests will delete {count} already-recorded result(s).\nAre you sure you want to continue and delete these results?'**
+  String confirmRemoveTestsWithResults(int count);
+
+  /// No description provided for @statementColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Item'**
+  String get statementColumn;
+
+  /// No description provided for @valueColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get valueColumn;
+
+  /// No description provided for @totalPatientsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Patients'**
+  String get totalPatientsLabel;
+
+  /// No description provided for @totalTestsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Tests'**
+  String get totalTestsLabel;
+
+  /// No description provided for @revenuesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revenue'**
+  String get revenuesLabel;
+
+  /// No description provided for @collectedAmountsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected Amounts'**
+  String get collectedAmountsLabel;
+
+  /// No description provided for @remainingDebtsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining Debts'**
+  String get remainingDebtsLabel;
+
+  /// No description provided for @overpaidAmountsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Overpaid Amounts'**
+  String get overpaidAmountsLabel;
+
+  /// No description provided for @approvedResultsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved Results'**
+  String get approvedResultsLabel;
+
+  /// No description provided for @awaitingApprovalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting Approval'**
+  String get awaitingApprovalLabel;
+
+  /// No description provided for @financialSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial Summary'**
+  String get financialSummaryTitle;
+
+  /// No description provided for @overpaidSummaryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Overpaid: {amount}'**
+  String overpaidSummaryLabel(String amount);
+
+  /// No description provided for @netRevenueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Net Revenue'**
+  String get netRevenueLabel;
+
+  /// No description provided for @patientsByDoctorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Patients Distribution by Doctor'**
+  String get patientsByDoctorTitle;
+
+  /// No description provided for @summaryReportDefaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary Report - {date}'**
+  String summaryReportDefaultTitle(String date);
+
+  /// No description provided for @pleaseEnterReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter report title'**
+  String get pleaseEnterReportTitle;
+
+  /// No description provided for @confirmDeleteReportPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to permanently delete report \"{title}\"?'**
+  String confirmDeleteReportPermanent(String title);
+
+  /// No description provided for @reportDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Report \"{title}\" deleted successfully'**
+  String reportDeletedSuccess(String title);
+
+  /// No description provided for @backupUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'An unexpected error occurred during backup.'**
+  String get backupUnexpectedError;
+
+  /// No description provided for @backupFolderNotSelectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'No Google Drive backup folder selected. Please select a folder from Settings first.'**
+  String get backupFolderNotSelectedError;
+
+  /// No description provided for @driveNotConnectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive is not connected or signed in. Please set up the connection first.'**
+  String get driveNotConnectedError;
+
+  /// No description provided for @legacyCredentialsDetectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy credentials format detected. Please relink your Google Drive account to upgrade encryption.'**
+  String get legacyCredentialsDetectedError;
+
+  /// No description provided for @dpapiKeyAccessFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to access Windows DPAPI secure encryption key. Please check system permissions.'**
+  String get dpapiKeyAccessFailedError;
+
+  /// No description provided for @backupCryptoFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to encrypt or decrypt the backup. Please check the encryption key and app permissions.'**
+  String get backupCryptoFailedError;
+
+  /// No description provided for @restoreIntegrityFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored database integrity check failed. Your previous database backup was preserved automatically.'**
+  String get restoreIntegrityFailedError;
+
+  /// No description provided for @driveNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to Google Drive servers. Please check your internet connection and try again.'**
+  String get driveNetworkError;
+
+  /// No description provided for @insufficientStorageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient storage space on Google Drive or local disk to complete the operation.'**
+  String get insufficientStorageError;
+
+  /// No description provided for @backupFileNotFoundError.
+  ///
+  /// In en, this message translates to:
+  /// **'The requested backup file was not found or was deleted from Google Drive.'**
+  String get backupFileNotFoundError;
+
+  /// No description provided for @driveSessionExpiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive session expired or insufficient permissions. Please reconfigure the connection.'**
+  String get driveSessionExpiredError;
+
+  /// No description provided for @backupFileCorruptError.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup file format is invalid or the file is corrupted.'**
+  String get backupFileCorruptError;
+
+  /// No description provided for @backupFailedWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed: {details}'**
+  String backupFailedWithDetails(String details);
+
+  /// No description provided for @existingFolderVerifyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing folder (check account)'**
+  String get existingFolderVerifyAccount;
+
+  /// No description provided for @startingProgressStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting...'**
+  String get startingProgressStatus;
+
+  /// No description provided for @connectedToDriveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to Google Drive'**
+  String get connectedToDriveStatus;
+
+  /// No description provided for @notConnectedToDriveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to Google Drive'**
+  String get notConnectedToDriveStatus;
+
+  /// No description provided for @driveConnectedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can now run manual and scheduled cloud backups.'**
+  String get driveConnectedSubtitle;
+
+  /// No description provided for @driveDisconnectedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please set up the connection to enable cloud backups.'**
+  String get driveDisconnectedSubtitle;
+
+  /// No description provided for @reconfigureAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconfigure'**
+  String get reconfigureAction;
+
+  /// No description provided for @setupConnectionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup Connection'**
+  String get setupConnectionAction;
+
+  /// No description provided for @monthNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Month {month}'**
+  String monthNumberLabel(int month);
+
+  /// No description provided for @fileNameColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'File Name'**
+  String get fileNameColumn;
+
+  /// No description provided for @dateColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dateColumn;
+
+  /// No description provided for @sizeColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get sizeColumn;
+
+  /// No description provided for @restoringDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring Data'**
+  String get restoringDataTitle;
+
+  /// No description provided for @downloadingFromDriveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading from Google Drive...'**
+  String get downloadingFromDriveStatus;
+
+  /// No description provided for @restoreSuccessRestartNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore completed successfully. Please restart the application.'**
+  String get restoreSuccessRestartNotice;
+
+  /// No description provided for @detailsWithValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Details: {details}'**
+  String detailsWithValue(String details);
+
+  /// No description provided for @rollbackBackupPreservedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'To protect laboratory data, a full rollback copy of your previous database was preserved at:\n{path}'**
+  String rollbackBackupPreservedNotice(String path);
+
+  /// No description provided for @rollbackFailedWithDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Rollback failed: {message}'**
+  String rollbackFailedWithDetails(String message);
+
+  /// No description provided for @noFolderSelectedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No folder selected yet.'**
+  String get noFolderSelectedYet;
+
+  /// No description provided for @untitledFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get untitledFolder;
+
+  /// No description provided for @scheduledBackupType.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled Backup'**
+  String get scheduledBackupType;
+
+  /// No description provided for @manualBackupType.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Backup'**
+  String get manualBackupType;
+
+  /// No description provided for @errorWithMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {message}'**
+  String errorWithMessage(String message);
+
+  /// No description provided for @succeededLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get succeededLabel;
+
+  /// No description provided for @failedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get failedLabel;
+
+  /// No description provided for @inventoryReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory Report'**
+  String get inventoryReportTitle;
+
+  /// No description provided for @itemNameColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Item Name'**
+  String get itemNameColumn;
+
+  /// No description provided for @typeColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get typeColumn;
+
+  /// No description provided for @quantityColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get quantityColumn;
+
+  /// No description provided for @safeStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe'**
+  String get safeStatusLabel;
+
+  /// No description provided for @warningStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get warningStatusLabel;
+
+  /// No description provided for @criticalStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical'**
+  String get criticalStatusLabel;
+
+  /// No description provided for @addNewItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add New Item'**
+  String get addNewItemTitle;
+
+  /// No description provided for @editItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Item'**
+  String get editItemTitle;
+
+  /// No description provided for @itemNameRequiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item Name *'**
+  String get itemNameRequiredLabel;
+
+  /// No description provided for @fieldRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required'**
+  String get fieldRequiredError;
+
+  /// No description provided for @typeRequiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type *'**
+  String get typeRequiredLabel;
+
+  /// No description provided for @requiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get requiredError;
+
+  /// No description provided for @unitRequiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit *'**
+  String get unitRequiredLabel;
+
+  /// No description provided for @currentQuantityRequiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Quantity *'**
+  String get currentQuantityRequiredLabel;
+
+  /// No description provided for @nonNegativeNumberError.
+  ///
+  /// In en, this message translates to:
+  /// **'Must be zero or a positive value'**
+  String get nonNegativeNumberError;
+
+  /// No description provided for @alertThresholdRequiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert Threshold *'**
+  String get alertThresholdRequiredLabel;
+
+  /// No description provided for @invalidDateFormatError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid date format'**
+  String get invalidDateFormatError;
+
+  /// No description provided for @expiredDateInPastError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot select an expiry date in the past'**
+  String get expiredDateInPastError;
+
+  /// No description provided for @helpItemNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Item Name:'**
+  String get helpItemNameTitle;
+
+  /// No description provided for @helpItemNameDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Full clear name (e.g., Glucose Reagent).'**
+  String get helpItemNameDesc;
+
+  /// No description provided for @helpTypeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Type:'**
+  String get helpTypeTitle;
+
+  /// No description provided for @helpTypeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Item classification (Reagents, Consumables, Tools).'**
+  String get helpTypeDesc;
+
+  /// No description provided for @helpQuantityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity:'**
+  String get helpQuantityTitle;
+
+  /// No description provided for @helpQuantityDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Current quantity available in the laboratory.'**
+  String get helpQuantityDesc;
+
+  /// No description provided for @helpUnitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit:'**
+  String get helpUnitTitle;
+
+  /// No description provided for @helpUnitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit of measurement (Piece, Box, Liter, etc.).'**
+  String get helpUnitDesc;
+
+  /// No description provided for @helpMinThresholdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum Threshold:'**
+  String get helpMinThresholdTitle;
+
+  /// No description provided for @helpMinThresholdDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest allowed quantity before a low-stock alert appears.'**
+  String get helpMinThresholdDesc;
+
+  /// No description provided for @helpExpiryDateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry Date:'**
+  String get helpExpiryDateTitle;
+
+  /// No description provided for @helpExpiryDateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Item expiration date (important for alerts).'**
+  String get helpExpiryDateDesc;
+
+  /// No description provided for @confirmDeleteItemNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete \"{name}\"?'**
+  String confirmDeleteItemNamed(String name);
+
+  /// No description provided for @priceWithValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: {price}'**
+  String priceWithValue(String price);
+
+  /// No description provided for @userRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Username: {username} - Role: {role}'**
+  String userRowSubtitle(String username, String role);
+
+  /// No description provided for @labNamePositionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab Name Position'**
+  String get labNamePositionLabel;
+
+  /// No description provided for @logoPositionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Logo Position'**
+  String get logoPositionLabel;
+
+  /// No description provided for @phonePositionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone Position'**
+  String get phonePositionLabel;
+
+  /// No description provided for @addressPositionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Address Position'**
+  String get addressPositionLabel;
+
+  /// No description provided for @exportAuditCsvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Audit Logs (CSV)'**
+  String get exportAuditCsvTitle;
+
+  /// No description provided for @auditExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit log exported successfully to: {path}'**
+  String auditExportSuccess(String path);
+
+  /// No description provided for @auditExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to export audit log: {error}'**
+  String auditExportError(String error);
+
+  /// No description provided for @totalLogsRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total logs: {total} (showing {start} - {end})'**
+  String totalLogsRangeLabel(int total, int start, int end);
+
+  /// No description provided for @searchLogsRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results: {total} log(s) (showing {start} - {end})'**
+  String searchLogsRangeLabel(int total, int start, int end);
+
+  /// No description provided for @noAuditLogsMatchingQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'No logs matching \"{query}\"'**
+  String noAuditLogsMatchingQuery(String query);
+
+  /// No description provided for @noAuditLogsCurrently.
+  ///
+  /// In en, this message translates to:
+  /// **'No audit logs currently'**
+  String get noAuditLogsCurrently;
+
+  /// No description provided for @pageOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {total}'**
+  String pageOfTotal(int page, int total);
+
+  /// No description provided for @addNewTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add New Test'**
+  String get addNewTestTitle;
+
+  /// No description provided for @editTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Test'**
+  String get editTestTitle;
+
+  /// No description provided for @testNameRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Test name is required and cannot be empty'**
+  String get testNameRequiredError;
+
+  /// No description provided for @unitWithValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit: {unit}'**
+  String unitWithValue(String unit);
+
+  /// No description provided for @invalidValueError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid'**
+  String get invalidValueError;
+
+  /// No description provided for @confirmDeleteTestNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete test \"{name}\"?'**
+  String confirmDeleteTestNamed(String name);
+
+  /// No description provided for @testFieldsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Fields: {name}'**
+  String testFieldsTitle(String name);
+
+  /// No description provided for @noCustomTestFieldsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom fields added for this test yet.\nStandard tests (Stool, Urine, Vitamin D) use built-in templates, or you can add additional fields here.'**
+  String get noCustomTestFieldsHint;
+
+  /// No description provided for @unitAndRangeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit: {unit} | Normal Range: {range}'**
+  String unitAndRangeSubtitle(String unit, String range);
+
+  /// No description provided for @cannotDeleteLinkedTestField.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot delete field \"{name}\" because it is linked to previous patient test results.'**
+  String cannotDeleteLinkedTestField(String name);
+
+  /// No description provided for @confirmDeleteTestFieldNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete field \"{name}\" from this test?'**
+  String confirmDeleteTestFieldNamed(String name);
+
+  /// No description provided for @deleteFieldError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to delete field: {error}'**
+  String deleteFieldError(String error);
+
+  /// No description provided for @addTestFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Test Field'**
+  String get addTestFieldTitle;
+
+  /// No description provided for @editTestFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Test Field'**
+  String get editTestFieldTitle;
+
+  /// No description provided for @addNewDoctorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add New Doctor'**
+  String get addNewDoctorTitle;
+
+  /// No description provided for @editDoctorNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Doctor Name'**
+  String get editDoctorNameTitle;
+
+  /// No description provided for @confirmDeleteDoctorNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete doctor \"{name}\"?'**
+  String confirmDeleteDoctorNamed(String name);
+
+  /// No description provided for @saveLogoError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save logo image: {error}'**
+  String saveLogoError(String error);
+
+  /// No description provided for @addNewUserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add New User'**
+  String get addNewUserTitle;
+
+  /// No description provided for @editUserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit User: {username}'**
+  String editUserTitle(String username);
+
+  /// No description provided for @newPasswordOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password (Optional)'**
+  String get newPasswordOptionalLabel;
+
+  /// No description provided for @userAddedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'User added successfully'**
+  String get userAddedSuccess;
+
+  /// No description provided for @userUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'User updated successfully'**
+  String get userUpdatedSuccess;
+
+  /// No description provided for @confirmUnlockUserPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to remove the security lockout for \"{username}\" and allow immediate sign-in?'**
+  String confirmUnlockUserPrompt(String username);
+
+  /// No description provided for @confirmDeleteUserNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete user \"{username}\"?'**
+  String confirmDeleteUserNamed(String username);
+
+  /// No description provided for @reportsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get reportsNav;
+
+  /// No description provided for @backupsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get backupsNav;
 }
 
 class _AppLocalizationsDelegate

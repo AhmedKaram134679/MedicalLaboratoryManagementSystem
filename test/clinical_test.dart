@@ -1549,5 +1549,77 @@ void main() {
       expect(ServiceLocalization.translateAuditLog(restoreModel, l10n: ar), contains('استرجاع تلقائي للمخزون: 2.5 (Glucose Reagent)'));
     });
 
+    test('Test 170: Path 2 Item 3 - PatientService and StatisticsService return canonical complete/incomplete overall_status codes', () async {
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final nowIso = DateTime.now().toIso8601String();
+      final testMetaId = await db.insert('tests_metadata', {
+        'name': 'CBC',
+        'price': 100.0,
+      });
+
+      final completePatientId = await db.insert('patients', {
+        'daily_id': 1,
+        'name': 'Complete Patient',
+        'gender': 'Male',
+        'created_at': nowIso,
+      });
+      await db.insert('patient_tests', {
+        'patient_id': completePatientId,
+        'test_id': testMetaId,
+        'total_price': 100.0,
+        'status': 'Approved',
+        'created_at': nowIso,
+      });
+
+      final incompletePatientId = await db.insert('patients', {
+        'daily_id': 2,
+        'name': 'Incomplete Patient',
+        'gender': 'Female',
+        'created_at': nowIso,
+      });
+      await db.insert('patient_tests', {
+        'patient_id': incompletePatientId,
+        'test_id': testMetaId,
+        'total_price': 100.0,
+        'status': 'Draft',
+        'created_at': nowIso,
+      });
+
+      final patientService = PatientService();
+      final statsService = StatisticsService();
+
+      // 1. getPatientSummary returns canonical 'complete' / 'incomplete'
+      final completeSummary = await patientService.getPatientSummary(completePatientId);
+      final incompleteSummary = await patientService.getPatientSummary(incompletePatientId);
+      expect(completeSummary?['overall_status'], equals('complete'));
+      expect(incompleteSummary?['overall_status'], equals('incomplete'));
+
+      // 2. getPatientsTodayMap returns canonical 'complete' / 'incomplete'
+      final todayPatients = await patientService.getPatientsTodayMap();
+      final todayComplete = todayPatients.firstWhere((p) => p['id'] == completePatientId);
+      final todayIncomplete = todayPatients.firstWhere((p) => p['id'] == incompletePatientId);
+      expect(todayComplete['overall_status'], equals('complete'));
+      expect(todayIncomplete['overall_status'], equals('incomplete'));
+
+      // 3. StatisticsService.getTodayPatientsDetails returns canonical 'complete' / 'incomplete'
+      final statsToday = await statsService.getTodayPatientsDetails();
+      final statsComplete = statsToday.firstWhere((p) => p['id'] == completePatientId);
+      final statsIncomplete = statsToday.firstWhere((p) => p['id'] == incompletePatientId);
+      expect(statsComplete['overall_status'], equals('complete'));
+      expect(statsIncomplete['overall_status'], equals('incomplete'));
+
+      // 4. Localized display strings exist in both EN and AR
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      expect(en.statusComplete, equals('Complete'));
+      expect(en.statusIncomplete, equals('Incomplete'));
+      expect(en.statusUnknown, equals('Unknown'));
+      expect(ar.statusComplete, equals('مكتمل'));
+      expect(ar.statusIncomplete, equals('غير مكتمل'));
+      expect(ar.statusUnknown, equals('غير معروف'));
+    });
+
   });
 }

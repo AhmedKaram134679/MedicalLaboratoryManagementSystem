@@ -4,6 +4,36 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/clinical_utils.dart';
 import 'app_log.dart';
+import 'settings_service.dart';
+
+class _Pbkdf2CalibrationParams {
+  final int runs;
+  final int iterations;
+
+  const _Pbkdf2CalibrationParams({
+    required this.runs,
+    required this.iterations,
+  });
+}
+
+/// Pure top-level worker for compute() isolate execution of PBKDF2 calibration.
+/// Returns elapsed benchmark durations in microseconds.
+List<int> _runPbkdf2CalibrationBenchmark(_Pbkdf2CalibrationParams params) {
+  final effectiveRuns = params.runs < 1 ? 1 : params.runs;
+  final elapsedMicros = <int>[];
+  const benchSalt = '0123456789abcdef0123456789abcdef';
+  for (int i = 0; i < effectiveRuns; i++) {
+    final sw = Stopwatch()..start();
+    PasswordHasher.hashPassword(
+      'CalibrationBenchmark#2026',
+      salt: benchSalt,
+      iterations: params.iterations,
+    );
+    sw.stop();
+    elapsedMicros.add(sw.elapsedMicroseconds);
+  }
+  return elapsedMicros;
+}
 
 class _Pbkdf2HashParams {
   final String password;
@@ -146,6 +176,79 @@ class PasswordHasher {
       );
     }
     return hashIterations;
+  }
+
+  /// Runs the [runs]-iteration (default 5) PBKDF2 benchmark off the UI thread
+  /// inside `compute(...)` at [targetIterations] (600,000), stepping down to
+  /// [fallbackIterations] (210,000) only if the median exceeds [maxMedian] (1.5s).
+  static Future<int> calibrateIterationsAsync({
+    int runs = 5,
+    Duration maxMedian = maxCalibrationMedian,
+    @visibleForTesting List<Duration>? simulatedDurationsForTesting,
+  }) async {
+    final List<Duration> samples;
+    if (simulatedDurationsForTesting != null && simulatedDurationsForTesting.isNotEmpty) {
+      samples = List<Duration>.from(simulatedDurationsForTesting);
+    } else {
+      final params = _Pbkdf2CalibrationParams(
+        runs: runs < 1 ? 1 : runs,
+        iterations: targetIterations,
+      );
+      List<int> micros;
+      try {
+        micros = await compute(_runPbkdf2CalibrationBenchmark, params);
+      } catch (e) {
+        AppLog.warning('[PasswordHasher] compute() calibration failed, falling back to direct benchmark: $e');
+        micros = _runPbkdf2CalibrationBenchmark(params);
+      }
+      samples = micros.map((us) => Duration(microseconds: us)).toList();
+    }
+    return calibrateIterations(
+      runs: runs,
+      maxMedian: maxMedian,
+      simulatedDurationsForTesting: samples,
+    );
+  }
+
+  /// Applies the persisted calibrated PBKDF2 iteration count from `app_settings`
+  /// when it matches [appVersion]; otherwise runs calibration once off the UI
+  /// thread via `compute(...)` and persists the calibrated iteration count and
+  /// [appVersion] in `app_settings`.
+  static Future<int> initializeCalibratedIterations({
+    SettingsService? settingsService,
+    String appVersion = SettingsService.currentAppVersion,
+    int runs = 5,
+    Duration maxMedian = maxCalibrationMedian,
+    @visibleForTesting List<Duration>? simulatedDurationsForTesting,
+  }) async {
+    final settings = settingsService ?? SettingsService();
+    final savedVersion = await settings.getPbkdf2CalibratedAppVersion();
+    final savedIterations = await settings.getPbkdf2Iterations();
+
+    final hasValidSavedCalibration =
+        savedVersion == appVersion &&
+        savedIterations != null &&
+        (savedIterations == targetIterations || savedIterations == fallbackIterations);
+
+    if (hasValidSavedCalibration) {
+      hashIterations = savedIterations;
+      AppLog.info(
+        '[PasswordHasher] Applied persisted PBKDF2 calibration ($savedIterations iterations) '
+        'for app version $appVersion.',
+      );
+      return hashIterations;
+    }
+
+    final calibrated = await calibrateIterationsAsync(
+      runs: runs,
+      maxMedian: maxMedian,
+      simulatedDurationsForTesting: simulatedDurationsForTesting,
+    );
+    await settings.savePbkdf2Calibration(
+      iterations: calibrated,
+      appVersion: appVersion,
+    );
+    return calibrated;
   }
 
   /// Generates a cryptographically secure random salt of [length] bytes (default 16 bytes = 32 hex chars)

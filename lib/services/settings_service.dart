@@ -6,6 +6,7 @@ class SettingsService {
 
   // Unified canonical default fallback values
   static const String defaultLabName = 'Medical Laboratory';
+  static const String currentAppVersion = '1.0.0+1';
 
   // Unified canonical setting keys
   static const String keyLabName = 'lab_name';
@@ -21,6 +22,8 @@ class SettingsService {
   static const String keyReportPosLabPhone = 'report_pos_lab_phone';
   static const String keyReportPosLabLogo = 'report_pos_lab_logo';
   static const String keyUsePreprintedLetterhead = 'use_preprinted_letterhead';
+  static const String keyPbkdf2Iterations = 'pbkdf2_iterations';
+  static const String keyPbkdf2CalibratedAppVersion = 'pbkdf2_calibrated_app_version';
 
   Future<void> saveSetting(String key, String value) async {
     final db = await _dbService.database;
@@ -72,6 +75,26 @@ class SettingsService {
   Future<bool> getUsePreprintedLetterhead() async {
     final val = await getSetting(keyUsePreprintedLetterhead);
     return val == 'true';
+  }
+
+  /// Returns the persisted calibrated PBKDF2 iteration count, or `null` if unset/invalid.
+  Future<int?> getPbkdf2Iterations() async {
+    final raw = await getSetting(keyPbkdf2Iterations);
+    if (raw == null || raw.isEmpty) return null;
+    return int.tryParse(raw.trim());
+  }
+
+  /// Returns the app version under which PBKDF2 iterations were last calibrated.
+  Future<String?> getPbkdf2CalibratedAppVersion() =>
+      getSetting(keyPbkdf2CalibratedAppVersion);
+
+  /// Persists the calibrated PBKDF2 iteration count together with the app version.
+  Future<void> savePbkdf2Calibration({
+    required int iterations,
+    required String appVersion,
+  }) async {
+    await saveSetting(keyPbkdf2Iterations, iterations.toString());
+    await saveSetting(keyPbkdf2CalibratedAppVersion, appVersion);
   }
 
   /// Retrieves the unified laboratory configuration profile map.

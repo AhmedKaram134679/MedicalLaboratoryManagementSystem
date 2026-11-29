@@ -448,12 +448,12 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
                         subtitle: Row(
                           children: [
                             Text(
-                              '${p['test_count'] ?? 0} تحاليل',
+                              _l10n(context).testsCountLabel((p['test_count'] as int?) ?? 0),
                               style: const TextStyle(fontSize: 12),
                             ),
                             const Spacer(),
                             _buildStatusChip(
-                              p['overall_status'] ?? 'غير مكتمل',
+                              p['overall_status'] ?? 'incomplete',
                             ),
                           ],
                         ),
@@ -470,8 +470,10 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
   }
 
   Widget _buildStatusChip(String status) {
-    bool isComplete = status == 'مكتمل';
+    final l10n = _l10n(context);
+    final bool isComplete = status == 'complete';
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final String label = isComplete ? l10n.statusComplete : l10n.statusIncomplete;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -481,7 +483,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        status,
+        label,
         style: TextStyle(
           color: isComplete
               ? (isDark ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.secondary)
@@ -597,23 +599,23 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _headerItem('اسم المريض', _selectedPatient!['name']),
+          _headerItem(_l10n(context).patientNameLabel, _selectedPatient!['name']),
           _headerItem('ID', '${_selectedPatient!['daily_id']}'),
           _headerItem(
-            'السن',
+            _l10n(context).age,
             (_selectedPatient!['age'] != null && _selectedPatient!['age'] > 0)
                 ? '${_selectedPatient!['age']}'
                 : '-',
           ),
           _headerItem(
-            'النوع',
+            _l10n(context).gender,
             (_selectedPatient!['gender'].toString().toLowerCase() == 'male' ||
                     _selectedPatient!['gender'] == 'ذكر')
-                ? 'ذكر'
-                : 'أنثى',
+                ? _l10n(context).male
+                : _l10n(context).female,
           ),
           _headerItem(
-            'تاريخ الزيارة',
+            _l10n(context).visitDateLabel,
             _selectedPatient!['created_at'].toString().split('T')[0],
           ),
         ],
@@ -975,7 +977,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
                 onPressed: () => _handleUnapprove(patientTest),
                 icon: const Icon(Icons.undo),
                 label: Text(
-                  isAdmin ? 'إلغاء الاعتماد (Admin)' : 'طلب إلغاء الاعتماد',
+                  isAdmin ? _l10n(context).unapproveAdminAction : _l10n(context).requestUnapproveAction,
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).brightness == Brightness.dark
@@ -1232,7 +1234,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       } else {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('خطأ في الحفظ: $e')));
+        ).showSnackBar(SnackBar(content: Text(_l10n(context).saveErrorWithDetails(e.toString()))));
       }
       return false;
     }
@@ -1329,7 +1331,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('فشل اعتماد النتيجة: $e')));
+          ).showSnackBar(SnackBar(content: Text(_l10n(context).approveResultError(e.toString()))));
         }
       }
     }
@@ -1471,7 +1473,7 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('خطأ في الطباعة: $e')));
+      ).showSnackBar(SnackBar(content: Text(_l10n(context).printErrorWithDetails(e.toString()))));
     }
   }
 }

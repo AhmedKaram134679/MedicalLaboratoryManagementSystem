@@ -54,6 +54,7 @@ class ReportsScreen extends StatefulWidget {
       testId: testId,
     );
 
+    final l10n = (context != null && context.mounted) ? _l10n(context) : lookupAppLocalizations(const Locale('ar'));
     final report = ReportModel(
       id: 'RPT-${DateTime.now().millisecondsSinceEpoch}',
       title: title,
@@ -68,24 +69,24 @@ class ReportsScreen extends StatefulWidget {
         if (testId != null) 'test_id': testId.toString(),
       },
       columns: [
-        const ReportColumn(
-          title: 'البيان',
+        ReportColumn(
+          title: l10n.statementColumn,
           key: 'label',
           width: 200,
         ),
-        const ReportColumn(
-          title: 'القيمة',
+        ReportColumn(
+          title: l10n.valueColumn,
           key: 'value',
           isNumeric: true,
         ),
       ],
       data: [
-        {'label': 'إجمالي المرضى', 'value': stats['patientCount']},
-        {'label': 'إجمالي التحاليل', 'value': stats['testTotal']},
-        {'label': 'الإيرادات', 'value': (stats['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-        {'label': 'المبالغ المحصلة', 'value': (stats['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-        {'label': 'الديون المتبقية', 'value': (stats['remaining'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-        {'label': 'المبالغ المدفوعة بالزيادة', 'value': (stats['overpaid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': l10n.totalPatientsLabel, 'value': stats['patientCount']},
+        {'label': l10n.totalTestsLabel, 'value': stats['testTotal']},
+        {'label': l10n.revenuesLabel, 'value': (stats['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': l10n.collectedAmountsLabel, 'value': (stats['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': l10n.remainingDebtsLabel, 'value': (stats['remaining'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': l10n.overpaidAmountsLabel, 'value': (stats['overpaid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
       ],
       itemCount: 6,
     );
@@ -485,25 +486,25 @@ class ReportsScreenState extends State<ReportsScreen> {
       childAspectRatio: 1.5,
       children: [
         _buildStatCard(
-          'إجمالي المرضى',
+          _l10n(context).totalPatientsLabel,
           data['patientCount'].toString(),
           Icons.people,
           Theme.of(context).colorScheme.secondary,
         ),
         _buildStatCard(
-          'إجمالي التحاليل',
+          _l10n(context).totalTestsLabel,
           data['testTotal'].toString(),
           Icons.science,
           Theme.of(context).colorScheme.primary,
         ),
         _buildStatCard(
-          'نتائج معتمدة',
+          _l10n(context).approvedResultsLabel,
           data['testApproved'].toString(),
           Icons.check_circle,
           Theme.of(context).colorScheme.secondary,
         ),
         _buildStatCard(
-          'بانتظار الموافقة',
+          _l10n(context).awaitingApprovalLabel,
           data['testCompleted'].toString(),
           Icons.pending_actions,
           Theme.of(context).colorScheme.tertiary,
@@ -573,7 +574,7 @@ class ReportsScreenState extends State<ReportsScreen> {
               Icon(Icons.monetization_on, color: Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 8),
               Text(
-                ArabicUtils.formatReportTitle('الملخص المالي'),
+                ArabicUtils.formatReportTitle(_l10n(context).financialSummaryTitle),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               const Spacer(),
@@ -590,7 +591,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'تموزع زيادة: ${data['overpaid']}',
+                    _l10n(context).overpaidSummaryLabel('${data['overpaid']}'),
                     style: TextStyle(
                       color: Theme.of(context).brightness == Brightness.dark
                           ? Theme.of(context).colorScheme.onTertiaryContainer
@@ -607,21 +608,21 @@ class ReportsScreenState extends State<ReportsScreen> {
             children: [
               _buildStatBox(
                 context,
-                'صافي الإيراد',
+                _l10n(context).netRevenueLabel,
                 data['revenue'].toStringAsFixed(2),
                 Theme.of(context).colorScheme.primary,
               ),
               Container(width: 1, height: 50, color: Theme.of(context).dividerColor),
               _buildStatBox(
                 context,
-                'المبالغ المحصلة',
+                _l10n(context).collectedAmountsLabel,
                 data['paid'].toStringAsFixed(2),
                 Theme.of(context).colorScheme.secondary,
               ),
               Container(width: 1, height: 50, color: Theme.of(context).dividerColor),
               _buildStatBox(
                 context,
-                'الديون المتبقية',
+                _l10n(context).remainingDebtsLabel,
                 data['remaining'].toStringAsFixed(2),
                 Theme.of(context).colorScheme.error,
               ),
@@ -930,7 +931,7 @@ class ReportsScreenState extends State<ReportsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            ArabicUtils.formatReportTitle('توزيع المرضى حسب الطبيب'),
+            ArabicUtils.formatReportTitle(_l10n(context).patientsByDoctorTitle),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 24),
@@ -973,7 +974,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                               return Padding(
                                 padding: const EdgeInsets.only(top: 8.0),
                                 child: Text(
-                                  data[index]['name'] ?? 'غير معروف',
+                                  data[index]['name'] ?? _l10n(context).statusUnknown,
                                   style: const TextStyle(fontSize: 9),
                                 ),
                               );
@@ -1026,7 +1027,7 @@ class ReportsScreenState extends State<ReportsScreen> {
     final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController(
       text: ArabicUtils.sanitizeReportTitleForStorage(
-        'تقرير موجز - ${DateTime.now().toLocal().toString().substring(0, 16)}',
+        _l10n(context).summaryReportDefaultTitle(DateTime.now().toLocal().toString().substring(0, 16)),
       ),
     );
     showDialog(
@@ -1051,7 +1052,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                   controller: titleController,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'يرجى إدخال عنوان التقرير';
+                      return _l10n(context).pleaseEnterReportTitle;
                     }
                     return null;
                   },
@@ -1114,7 +1115,7 @@ class ReportsScreenState extends State<ReportsScreen> {
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return 'يرجى إدخال عنوان التقرير';
+                    return _l10n(context).pleaseEnterReportTitle;
                   }
                   return null;
                 },
@@ -1172,7 +1173,7 @@ class ReportsScreenState extends State<ReportsScreen> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: Text(_l10n(context).confirmDeleteTitle),
-        content: Text('هل أنت متأكد من حذف التقرير "${report.title}" نهائياً؟'),
+        content: Text(_l10n(context).confirmDeleteReportPermanent(report.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
@@ -1204,7 +1205,7 @@ class ReportsScreenState extends State<ReportsScreen> {
       _loadReports();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('تم حذف التقرير "${report.title}" بنجاح')));
+      ).showSnackBar(SnackBar(content: Text(_l10n(context).reportDeletedSuccess(report.title))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
