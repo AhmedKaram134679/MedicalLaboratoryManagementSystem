@@ -70,6 +70,7 @@ This document covers **only** the changes executed in this session on top of com
 - **Item 4.10 — Convert `ReportPreviewScreen` Summary PDF & Preview to English LTR**
   - **Modified:**
     - `lib/ui/screens/report_preview_screen.dart`:
+      - `ReportPreviewScreen.normalizeSummaryTextForEnglishLtr` (lines 26–48, applied at lines 75, 187–198, 505, 554–563): Normalizes legacy persisted Arabic summary report titles (`'تقرير موجز'` → `'Summary Report'`), column headers (`'البيان'`/`'القيمة'` → `'Item'`/`'Value'`), and row labels to English for both preview and PDF export.
       - `_buildSummaryReportPdfIsolate` (lines 456–565): Changed footer alignment to `pw.Alignment.centerLeft`, replaced all 7 `pw.TextDirection.rtl` occurrences with `pw.TextDirection.ltr`, switched `ReportDateFormatter.getMetadataKeyDisplay` to `isArabic: false`, and switched the notes header to `Locale('en')`.
       - Preview UI (lines 66–155, 350): Wrapped `_buildInfoCard` and `_buildReportTable` inside `LabReportScope` with an inner `Builder` `reportContext` (keeping `AppBar` and `_buildActionFooter()` in app locale/direction), switched metadata key display to `isArabic: false`, and updated `_buildInfoCard(BuildContext context)`, `_buildReportTable(BuildContext context)`, and `_getStatusText(BuildContext context, ReportStatus status)`.
     - `lib/ui/screens/reports_screen.dart` (lines 57–92, 1029–1034): Updated `generateSummaryReport` and `_showCreateReportDialog` to use `lookupAppLocalizations(const Locale('en'))` so summary report default titles, column headers (`Item`, `Value`), and row labels (`Total Patients`, `Total Tests`, `Revenue`, `Collected Amounts`, `Remaining Debts`, `Overpaid Amounts`) are always generated in English regardless of the active Arabic UI locale.
@@ -81,4 +82,5 @@ This document covers **only** the changes executed in this session on top of com
 
 - **`flutter analyze`:** **Exit code `0`** — `No issues found! (ran in 6.2s)`
 - **`flutter test` (full unfiltered suite):** **Exit code `0`** — `08:00 +190: All tests passed!` (**190/190** tests passed, 0 failures; includes updated assertions in `Test 44`, `Test 45`, `Test 60` in `test/auth_test.dart` and `Test 168` in `test/l10n_test.dart`).
+- `⚪` `flutter analyze` & `flutter test` after `normalizeSummaryTextForEnglishLtr` (`report_preview_screen.dart` / `Test 173`) — pending re-run.
 - `⚪` Visual inspection (Items `4.9` / `4.10`): verify Arabic patient/doctor names and free-text notes render legibly inside the English LTR summary PDF and `LabReportScope` preview.
