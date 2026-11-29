@@ -13,6 +13,7 @@ import '../widgets/report_templates/stool_template.dart';
 import '../../services/settings_service.dart';
 import '../../services/user_service.dart';
 import '../../utils/clinical_utils.dart';
+import '../../utils/service_localization.dart';
 import '../../core/localization/app_localizations.dart';
 
 
@@ -1216,13 +1217,13 @@ class ResultsEntryScreenState extends State<ResultsEntryScreen>
     } catch (e) {
       if (!mounted) return false;
       final errorMsg = e.toString().replaceFirst('Exception: ', '');
-      if (errorMsg.contains('كمية غير كافية') ||
-          errorMsg.contains('منتهية الصلاحية')) {
+      if (errorMsg.contains(ServiceErrorCode.inventoryInsufficientStock) ||
+          errorMsg.contains(ServiceErrorCode.inventoryItemExpired)) {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(_l10n(context).inventoryError),
-            content: Text(errorMsg),
+            content: Text(ServiceLocalization.translateError(e, l10n: _l10n(context))),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),

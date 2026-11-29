@@ -954,7 +954,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
+          contains(ServiceErrorCode.passwordMinLength),
         )),
       );
 
@@ -968,7 +968,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية'),
+          contains(ServiceErrorCode.passwordCannotBeAdmin),
         )),
       );
 
@@ -981,7 +981,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية'),
+          contains(ServiceErrorCode.passwordCannotBeAdmin),
         )),
       );
 
@@ -1021,7 +1021,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
+          contains(ServiceErrorCode.passwordMinLength),
         )),
       );
 
@@ -1038,7 +1038,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية'),
+          contains(ServiceErrorCode.passwordCannotBeAdmin),
         )),
       );
 
@@ -1068,7 +1068,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('كلمة المرور يجب أن تكون 8 أحرف على الأقل'),
+          contains(ServiceErrorCode.passwordMinLength),
         )),
       );
 
@@ -1086,7 +1086,7 @@ void main() {
         throwsA(isA<ArgumentError>().having(
           (e) => e.message.toString(),
           'message',
-          contains('لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية'),
+          contains(ServiceErrorCode.passwordCannotBeAdmin),
         )),
       );
 
@@ -1920,7 +1920,7 @@ void main() {
           userService: userService,
           auditService: auditService,
         ),
-        throwsA(isA<ArgumentError>().having((e) => e.message, 'message', contains('سبب رفض الطلب مطلوب'))),
+        throwsA(isA<ArgumentError>().having((e) => e.message, 'message', contains(ServiceErrorCode.rejectionReasonRequired))),
       );
 
       expect(
@@ -1933,7 +1933,7 @@ void main() {
           userService: userService,
           auditService: auditService,
         ),
-        throwsA(isA<ArgumentError>().having((e) => e.message, 'message', contains('سبب رفض الطلب مطلوب'))),
+        throwsA(isA<ArgumentError>().having((e) => e.message, 'message', contains(ServiceErrorCode.rejectionReasonRequired))),
       );
 
       // Status in DB must still be Pending after failed validation
@@ -1962,16 +1962,19 @@ void main() {
       expect(pending.any((r) => r['id'] == req1Id), isFalse);
       expect(pending.any((r) => r['id'] == req2Id), isTrue);
 
-      // 5. Verify audit log was recorded with active admin attribution and contains rejection reason
+      // 5. Verify audit log was recorded with active admin attribution and structured actionCode/params
       final auditLogs = await auditService.getAllLogs(limit: 10);
       final rejectionAudit = auditLogs.firstWhere(
-        (l) => l.action.contains('Rejected admin request #$req1Id') && l.action.contains(rejectionReason1),
+        (l) =>
+            l.actionCode == AuditActionCode.adminRequestRejected &&
+            l.params?['requestId'] == req1Id &&
+            l.params?['reason'] == rejectionReason1,
       );
       expect(rejectionAudit.userName, equals('ChiefAdmin'));
       expect(rejectionAudit.dataType, equals('AdminRequests'));
-      expect(rejectionAudit.action, contains('technician_sam'));
-      expect(rejectionAudit.action, contains('Password Recovery'));
-      expect(rejectionAudit.action, contains(rejectionReason1));
+      expect(rejectionAudit.params?['targetUsername'], equals('technician_sam'));
+      expect(rejectionAudit.params?['requestType'], equals('Password Recovery'));
+      expect(rejectionAudit.params?['reason'], equals(rejectionReason1));
 
       // 6. Reject second request (Account Unlock) and verify attribution & reason
       const rejectionReason2 = 'لم تنتهِ فترة الحظر الأمني المقررة وفق السياسة الداخلية';
@@ -1991,10 +1994,12 @@ void main() {
 
       final secondAuditLogs = await auditService.getAllLogs(limit: 5);
       final secondAudit = secondAuditLogs.firstWhere(
-        (l) => l.action.contains('Rejected admin request #$req2Id'),
+        (l) =>
+            l.actionCode == AuditActionCode.adminRequestRejected &&
+            l.params?['requestId'] == req2Id,
       );
       expect(secondAudit.userName, equals('SupervisorJane'));
-      expect(secondAudit.action, contains(rejectionReason2));
+      expect(secondAudit.params?['reason'], equals(rejectionReason2));
 
       DatabaseService.setDatabaseForTesting(null);
     });
@@ -3150,6 +3155,13 @@ void main() {
       expect(PasswordHasher.hashIterations, equals(600000));
       expect(await settings.getPbkdf2Iterations(), equals(600000));
       expect(await settings.getPbkdf2CalibratedAppVersion(), equals('1.0.1+2'));
+    });
+
+    test('Test 172: Path 3 Item 4.6 - SettingsService.currentAppVersion matches pubspec.yaml version', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final match = RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec);
+      expect(match, isNotNull, reason: 'pubspec.yaml must declare a version: field');
+      expect(SettingsService.currentAppVersion, equals(match!.group(1)));
     });
   });
 }

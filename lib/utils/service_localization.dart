@@ -77,6 +77,9 @@ class ServiceErrorCode {
   static const String testConsumptionInvalid = 'test_consumption_invalid';
   static const String testFieldNameRequired = 'test_field_name_required';
   static const String testFieldIdInvalid = 'test_field_id_invalid';
+  static const String passwordCannotBeAdmin = 'password_cannot_be_admin';
+  static const String passwordMinLength = 'password_min_length';
+  static const String rejectionReasonRequired = 'rejection_reason_required';
 }
 
 /// Structured audit log action codes stored in `audit_logs.action_code`.
@@ -118,6 +121,17 @@ class AuditActionCode {
   static const String dbMigrationWarning = 'db.migration_warning';
   static const String dbMigrationDecision = 'db.migration_decision';
   static const String dbDoctorsMerged = 'db.doctors_merged';
+  static const String settingsLabProfileUpdated = 'settings.lab_profile_updated';
+  static const String settingsImageUpdated = 'settings.image_updated';
+  static const String testAdded = 'test.added';
+  static const String testUpdated = 'test.updated';
+  static const String testDisabled = 'test.disabled';
+  static const String testDeleted = 'test.deleted';
+  static const String testFieldDeleted = 'test.field_deleted';
+  static const String doctorAdded = 'doctor.added';
+  static const String doctorUpdated = 'doctor.updated';
+  static const String doctorDeleted = 'doctor.deleted';
+  static const String adminRequestRejected = 'admin_request.rejected';
 }
 
 /// Structured automation task codes.
@@ -303,6 +317,52 @@ class ServiceLocalization {
         return ar
             ? 'دمج الأطباء المكررين تلقائياً: ${p('doctors')}'
             : 'Automatically merged duplicate doctors: ${p('doctors')}';
+      case AuditActionCode.settingsLabProfileUpdated:
+        return ar
+            ? 'تعديل بيانات المعمل وتخصيص التقرير'
+            : 'Updated lab profile and report customization';
+      case AuditActionCode.settingsImageUpdated:
+        return ar
+            ? 'تغيير صورة ${p('settingKey')}'
+            : 'Updated image setting: ${p('settingKey')}';
+      case AuditActionCode.testAdded:
+        return ar
+            ? 'إضافة تحليل: ${p('name')} (${p('templateType')})'
+            : 'Added test: ${p('name')} (${p('templateType')})';
+      case AuditActionCode.testUpdated:
+        return ar
+            ? 'تعديل تحليل: ${p('oldName')} -> ${p('newName')} (${p('templateType')})'
+            : 'Updated test: ${p('oldName')} -> ${p('newName')} (${p('templateType')})';
+      case AuditActionCode.testDisabled:
+        return ar
+            ? 'تعطيل تحليل: ${p('name')}'
+            : 'Disabled test: ${p('name')}';
+      case AuditActionCode.testDeleted:
+        return ar
+            ? 'حذف تحليل: ${p('name')}'
+            : 'Deleted test: ${p('name')}';
+      case AuditActionCode.testFieldDeleted:
+        return ar
+            ? 'حذف عنصر تحليل: ${p('fieldName')} من التحليل ${p('testName')}'
+            : 'Deleted test field: ${p('fieldName')} from ${p('testName')}';
+      case AuditActionCode.doctorAdded:
+        return ar
+            ? 'إضافة طبيب: ${p('name')}'
+            : 'Added doctor: ${p('name')}';
+      case AuditActionCode.doctorUpdated:
+        return ar
+            ? 'تعديل طبيب: ${p('oldName')} -> ${p('newName')}'
+            : 'Updated doctor: ${p('oldName')} -> ${p('newName')}';
+      case AuditActionCode.doctorDeleted:
+        return ar
+            ? 'حذف طبيب: ${p('name')}'
+            : 'Deleted doctor: ${p('name')}';
+      case AuditActionCode.adminRequestRejected:
+        final target = p('targetUsername');
+        final targetPart = target.isNotEmpty ? ' ($target)' : '';
+        return ar
+            ? 'رفض الطلب الإداري #${p('requestId')} (${p('requestType')}$targetPart) - السبب: ${p('reason')}'
+            : 'Rejected admin request #${p('requestId')} (${p('requestType')}$targetPart) - reason: ${p('reason')}';
       default:
         return log.action;
     }
@@ -420,7 +480,36 @@ class ServiceLocalization {
               : 'No backup folder is selected in settings.';
       }
     }
-    return error.toString();
+    final raw = error.toString();
+    if (raw.contains(ServiceErrorCode.inventoryItemExpired)) {
+      return ar
+          ? 'توجد مادة منتهية الصلاحية في المخزون ولا يمكن خصمها.'
+          : 'An inventory item is expired and cannot be deducted.';
+    }
+    if (raw.contains(ServiceErrorCode.inventoryInsufficientStock)) {
+      return ar
+          ? 'الكمية المتوفرة في المخزون غير كافية لإتمام العملية.'
+          : 'Insufficient inventory stock to complete this operation.';
+    }
+    if (raw.contains(ServiceErrorCode.passwordCannotBeAdmin)) {
+      return l10n?.passwordCannotBeAdmin ??
+          (ar
+              ? 'لا يمكن استخدام "admin" ككلمة مرور لأسباب أمنية'
+              : 'Cannot use "admin" as a password for security reasons');
+    }
+    if (raw.contains(ServiceErrorCode.passwordMinLength)) {
+      return l10n?.passwordMinLengthError ??
+          (ar
+              ? 'كلمة المرور يجب أن تكون 8 أحرف على الأقل'
+              : 'Password must be at least 8 characters');
+    }
+    if (raw.contains(ServiceErrorCode.rejectionReasonRequired)) {
+      return l10n?.rejectionReasonRequired ??
+          (ar
+              ? 'سبب رفض الطلب مطلوب ولا يمكن تركه فارغاً'
+              : 'Rejection reason is required and cannot be empty');
+    }
+    return raw;
   }
 
   /// Safely decodes JSON params stored in `audit_logs.params`.

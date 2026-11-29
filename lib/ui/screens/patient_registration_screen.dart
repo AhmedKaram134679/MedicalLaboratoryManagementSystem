@@ -24,7 +24,7 @@ class PatientRegistrationScreen extends StatefulWidget {
   final Function(int)? onNavigate;
   const PatientRegistrationScreen({super.key, this.editPatientId, this.onNavigate});
 
-  static String? validatePhoneNumber(String? value) {
+  static String? validatePhoneNumber(String? value, {AppLocalizations? l10n}) {
     if (value == null || value.trim().isEmpty) {
       return null; // Phone is optional in patient registration
     }
@@ -32,7 +32,7 @@ class PatientRegistrationScreen extends StatefulWidget {
     // Allow digits and optional leading '+'
     final phoneRegex = RegExp(r'^\+?[0-9]{7,15}$');
     if (!phoneRegex.hasMatch(trimmed)) {
-      return lookupAppLocalizations(const Locale('ar')).invalidPhoneNumberError;
+      return (l10n ?? lookupAppLocalizations(const Locale('en'))).invalidPhoneNumberError;
     }
     return null;
   }
@@ -101,8 +101,8 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
     super.dispose();
   }
 
-  static String? validatePhoneNumber(String? value) =>
-      PatientRegistrationScreen.validatePhoneNumber(value);
+  static String? validatePhoneNumber(String? value, {AppLocalizations? l10n}) =>
+      PatientRegistrationScreen.validatePhoneNumber(value, l10n: l10n);
 
   void _loadInitialData() async {
     await _loadTests(); // Await to ensure tests are loaded before setting selected

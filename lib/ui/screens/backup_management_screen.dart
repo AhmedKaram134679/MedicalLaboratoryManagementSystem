@@ -102,38 +102,37 @@ class BackupManagementScreen extends StatefulWidget {
   }
 
   /// Formats raw technical exceptions into clear, localized user-friendly messages.
-  static String formatBackupErrorMessage(dynamic error) {
-    if (error == null) return lookupAppLocalizations(const Locale('ar')).backupUnexpectedError;
+  static String formatBackupErrorMessage(dynamic error, {AppLocalizations? l10n}) {
+    final loc = l10n ?? lookupAppLocalizations(const Locale('ar'));
+    if (error == null) return loc.backupUnexpectedError;
 
     final raw = error.toString().trim();
 
     // 1. Google Drive Connection & Folder Configuration
     if (raw.contains('Google Drive backup folder has not been selected') ||
-        raw.contains('gdrive_backup_folder_id') ||
-        raw.contains('مجلد النسخ الاحتياطي')) {
-      return lookupAppLocalizations(const Locale('ar')).backupFolderNotSelectedError;
+        raw.contains('gdrive_backup_folder_id')) {
+      return loc.backupFolderNotSelectedError;
     }
     if (raw.contains('Google Drive is not authenticated or connected') ||
-        raw.contains('غير متصل بـ Google Drive') ||
         raw.contains('not connected') ||
         raw.contains('not authenticated')) {
-      return lookupAppLocalizations(const Locale('ar')).driveNotConnectedError;
+      return loc.driveNotConnectedError;
     }
 
     // 2. Vault and Security Exceptions
     if (error is LegacyVaultTokenException || raw.contains('LegacyVaultTokenException')) {
-      return lookupAppLocalizations(const Locale('ar')).legacyCredentialsDetectedError;
+      return loc.legacyCredentialsDetectedError;
     }
     if (error is VaultKeyPersistenceException || raw.contains('VaultKeyPersistenceException')) {
-      return lookupAppLocalizations(const Locale('ar')).dpapiKeyAccessFailedError;
+      return loc.dpapiKeyAccessFailedError;
     }
     if (error is VaultEncryptionException || raw.contains('VaultEncryptionException')) {
-      return lookupAppLocalizations(const Locale('ar')).backupCryptoFailedError;
+      return loc.backupCryptoFailedError;
     }
 
     // 3. Database Integrity Failures
     if (error is DatabaseIntegrityException || raw.contains('DatabaseIntegrityException')) {
-      return lookupAppLocalizations(const Locale('ar')).restoreIntegrityFailedError;
+      return loc.restoreIntegrityFailedError;
     }
 
     // 4. Network and Connection Failures
@@ -146,7 +145,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('TimeoutException') ||
         raw.contains('HandshakeException') ||
         raw.contains('HttpException')) {
-      return lookupAppLocalizations(const Locale('ar')).driveNetworkError;
+      return loc.driveNetworkError;
     }
 
     // 5. Storage Quota Exceeded
@@ -155,15 +154,14 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('insufficient space') ||
         raw.contains('disk full') ||
         raw.contains('No space left')) {
-      return lookupAppLocalizations(const Locale('ar')).insufficientStorageError;
+      return loc.insufficientStorageError;
     }
 
     // 6. File Not Found
     if (raw.contains('404') ||
         raw.contains('notFound') ||
-        raw.contains('File not found') ||
-        raw.contains('الملف غير موجود')) {
-      return lookupAppLocalizations(const Locale('ar')).backupFileNotFoundError;
+        raw.contains('File not found')) {
+      return loc.backupFileNotFoundError;
     }
 
     // 7. Authentication, Token Expiry, and Permissions
@@ -174,7 +172,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('insufficient permissions') ||
         raw.contains('Access denied') ||
         raw.contains('Token expired')) {
-      return lookupAppLocalizations(const Locale('ar')).driveSessionExpiredError;
+      return loc.driveSessionExpiredError;
     }
 
     // 8. Corrupt or Invalid File
@@ -183,7 +181,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('corrupt') ||
         raw.contains('invalid archive') ||
         raw.contains('not a valid database')) {
-      return lookupAppLocalizations(const Locale('ar')).backupFileCorruptError;
+      return loc.backupFileCorruptError;
     }
 
     // 9. Generic Exception fallback: strip prefixes like 'Exception: '
@@ -193,7 +191,7 @@ class BackupManagementScreen extends StatefulWidget {
     } else if (cleaned.startsWith('StateError: ')) {
       cleaned = cleaned.substring('StateError: '.length).trim();
     }
-    return lookupAppLocalizations(const Locale('ar')).backupFailedWithDetails(cleaned);
+    return loc.backupFailedWithDetails(cleaned);
   }
 
   /// Formats Google Drive file creation timestamps or log timestamps into local time strings.
@@ -471,7 +469,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
       rethrow;
     } catch (e) {
       if (mounted) {
-        final friendlyMsg = BackupManagementScreen.formatBackupErrorMessage(e);
+        final friendlyMsg = BackupManagementScreen.formatBackupErrorMessage(e, l10n: _l10n(context));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -634,7 +632,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                 }
               } catch (e) {
                 if (!mounted) return;
-                final msg = BackupManagementScreen.formatBackupErrorMessage(e);
+                final msg = BackupManagementScreen.formatBackupErrorMessage(e, l10n: _l10n(context));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(msg),
@@ -685,7 +683,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
                           await _showLegacyVaultPrompt();
                         } catch (err) {
                           if (!mounted) return;
-                          final msg = BackupManagementScreen.formatBackupErrorMessage(err);
+                          final msg = BackupManagementScreen.formatBackupErrorMessage(err, l10n: _l10n(context));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(msg),
@@ -970,7 +968,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         await _showIntegrityFailureDialog(e);
       } catch (e) {
         if (!mounted) return;
-        final msg = BackupManagementScreen.formatBackupErrorMessage(e);
+        final msg = BackupManagementScreen.formatBackupErrorMessage(e, l10n: _l10n(context));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(msg),
@@ -1056,7 +1054,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
         );
       } catch (err) {
         if (!mounted) return;
-        final msg = BackupManagementScreen.formatBackupErrorMessage(err);
+        final msg = BackupManagementScreen.formatBackupErrorMessage(err, l10n: _l10n(context));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_l10n(context).rollbackFailedWithDetails(msg)),
@@ -1144,7 +1142,7 @@ class _BackupManagementScreenState extends State<BackupManagementScreen> {
       return;
     } catch (e) {
       if (!mounted) return;
-      final msg = BackupManagementScreen.formatBackupErrorMessage(e);
+      final msg = BackupManagementScreen.formatBackupErrorMessage(e, l10n: _l10n(context));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),

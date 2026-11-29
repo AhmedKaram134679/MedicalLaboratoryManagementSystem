@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../core/localization/app_localizations.dart';
 import 'arabic_utils.dart';
 import '../services/app_log.dart';
+import 'service_localization.dart';
 
 /// Utility functions for clinical test evaluations and financial allocations
 class ClinicalUtils {
@@ -337,12 +338,11 @@ class ClinicalUtils {
     String password, {
     AppLocalizations? l10n,
   }) {
-    final effectiveL10n = l10n ?? lookupAppLocalizations(const Locale('ar'));
     if (password.trim().toLowerCase() == 'admin') {
-      return effectiveL10n.passwordCannotBeAdmin;
+      return l10n?.passwordCannotBeAdmin ?? ServiceErrorCode.passwordCannotBeAdmin;
     }
     if (password.length < 8) {
-      return effectiveL10n.passwordMinLengthError;
+      return l10n?.passwordMinLengthError ?? ServiceErrorCode.passwordMinLength;
     }
     return null;
   }

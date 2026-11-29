@@ -399,59 +399,90 @@ void main() {
       await db.close();
     });
 
-    test('Test 168: Path 2 Item 4 - Regression guard against hardcoded Arabic UI strings across lib/ui with documented allowlist', () {
-      // Explicit documented allowlist for intentional non-UI / owner-approved Arabic exceptions:
-      // - Non-UI codebase exceptions (outside lib/ui):
-      //   * lib/services/pdf_receipt_builder.dart (line 276: Arabic receipt layout kept per owner decision)
-      //   * lib/services/pdf_font_cache.dart (line 128: Cairo Arabic TrueType font certification sample)
-      //   * lib/services/database_migrations.dart (lines 350-352: SQL LIKE patterns for legacy Arabic test names)
-      //   * lib/utils/arabic_utils.dart (Arabic text shaping / doctor-title normalization utilities)
-      //   * lib/utils/clinical_utils.dart (lines 356-400: Arabic gender/input normalization helpers)
-      //   * lib/utils/report_date_formatter.dart (Arabic/English date formatting utility)
-      // - Intentional non-UI data-matching / native language autonym exceptions inside lib/ui:
-      const uiFileAllowlistPatterns = <String, List<String>>{
-        'lib/ui/screens/inventory_screen.dart': [
+    test('Test 168: Path 2 Item 4.5 - Regression guard against hardcoded Arabic strings across lib/ui, lib/services, and lib/utils with exact quoted-string allowlist and no Locale(ar) fallback outside _l10n', () {
+      // Explicit documented allowlist of exact quoted Arabic string literals or
+      // whole-file exemptions for intentional non-UI / owner-approved exceptions:
+      const wholeFileAllowlist = <String>{
+        'lib/utils/arabic_utils.dart',
+        'lib/utils/report_date_formatter.dart',
+        'lib/utils/service_localization.dart',
+      };
+
+      const exactQuotedAllowlist = <String, Set<String>>{
+        'lib/services/pdf_receipt_builder.dart': {
+          // Owner decision: receipts remain Arabic
+          'هاتف: \${params.labPhone}',
+        },
+        'lib/services/pdf_font_cache.dart': {
+          // Cairo Arabic TrueType font certification sample
+          'فحص وتحقق من تحميل خط تروتايب العربي Cairo بنجاح',
+        },
+        'lib/services/database_migrations.dart': {
+          // SQL LIKE patterns for legacy Arabic test names in v17 migration
+          '%بول%', '%براز%', '%فيتامين د%',
+        },
+        'lib/utils/clinical_utils.dart': {
+          // Legacy Arabic gender/input normalization helpers (lines 356-400)
+          'ذكر', 'ذكور', 'ولد', 'أنثى', 'انثى', 'اناث', 'بنت', 'سنة', 'شهر', 'أشهر', 'يوم', 'أيام',
+        },
+        'lib/ui/screens/inventory_screen.dart': {
           // Legacy Arabic DB category/unit normalization keys (verified by Test 113)
           'كاشف', 'اداة', 'أداة', 'مستهلك', 'مستهلكات',
           'قطعة', 'علبة', 'لتر', 'مل', 'جرام',
-        ],
-        'lib/ui/screens/patient_registration_screen.dart': [
+        },
+        'lib/ui/screens/patient_registration_screen.dart': {
           // Legacy Arabic DB gender normalization
           'ذكر', 'أنثى',
-        ],
-        'lib/ui/screens/results_entry_screen.dart': [
-          // Legacy Arabic test-template name & error-substring matchers + DB gender match
-          'فيتامين د', 'بول', 'براز', 'ذكر', 'كمية غير كافية', 'منتهية الصلاحية',
-        ],
-        'lib/ui/screens/backup_management_screen.dart': [
-          // Legacy Arabic service error-substring matchers
-          'مجلد النسخ الاحتياطي', 'غير متصل بـ Google Drive', 'الملف غير موجود',
-        ],
-        'lib/ui/screens/main_layout.dart': [
+        },
+        'lib/ui/screens/results_entry_screen.dart': {
+          // Legacy Arabic test-template name matchers + DB gender match
+          'فيتامين د', 'بول', 'براز', 'ذكر',
+        },
+        'lib/ui/screens/main_layout.dart': {
           // Intentional native language autonym on the language toggle button
-          'العربية',
-        ],
+          'العربية (AR)', 'العربية',
+        },
       };
 
       final arabicCharRegex = RegExp(r'[\u0600-\u06FF]');
-      final uiDir = Directory('lib/ui');
+      final quotedLiteralRegex = RegExp(r'''(['"])((?:\\.|(?!\1).)*)\1''');
+      final arLocaleFallbackRegex = RegExp(r'''lookupAppLocalizations\(\s*(?:const\s+)?Locale\(\s*['"]ar['"]\s*\)\s*\)''');
       final violations = <String>[];
 
-      for (final entity in uiDir.listSync(recursive: true)) {
-        if (entity is! File || !entity.path.endsWith('.dart')) continue;
-        final relPath = entity.path.replaceAll('\\', '/');
-        final allowlist = uiFileAllowlistPatterns[relPath] ?? const <String>[];
-        final lines = entity.readAsLinesSync();
-        for (int i = 0; i < lines.length; i++) {
-          final trimmed = lines[i].trim();
-          if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
-            continue;
-          }
-          final codeOnly = lines[i].replaceFirst(RegExp(r'//.*$'), '');
-          if (!arabicCharRegex.hasMatch(codeOnly)) continue;
-          final isAllowlisted = allowlist.any((token) => codeOnly.contains(token));
-          if (!isAllowlisted) {
-            violations.add('$relPath:${i + 1}: ${codeOnly.trim()}');
+      for (final dirPath in const ['lib/ui', 'lib/services', 'lib/utils']) {
+        final dir = Directory(dirPath);
+        if (!dir.existsSync()) continue;
+        for (final entity in dir.listSync(recursive: true)) {
+          if (entity is! File || !entity.path.endsWith('.dart')) continue;
+          final relPath = entity.path.replaceAll('\\', '/');
+          if (wholeFileAllowlist.contains(relPath)) continue;
+
+          final allowlist = exactQuotedAllowlist[relPath] ?? const <String>{};
+          final lines = entity.readAsLinesSync();
+          for (int i = 0; i < lines.length; i++) {
+            final trimmed = lines[i].trim();
+            if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+              continue;
+            }
+            final codeOnly = lines[i].replaceFirst(RegExp(r'//.*$'), '');
+
+            // 1. Forbid lookupAppLocalizations(const Locale('ar')) outside _l10n / AppLocalizations.of(context) / formatBackupErrorMessage fallback
+            if (arLocaleFallbackRegex.hasMatch(codeOnly) &&
+                !codeOnly.contains('_l10n(') &&
+                !codeOnly.contains('AppLocalizations.of(context)') &&
+                !(relPath == 'lib/ui/screens/backup_management_screen.dart' && codeOnly.contains('l10n ??')) &&
+                !(i > 0 && lines[i - 1].contains('_l10n('))) {
+              violations.add('$relPath:${i + 1}: Forbidden Locale(\'ar\') fallback outside _l10n: ${codeOnly.trim()}');
+            }
+
+            // 2. Exact quoted-string matching for Arabic literals
+            if (!arabicCharRegex.hasMatch(codeOnly)) continue;
+            for (final match in quotedLiteralRegex.allMatches(codeOnly)) {
+              final literal = match.group(2) ?? '';
+              if (arabicCharRegex.hasMatch(literal) && !allowlist.contains(literal)) {
+                violations.add('$relPath:${i + 1}: Unallowlisted Arabic literal "$literal"');
+              }
+            }
           }
         }
       }
@@ -459,10 +490,10 @@ void main() {
       expect(
         violations,
         isEmpty,
-        reason: 'Unexpected hardcoded Arabic UI strings found in lib/ui:\n${violations.join('\n')}',
+        reason: 'Unexpected hardcoded Arabic strings or Locale(\'ar\') fallbacks found:\n${violations.join('\n')}',
       );
 
-      // Verify ClinicalUtils.validatePasswordComplexity uses localized ARB messages (no hardcoded Arabic)
+      // Verify ClinicalUtils.validatePasswordComplexity uses localized ARB messages when l10n is provided
       final en = lookupAppLocalizations(const Locale('en'));
       final ar = lookupAppLocalizations(const Locale('ar'));
       expect(ClinicalUtils.validatePasswordComplexity('admin', l10n: en), equals(en.passwordCannotBeAdmin));

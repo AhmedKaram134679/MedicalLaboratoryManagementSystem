@@ -1,107 +1,84 @@
-# Session Walkthrough — Recent Changes on `cf9af1c` (Paths 1–4)
+# Recent Session Walkthrough — Follow-Up Pass on `7dc02f3` (Items 4.1–4.10)
 
-This document covers **only** the changes executed in this session on top of commit `cf9af1c`. All paths are repository-relative, and all command outputs reflect exact runs executed during this session.
+This document covers **only** the changes executed in this session on top of commit `7dc02f3`. All paths are repository-relative.
 
 ---
 
 ## Owner Rendering & Localization Rules
 
-- **Clinical Lab & Generic Reports:** Always **English Left-to-Right (LTR)** on a **fixed white background with black text** (`LabReportScope`, `PdfGenericReportBuilder`, `StoolTemplate`, `UrinalysisTemplate`, `VitaminDTemplate`), independent of the active app theme or UI locale.
+- **Clinical Lab Reports, Generic Report & Report Summary (both preview and PDF):** Always **English Left-to-Right (LTR)** on a **fixed white background with black text** (`LabReportScope`, `PdfGenericReportBuilder`, `StoolTemplate`, `UrinalysisTemplate`, `VitaminDTemplate`, `ReportPreviewScreen`), independent of the active app theme or UI locale.
 - **Receipts:** Kept in **Arabic** (`lib/services/pdf_receipt_builder.dart`), per owner decision.
 - **Application UI:** **Bilingual (English & Arabic)** via `lib/core/localization/app_en.arb` and `lib/core/localization/app_ar.arb` (`AppLocalizations`), with `exportExcel` strictly retained.
 
 ---
 
-## Completed Items (Paths 1–4)
+## Executed Changes (Paths 1–4)
 
-### Path 1 — Security & Startup
+### Path 1 — Functional Localization
 
-#### Item 1 — Off-UI-Thread PBKDF2 Calibration & Versioned Persistence
-- **Modified:**
-  - `lib/services/settings_service.dart` (lines 7–95): Added `currentAppVersion` (`'1.0.0+1'`), `keyPbkdf2Iterations`, `keyPbkdf2CalibratedAppVersion`, `getPbkdf2Iterations()`, `getPbkdf2CalibratedAppVersion()`, and `savePbkdf2Calibration(...)`.
-  - `lib/services/password_hasher.dart` (lines 7–240): Added `_Pbkdf2CalibrationParams`, top-level `_runPbkdf2CalibrationBenchmark` isolate worker, `PasswordHasher.calibrateIterationsAsync(...)` (runs 5-run benchmark inside `compute(...)` off the UI thread, stepping down from `600000` to `210000` only if median > `1.5s`, logged via `AppLog`), and `PasswordHasher.initializeCalibratedIterations(...)` (reuses persisted `app_settings` value when app version matches; re-calibrates and persists only when unset or when the app version changes).
-  - `lib/main.dart` (lines 78–88): Scheduled `PasswordHasher.initializeCalibratedIterations()` via `WidgetsBinding.instance.addPostFrameCallback(...)` so it runs once after the first frame off the UI thread.
-  - `test/auth_test.dart` (lines 3092–3151): Added `Test 169` verifying first-run calibration + persistence, same-version reuse without re-calibrating, and re-calibration on app version change.
+- **Item 4.1 — Password Complexity Localization (`ClinicalUtils.validatePasswordComplexity`)**
+  - **Modified:**
+    - `lib/utils/service_localization.dart` (lines 78–81, 431–442): Added `ServiceErrorCode.passwordCannotBeAdmin` (`'password_cannot_be_admin'`) and `ServiceErrorCode.passwordMinLength` (`'password_min_length'`), and handled both in `ServiceLocalization.translateError`.
+    - `lib/utils/clinical_utils.dart` (lines 337–347): Removed the silent `lookupAppLocalizations(const Locale('ar'))` fallback; when `l10n` is `null` (service layer), `validatePasswordComplexity` now returns structured `ServiceErrorCode` values.
+    - `lib/ui/screens/main_layout.dart` (line 620), `lib/ui/screens/login_screen.dart` (lines 334–337), `lib/ui/screens/admin_requests_screen.dart` (lines 321–324), `lib/ui/screens/settings_screen.dart` (lines 1902–1905): Passed `l10n: _l10n(context)` explicitly.
 
-#### Item 2 — Harden `allowCallerIdFallbackForTesting` Against Release / Non-Test Use
-- **Modified:**
-  - `lib/services/user_auth_service.dart` (lines 36–76, 222–231, 271–276): Replaced mutable `static bool allowCallerIdFallbackForTesting` with private `_allowCallerIdFallbackForTesting`, guarded `isCallerIdFallbackAllowed` (enforces `kDebugMode && !kReleaseMode && !kProfileMode`, enabled `assert`, and `Platform.environment.containsKey('FLUTTER_TEST')`), and a guarded `@visibleForTesting` getter/setter whose setter trips `assert` and resets to `false` outside debug Flutter test execution. Updated `verifyCaller` and `requireAdmin` to check `isCallerIdFallbackAllowed`.
-  - `lib/services/user_service.dart` (lines 35–46): Exposed `isCallerIdFallbackAllowed` and routed `allowCallerIdFallbackForTesting` through `UserAuthService`.
-  - `lib/services/user_management_service.dart` (line 152): Updated `updateUser` to check `UserAuthService.isCallerIdFallbackAllowed`.
-  - `lib/services/patient_service.dart` (line 310): Updated `_verifyCaller` to check `UserService.isCallerIdFallbackAllowed`.
+- **Item 4.2 — Backup Error Formatting (`BackupManagementScreen.formatBackupErrorMessage`)**
+  - **Modified:**
+    - `lib/ui/screens/backup_management_screen.dart` (lines 104–195, and call sites at lines 472, 635, 686, 971, 1057, 1145): Added `{AppLocalizations? l10n}`, passed `l10n: _l10n(context)` from all 6 call sites, and removed hardcoded Arabic substring checks (`'مجلد النسخ الاحتياطي'`, `'غير متصل بـ Google Drive'`, `'الملف غير موجود'`).
+    - `test/vault_test.dart` (lines 401–404): Updated `Test 64` to pass `'Google Drive is not connected'` instead of the removed Arabic substring.
 
----
+- **Item 4.3 — Phone Validation & Request Rejection Error Code**
+  - **Modified:**
+    - `lib/utils/service_localization.dart` (lines 80–81, 443–448): Added `ServiceErrorCode.rejectionReasonRequired` (`'rejection_reason_required'`) and handled it in `ServiceLocalization.translateError`.
+    - `lib/ui/screens/patient_registration_screen.dart` (lines 27–38, 104–105): Added `{AppLocalizations? l10n}` to `PatientRegistrationScreen.validatePhoneNumber` and `_PatientRegistrationScreenState.validatePhoneNumber`.
+    - `lib/ui/screens/admin_requests_screen.dart` (lines 64–67, 276–282): Converted `rejectRequest`'s empty-reason `ArgumentError` to `ServiceErrorCode.rejectionReasonRequired` and translated caught errors via `ServiceLocalization.translateError(e, l10n: _l10n(context))`.
 
-### Path 2 — Localization
+- **Item 4.4 — Inventory Error Codes in `ResultsEntryScreen` & `ServiceLocalization`**
+  - **Modified:**
+    - `lib/utils/service_localization.dart` (lines 423–435): Added `ServiceErrorCode.inventoryItemExpired` and `ServiceErrorCode.inventoryInsufficientStock` handling in `ServiceLocalization.translateError`.
+    - `lib/ui/screens/results_entry_screen.dart` (lines 1218–1226): Replaced raw Arabic substring checks (`'كمية غير كافية'` / `'منتهية الصلاحية'`) with `ServiceErrorCode.inventoryInsufficientStock` / `ServiceErrorCode.inventoryItemExpired` and rendered the dialog message via `ServiceLocalization.translateError(e, l10n: _l10n(context))`.
+    - `test/l10n_test.dart` (lines 422–425): Removed `'كمية غير كافية'` and `'منتهية الصلاحية'` from `Test 168`'s allowlist.
 
-#### Item 3 — Canonical `'complete'` / `'incomplete'` Status Codes
-- **Modified:**
-  - `lib/services/patient_service.dart` (lines 74–101): Returned `'complete'` / `'incomplete'` instead of raw Arabic strings in `getPatientSummary` and `getPatientsTodayMap`.
-  - `lib/services/statistics_service.dart` (lines 80–81): Returned `'incomplete'` / `'complete'` in `getTodayPatientsDetails`.
-  - `lib/ui/screens/dashboard_screen.dart` (lines 498–522): Updated `_buildStatusChip` to compare against `'complete'` / `'incomplete'` and render `l10n.statusComplete`, `l10n.statusIncomplete`, and `l10n.statusUnknown`.
-  - `lib/ui/screens/results_entry_screen.dart` (lines 455–490): Updated default fallback to `'incomplete'`, comparison to `status == 'complete'`, and rendered label via `l10n.statusComplete` / `l10n.statusIncomplete`.
-  - `lib/core/localization/app_en.arb`, `lib/core/localization/app_ar.arb`, regenerated `lib/core/localization/app_localizations*.dart`: Added `statusComplete`, `statusIncomplete`, `statusUnknown`.
-  - `test/clinical_test.dart` (lines 1552–1622): Added `Test 170`.
-
-#### Item 4 — Extract Remaining Hardcoded Arabic UI Strings & Password Complexity Messages
-- **Modified:**
-  - `lib/utils/clinical_utils.dart` (lines 335–348): Replaced hardcoded Arabic messages in `validatePasswordComplexity` with `AppLocalizations` keys `passwordCannotBeAdmin` and `passwordMinLengthError` (accepting optional `{AppLocalizations? l10n}`).
-  - `lib/core/localization/app_en.arb`, `lib/core/localization/app_ar.arb`, regenerated `lib/core/localization/app_localizations*.dart`: Added symmetric EN/AR keys with typed placeholders while preserving `exportExcel`.
-  - Localized 15 UI files under `lib/ui/`: `lib/ui/screens/admin_requests_screen.dart`, `lib/ui/screens/backup_management_screen.dart`, `lib/ui/screens/dashboard_screen.dart`, `lib/ui/screens/forgot_password_screen.dart`, `lib/ui/screens/inventory_screen.dart`, `lib/ui/screens/login_screen.dart`, `lib/ui/screens/main_layout.dart`, `lib/ui/screens/patient_registration_screen.dart`, `lib/ui/screens/patients_management_screen.dart`, `lib/ui/screens/report_preview_screen.dart`, `lib/ui/screens/reports_screen.dart`, `lib/ui/screens/results_entry_screen.dart`, `lib/ui/screens/settings_screen.dart`, `lib/ui/widgets/report_card.dart`, `lib/ui/widgets/report_filter_bar.dart`.
-  - `test/l10n_test.dart` (lines 401–482): Expanded `Test 168` to scan all `.dart` files under `lib/ui/` with an explicit documented allowlist for intentional exceptions (`lib/services/pdf_receipt_builder.dart`, `lib/services/pdf_font_cache.dart`, `lib/services/database_migrations.dart`, `lib/utils/arabic_utils.dart`, `lib/utils/clinical_utils.dart` lines 356–400, `lib/utils/report_date_formatter.dart`, plus DB-normalization and native language-autonym tokens in `lib/ui/`), and added EN/AR assertions for `ClinicalUtils.validatePasswordComplexity`.
-  - `test/auth_test.dart` (lines 1967–1995): Aligned `Test 60` audit action assertions with the updated `'Rejected admin request #$id'` string in `admin_requests_screen.dart`.
-
-#### Item 5 — Remove Unused ARB Key `clickRelinkToReauth`
-- **Modified:** `lib/core/localization/app_en.arb`, `lib/core/localization/app_ar.arb`, regenerated `lib/core/localization/app_localizations*.dart`.
-- **Behavioral Fix:** Removed `clickRelinkToReauth` from both catalogs while keeping key parity and strictly preserving `exportExcel`.
-
-#### Item 6 — Localize Migration Confirmation Dialog & Structured Audit Decision
-- **Modified:**
-  - `lib/core/localization/app_en.arb`, `lib/core/localization/app_ar.arb`, regenerated `lib/core/localization/app_localizations*.dart`: Added `continueUpgrade`.
-  - `lib/utils/service_localization.dart` (lines 115–121, 296–300): Added `AuditActionCode.dbMigrationDecision` (`'db.migration_decision'`) and EN/AR translation in `ServiceLocalization.translateAuditLog`.
-  - `lib/main.dart` (lines 131–185): Replaced hardcoded Arabic migration dialog/button fallbacks in `promptMigrationConfirmation` with `AppLocalizations` keys + safe English fallbacks, and logged migration decisions via `AuditActionCode.dbMigrationDecision` with `params: {'oldVersion': oldVersion, 'newVersion': newVersion, 'decision': decisionText}`.
+- **Item 4.7 — Structured `AuditActionCode` Constants for 11 Audit Actions**
+  - **Modified:**
+    - `lib/utils/service_localization.dart` (lines 122–135, 316–361): Added 11 `AuditActionCode` constants (`settingsLabProfileUpdated`, `settingsImageUpdated`, `testAdded`, `testUpdated`, `testDisabled`, `testDeleted`, `testFieldDeleted`, `doctorAdded`, `doctorUpdated`, `doctorDeleted`, `adminRequestRejected`) and their EN/AR branches in `ServiceLocalization.translateAuditLog`.
+    - `lib/ui/screens/settings_screen.dart` (lines 679, 1242, 1257, 1311, 1347, 1503, 1652, 1661, 1710, 1743): Updated all 10 `AuditService().logAction` calls to emit `actionCode` and `params` (existing persisted rows left untouched).
+    - `lib/ui/screens/admin_requests_screen.dart` (lines 87–97): Updated `logAction` to emit `AuditActionCode.adminRequestRejected` with `params`.
+    - `test/auth_test.dart` (lines 1965–2000): Updated `Test 60` to assert `actionCode == AuditActionCode.adminRequestRejected` and structured `params`.
 
 ---
 
-### Path 3 — Reports & UI
+### Path 2 — Tests & Guard
 
-#### Item 8 — Load & Register `Cairo-Bold.ttf` in `ReportPreviewScreen`
-- **Verified Assets:** `assets/fonts/Cairo-Regular.ttf` (`1,036,584` bytes) and `assets/fonts/Cairo-Bold.ttf` (`980,756` bytes) present on disk and declared in `pubspec.yaml` (lines 72–81).
-- **Modified:** `lib/ui/screens/report_preview_screen.dart` (lines 365–553): Loaded `Cairo-Bold.ttf` alongside `Cairo-Regular.ttf` in `_generatePdf`, passed `boldFontBytes` via `_SummaryReportPdfParams`, registered both via `pw.ThemeData.withFont(base: ttf, bold: ttfBold)`, and bound `font: ttfBold` on bold title, table header, and notes label styles.
-
-#### Item 9 — Add `ValueKey` to Report Template `TextFormField` Widgets
-- **Modified:**
-  - `lib/ui/widgets/report_templates/stool_template.dart` (lines 386–388): Added `key: ValueKey('${patientTestId}_$fieldName')`.
-  - `lib/ui/widgets/report_templates/urinalysis_template.dart` (lines 400–402): Added `key: ValueKey('${patientTestId}_$fieldName')`.
-  - `lib/ui/widgets/report_templates/vitamin_d_template.dart` (lines 280–282): Added `key: ValueKey('${patientTestId}_$fieldName')`.
-  - `test/reports_test.dart` (lines 2571–2723): Added widget test `Test 171` verifying `StoolTemplate`, `UrinalysisTemplate`, and `VitaminDTemplate` refresh `EditableText.controller.text` when switching patients.
+- **Item 4.5 — Harden `Test 168` Regression Guard**
+  - **Modified:** `test/l10n_test.dart` (lines 402–497): Replaced substring `contains` matching with exact quoted-string matching (`quotedLiteralRegex` + `exactQuotedAllowlist`), added `arLocaleFallbackRegex` forbidding `lookupAppLocalizations(const Locale('ar'))` outside `_l10n(...)`, and expanded coverage across `lib/ui`, `lib/services`, and `lib/utils` with explicit documented exemptions (`arabic_utils.dart`, `report_date_formatter.dart`, `service_localization.dart`, `pdf_receipt_builder.dart`, `pdf_font_cache.dart`, `database_migrations.dart`, `clinical_utils.dart`, and legacy DB/autonym tokens in `lib/ui/`).
 
 ---
 
-### Path 4 — Documentation
+### Path 3 — Stability
 
-#### Item 7 — Rewrite `walkthrough.md`
-- **Modified:** `walkthrough.md` (this file).
+- **Item 4.6 — App Version Parity Guard**
+  - **Modified:** `test/auth_test.dart` (lines 3159–3164): Added `Test 172` asserting exact parity between `SettingsService.currentAppVersion` (`lib/services/settings_service.dart` line 9) and `pubspec.yaml` `version:` (line 19).
+
+- **Item 4.8 — `context.mounted` Guards Before `setDialogState`**
+  - **Modified:** `lib/ui/screens/settings_screen.dart` (lines 1406–1455): Added `if (!context.mounted) return;` using the dialog's own `context` immediately before both `setDialogState` calls following `await testService.getTestFields(test.id!)`.
 
 ---
 
-## Verification Outputs (Exact Commands Executed in This Session)
+### Path 4 — English LTR Report Summary
 
-### Executed Checks
-1. **Localization Codegen:**
-   - `flutter gen-l10n` → **Exit code 0**
-2. **Static Analysis (final run after all code & test edits):**
-   - `flutter analyze` → **Exit code 0**, `No issues found! (ran in 6.8s)`
-3. **Targeted Test Runs:**
-   - `flutter test test/auth_test.dart --name "Test 165|Test 169"` → **Exit code 0**, `00:17 +2: All tests passed!`
-   - `flutter test test/auth_test.dart --name "Test 160|Test 164"` → **Exit code 0**, `00:19 +2: All tests passed!`
-   - `flutter test test/l10n_test.dart` → **Exit code 0**, `00:03 +8: All tests passed!`
-   - `flutter test test/clinical_test.dart --name "Test 170"` → **Exit code 0**, `00:04 +1: All tests passed!`
-   - `flutter test test/l10n_test.dart test/widget_test.dart` → **Exit code 0**, `00:54 +38: All tests passed!`
-   - `flutter test test/reports_test.dart --name "Test 134|Test 163|Test 171"` → **Exit code 0**, `00:08 +3: All tests passed!`
-   - `flutter test test/auth_test.dart --name "Test 60:"` (after aligning `Test 60`) → **Exit code 0**, `00:03 +1: All tests passed!`
-4. **Full Test Suite Runs:**
-   - Prior to the 2-line `Test 60` alignment: `flutter test` → **Exit code 1**, `07:58 +187 -1` (the single failure was `Test 60` in `test/auth_test.dart`, subsequently fixed and verified via targeted run above).
-   - Full unfiltered re-run after the `Test 60` fix: `flutter test` → **Exit code 0**, `+188 : All Tests Passed!` (188/188 passed, 0 failures).
+- **Item 4.10 — Convert `ReportPreviewScreen` Summary PDF & Preview to English LTR**
+  - **Modified:**
+    - `lib/ui/screens/report_preview_screen.dart`:
+      - `_buildSummaryReportPdfIsolate` (lines 456–565): Changed footer alignment to `pw.Alignment.centerLeft`, replaced all 7 `pw.TextDirection.rtl` occurrences with `pw.TextDirection.ltr`, switched `ReportDateFormatter.getMetadataKeyDisplay` to `isArabic: false`, and switched the notes header to `Locale('en')`.
+      - Preview UI (lines 66–155, 350): Wrapped `_buildInfoCard` and `_buildReportTable` inside `LabReportScope` with an inner `Builder` `reportContext` (keeping `AppBar` and `_buildActionFooter()` in app locale/direction), switched metadata key display to `isArabic: false`, and updated `_buildInfoCard(BuildContext context)`, `_buildReportTable(BuildContext context)`, and `_getStatusText(BuildContext context, ReportStatus status)`.
+    - `lib/ui/screens/reports_screen.dart` (lines 57–92, 1029–1034): Updated `generateSummaryReport` and `_showCreateReportDialog` to use `lookupAppLocalizations(const Locale('en'))` so summary report default titles, column headers (`Item`, `Value`), and row labels (`Total Patients`, `Total Tests`, `Revenue`, `Collected Amounts`, `Remaining Debts`, `Overpaid Amounts`) are always generated in English regardless of the active Arabic UI locale.
+    - `test/reports_test.dart` (lines 2727–2763): Added `Test 172` and `Test 173` verifying zero `pw.TextDirection.rtl`, `Locale('en')` notes header, `LabReportScope`, no `Locale('ar')` outside `_l10n`, and English-only summary report columns/row labels.
 
-All **188/188** tests are verified passing with **0 failures** and **0 analyzer issues**.
+---
+
+## Verification Status (Post-`7dc02f3`)
+
+- **`flutter analyze`:** **Exit code `0`** — `No issues found! (ran in 6.2s)`
+- **`flutter test` (full unfiltered suite):** **Exit code `0`** — `08:00 +190: All tests passed!` (**190/190** tests passed, 0 failures; includes updated assertions in `Test 44`, `Test 45`, `Test 60` in `test/auth_test.dart` and `Test 168` in `test/l10n_test.dart`).
+- `⚪` Visual inspection (Items `4.9` / `4.10`): verify Arabic patient/doctor names and free-text notes render legibly inside the English LTR summary PDF and `LabReportScope` preview.

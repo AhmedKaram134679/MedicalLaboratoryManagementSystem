@@ -676,7 +676,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                         );
 
                         await AuditService().logAction(
-                          action: 'Updated lab profile and report customization',
+                          action: AuditActionCode.settingsLabProfileUpdated,
+                          actionCode: AuditActionCode.settingsLabProfileUpdated,
                           dataType: 'Settings',
                           userName: _currentUsername,
                         );
@@ -1238,7 +1239,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                       templateType: selectedTemplateType,
                     );
                     await AuditService().logAction(
-                      action: 'Added test: $name ($selectedTemplateType)',
+                      action: AuditActionCode.testAdded,
+                      actionCode: AuditActionCode.testAdded,
+                      params: {'name': name, 'templateType': selectedTemplateType},
                       dataType: 'Tests',
                       userName: _currentUsername,
                     );
@@ -1251,7 +1254,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                       templateType: selectedTemplateType,
                     );
                     await AuditService().logAction(
-                      action: 'Updated test: ${test.name} -> $name ($selectedTemplateType)',
+                      action: AuditActionCode.testUpdated,
+                      actionCode: AuditActionCode.testUpdated,
+                      params: {
+                        'oldName': test.name,
+                        'newName': name,
+                        'templateType': selectedTemplateType,
+                      },
                       dataType: 'Tests',
                       userName: _currentUsername,
                     );
@@ -1299,7 +1308,9 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () async {
                 await TestService().disableTest(test.id!);
                 await AuditService().logAction(
-                  action: 'Disabled test: ${test.name}',
+                  action: AuditActionCode.testDisabled,
+                  actionCode: AuditActionCode.testDisabled,
+                  params: {'name': test.name},
                   dataType: 'Tests',
                   userName: _currentUsername,
                 );
@@ -1333,7 +1344,9 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () async {
                 await TestService().deleteTest(test.id!);
                 await AuditService().logAction(
-                  action: 'Deleted test: ${test.name}',
+                  action: AuditActionCode.testDeleted,
+                  actionCode: AuditActionCode.testDeleted,
+                  params: {'name': test.name},
                   dataType: 'Tests',
                   userName: _currentUsername,
                 );
@@ -1392,6 +1405,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           testId: test.id!,
                           onSaved: () async {
                             final updated = await testService.getTestFields(test.id!);
+                            if (!context.mounted) return;
                             setDialogState(() {
                               fields = updated;
                             });
@@ -1434,6 +1448,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         field: item,
                                         onSaved: () async {
                                           final updated = await testService.getTestFields(test.id!);
+                                          if (!context.mounted) return;
                                           setDialogState(() {
                                             fields = updated;
                                           });
@@ -1487,7 +1502,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                                         try {
                                           await testService.deleteTestField(item['id'] as int);
                                           await AuditService().logAction(
-                                            action: 'Deleted test field: ${item['field_name']} from ${test.name}',
+                                            action: AuditActionCode.testFieldDeleted,
+                                            actionCode: AuditActionCode.testFieldDeleted,
+                                            params: {
+                                              'fieldName': item['field_name'],
+                                              'testName': test.name,
+                                            },
                                             dataType: 'Tests',
                                             userName: _currentUsername,
                                           );
@@ -1631,14 +1651,18 @@ class _SettingsScreenState extends State<SettingsScreen>
                 if (doctor == null) {
                   await DoctorService().addDoctor(name);
                   await AuditService().logAction(
-                    action: 'Added doctor: $name',
+                    action: AuditActionCode.doctorAdded,
+                    actionCode: AuditActionCode.doctorAdded,
+                    params: {'name': name},
                     dataType: 'Doctors',
                     userName: _currentUsername,
                   );
                 } else {
                   await DoctorService().updateDoctor(doctor.id!, name);
                   await AuditService().logAction(
-                    action: 'Updated doctor: ${doctor.name} -> $name',
+                    action: AuditActionCode.doctorUpdated,
+                    actionCode: AuditActionCode.doctorUpdated,
+                    params: {'oldName': doctor.name, 'newName': name},
                     dataType: 'Doctors',
                     userName: _currentUsername,
                   );
@@ -1685,7 +1709,9 @@ class _SettingsScreenState extends State<SettingsScreen>
               onPressed: () async {
                 await DoctorService().deleteDoctor(doctor.id!);
                 await AuditService().logAction(
-                  action: 'Deleted doctor: ${doctor.name}',
+                  action: AuditActionCode.doctorDeleted,
+                  actionCode: AuditActionCode.doctorDeleted,
+                  params: {'name': doctor.name},
                   dataType: 'Doctors',
                   userName: _currentUsername,
                 );
@@ -1716,7 +1742,9 @@ class _SettingsScreenState extends State<SettingsScreen>
         String persistedPath = await SettingsScreen.copyImageToAppStorage(sourcePath);
         await SettingsService().saveSetting(settingKey, persistedPath);
         await AuditService().logAction(
-          action: 'Updated image setting: $settingKey',
+          action: AuditActionCode.settingsImageUpdated,
+          actionCode: AuditActionCode.settingsImageUpdated,
+          params: {'settingKey': settingKey},
           dataType: 'Settings',
           userName: _currentUsername,
         );
@@ -1899,7 +1927,10 @@ class _SettingsScreenState extends State<SettingsScreen>
 
                   final pwd = passwordController.text;
                   if (user == null || pwd.isNotEmpty) {
-                    final complexityError = ClinicalUtils.validatePasswordComplexity(pwd);
+                    final complexityError = ClinicalUtils.validatePasswordComplexity(
+                      pwd,
+                      l10n: _l10n(context),
+                    );
                     if (complexityError != null) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(complexityError)),

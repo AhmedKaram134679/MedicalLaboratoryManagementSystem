@@ -13,6 +13,7 @@ import '../../services/report_service.dart';
 import '../../services/settings_service.dart';
 import '../../utils/arabic_utils.dart';
 import '../../utils/report_date_formatter.dart';
+import '../widgets/report_templates/lab_report_scope.dart';
 
 
 AppLocalizations _l10n(BuildContext context) =>
@@ -22,6 +23,30 @@ class ReportPreviewScreen extends StatefulWidget {
   final ReportModel report;
 
   const ReportPreviewScreen({super.key, required this.report});
+
+  static const Map<String, String> _legacyArabicSummaryLabels = {
+    'البيان': 'Item',
+    'القيمة': 'Value',
+    'إجمالي المرضى': 'Total Patients',
+    'إجمالي التحاليل': 'Total Tests',
+    'الإيرادات': 'Revenue',
+    'المبالغ المحصلة': 'Collected Amounts',
+    'الديون المتبقية': 'Remaining Debts',
+    'المبالغ المتبقية': 'Remaining Debts',
+    'المبالغ المدفوعة بالزيادة': 'Overpaid Amounts',
+  };
+
+  /// Normalizes legacy persisted Arabic summary report titles, column headers,
+  /// and row labels to English for LTR preview and PDF export.
+  static String normalizeSummaryTextForEnglishLtr(String text) {
+    final trimmed = text.trim();
+    final mapped = _legacyArabicSummaryLabels[trimmed];
+    if (mapped != null) return mapped;
+    if (trimmed.startsWith('تقرير موجز')) {
+      return trimmed.replaceFirst('تقرير موجز', 'Summary Report');
+    }
+    return text;
+  }
 
   @override
   State<ReportPreviewScreen> createState() => _ReportPreviewScreenState();
@@ -48,7 +73,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_report.title),
+        title: Text(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(_report.title)),
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
@@ -64,15 +89,25 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
       ),
       body: Column(
         children: [
-          _buildInfoCard(),
-          Expanded(child: _buildReportTable()),
+          Expanded(
+            child: LabReportScope(
+              child: Builder(
+                builder: (reportContext) => Column(
+                  children: [
+                    _buildInfoCard(reportContext),
+                    Expanded(child: _buildReportTable(reportContext)),
+                  ],
+                ),
+              ),
+            ),
+          ),
           _buildActionFooter(),
         ],
       ),
     );
   }
 
-  Widget _buildInfoCard() {
+  Widget _buildInfoCard(BuildContext context) {
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(
@@ -99,7 +134,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                     border: Border.all(color: _getStatusColor(_report.status)),
                   ),
                   child: Text(
-                    _getStatusText(_report.status),
+                    _getStatusText(context, _report.status),
                     style: TextStyle(color: _getStatusColor(_report.status)),
                   ),
                 ),
@@ -123,7 +158,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                   child: Row(
                     children: [
                       Text(
-                        '${ReportDateFormatter.getMetadataKeyDisplay(e.key, isArabic: true)}: ',
+                        '${ReportDateFormatter.getMetadataKeyDisplay(e.key, isArabic: false)}: ',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       Text('${e.value}'),
@@ -138,7 +173,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     );
   }
 
-  Widget _buildReportTable() {
+  Widget _buildReportTable(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SingleChildScrollView(
@@ -151,7 +186,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
               .map(
                 (col) => DataColumn(
                   label: Text(
-                    col.title,
+                    ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(col.title),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   numeric: col.isNumeric,
@@ -161,7 +196,8 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
           rows: _report.data.map((row) {
             return DataRow(
               cells: _report.columns.map((col) {
-                return DataCell(Text(row[col.key]?.toString() ?? '-'));
+                final rawCell = row[col.key]?.toString() ?? '-';
+                return DataCell(Text(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(rawCell)));
               }).toList(),
             );
           }).toList(),
@@ -336,7 +372,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     }
   }
 
-  String _getStatusText(ReportStatus status) {
+  String _getStatusText(BuildContext context, ReportStatus status) {
     switch (status) {
       case ReportStatus.draft:
         return _l10n(context).draft;
@@ -443,7 +479,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
       theme: pw.ThemeData.withFont(base: ttf, bold: ttfBold),
       footer: (pw.Context context) {
         return pw.Container(
-          alignment: pw.Alignment.centerRight,
+          alignment: pw.Alignment.centerLeft,
           margin: const pw.EdgeInsets.only(top: 10),
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -466,13 +502,13 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
               children: [
                 pw.Expanded(
                   child: pw.Text(
-                    ArabicUtils.fix(report.title),
+                    ArabicUtils.fix(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(report.title)),
                     style: pw.TextStyle(
                       fontSize: 16,
                       fontWeight: pw.FontWeight.bold,
                       font: ttfBold,
                     ),
-                    textDirection: pw.TextDirection.rtl,
+                    textDirection: pw.TextDirection.ltr,
                     maxLines: 2,
                   ),
                 ),
@@ -491,7 +527,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
               pw.Text(
                 ArabicUtils.fix('Generated By: ${report.generatedBy}'),
                 style: const pw.TextStyle(fontSize: 10),
-                textDirection: pw.TextDirection.rtl,
+                textDirection: pw.TextDirection.ltr,
               ),
               pw.Text(
                 'Date: ${ReportDateFormatter.formatDateTime(report.generatedAt)}',
@@ -503,11 +539,11 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
             pw.SizedBox(height: 8),
             ...report.metadata.entries.map(
               (e) {
-                final keyDisplay = ReportDateFormatter.getMetadataKeyDisplay(e.key, isArabic: true);
+                final keyDisplay = ReportDateFormatter.getMetadataKeyDisplay(e.key, isArabic: false);
                 return pw.Text(
                   ArabicUtils.fix('$keyDisplay: ${e.value}'),
                   style: const pw.TextStyle(fontSize: 10),
-                  textDirection: pw.TextDirection.rtl,
+                  textDirection: pw.TextDirection.ltr,
                 );
               },
             ),
@@ -515,10 +551,16 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
           pw.SizedBox(height: 14),
           pw.TableHelper.fromTextArray(
             context: context,
-            headers: report.columns.map((c) => ArabicUtils.fix(c.title)).toList(),
+            headers: report.columns
+                .map((c) => ArabicUtils.fix(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(c.title)))
+                .toList(),
             data: report.data.map((row) {
               return report.columns
-                  .map((col) => ArabicUtils.fix(row[col.key]?.toString() ?? '-'))
+                  .map((col) => ArabicUtils.fix(
+                        ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(
+                          row[col.key]?.toString() ?? '-',
+                        ),
+                      ))
                   .toList();
             }).toList(),
             border: pw.TableBorder.all(),
@@ -534,8 +576,8 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
             cellStyle: pw.TextStyle(font: ttf, fontSize: 10),
             cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             cellAlignment: pw.Alignment.center,
-            headerDirection: pw.TextDirection.rtl,
-            tableDirection: pw.TextDirection.rtl,
+            headerDirection: pw.TextDirection.ltr,
+            tableDirection: pw.TextDirection.ltr,
             cellAlignments: {
               for (var i = 0; i < report.columns.length; i++)
                 i: report.columns[i].isNumeric
@@ -546,14 +588,14 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
           if (report.notes != null && report.notes!.isNotEmpty) ...[
             pw.SizedBox(height: 20),
             pw.Text(
-              ArabicUtils.fix(lookupAppLocalizations(const Locale('ar')).notesColonLabel),
+              ArabicUtils.fix(lookupAppLocalizations(const Locale('en')).notesColonLabel),
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttfBold),
-              textDirection: pw.TextDirection.rtl,
+              textDirection: pw.TextDirection.ltr,
             ),
             pw.Text(
               ArabicUtils.fix(report.notes!),
               style: pw.TextStyle(font: ttf),
-              textDirection: pw.TextDirection.rtl,
+              textDirection: pw.TextDirection.ltr,
             ),
           ],
         ];

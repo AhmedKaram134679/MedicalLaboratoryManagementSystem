@@ -331,7 +331,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       final newPass = newPasswordController.text;
                       final confirmPass = confirmPasswordController.text;
 
-                      final complexityError = ClinicalUtils.validatePasswordComplexity(newPass);
+                      final complexityError = ClinicalUtils.validatePasswordComplexity(
+                        newPass,
+                        l10n: _l10n(context),
+                      );
                       if (complexityError != null) {
                         setDialogState(() {
                           errorMessage = complexityError;

@@ -617,7 +617,7 @@ class _MainLayoutState extends State<MainLayout> {
                         if (val == null || val.isEmpty) {
                           return _l10n(context).enterNewPasswordError;
                         }
-                        return ClinicalUtils.validatePasswordComplexity(val);
+                        return ClinicalUtils.validatePasswordComplexity(val, l10n: _l10n(context));
                       },
                     ),
                     const SizedBox(height: 12),

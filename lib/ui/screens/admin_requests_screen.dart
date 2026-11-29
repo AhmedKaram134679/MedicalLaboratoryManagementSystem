@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lab_managment_system/utils/service_localization.dart';
 import 'package:provider/provider.dart';
 import 'dart:convert';
 import '../../providers/app_provider.dart';
@@ -63,7 +64,7 @@ class AdminRequestsScreen extends StatefulWidget {
   }) async {
     final cleanReason = reason.trim();
     if (cleanReason.isEmpty) {
-      throw ArgumentError(lookupAppLocalizations(const Locale('ar')).rejectionReasonRequired);
+      throw ArgumentError(ServiceErrorCode.rejectionReasonRequired);
     }
 
     final uService = userService ?? UserService();
@@ -80,12 +81,17 @@ class AdminRequestsScreen extends StatefulWidget {
 
     // 2. Explicit audit logging tracking the rejection action and reason
     final reqTypeStr = requestType ?? 'Request';
-    final targetUserStr = (targetUsername != null && targetUsername.isNotEmpty)
-        ? ' ($targetUsername)'
-        : '';
 
     await aService.logAction(
-      action: 'Rejected admin request #$requestId ($reqTypeStr$targetUserStr) - reason: $cleanReason',
+      action: AuditActionCode.adminRequestRejected,
+      actionCode: AuditActionCode.adminRequestRejected,
+      params: {
+        'requestId': requestId,
+        'requestType': reqTypeStr,
+        if (targetUsername != null && targetUsername.isNotEmpty)
+          'targetUsername': targetUsername,
+        'reason': cleanReason,
+      },
       dataType: 'AdminRequests',
       userName: performedByUsername,
     );
@@ -275,7 +281,11 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(_l10n(context).rejectRequestError(e.toString())),
+                        content: Text(
+                          _l10n(context).rejectRequestError(
+                            ServiceLocalization.translateError(e, l10n: _l10n(context)),
+                          ),
+                        ),
                         backgroundColor: Theme.of(context).colorScheme.error,
                       ),
                     );
@@ -318,7 +328,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             onPressed: () async {
               if (passwordController.text.isNotEmpty) {
                   final newPass = passwordController.text;
-                  final complexityError = ClinicalUtils.validatePasswordComplexity(newPass);
+                  final complexityError = ClinicalUtils.validatePasswordComplexity(
+                    newPass,
+                    l10n: _l10n(context),
+                  );
                   if (complexityError != null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(complexityError)),

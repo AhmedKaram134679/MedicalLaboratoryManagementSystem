@@ -399,7 +399,7 @@ void main() {
         contains('تطبيق Google Drive غير متصل أو غير مسجل الدخول'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('غير متصل بـ Google Drive'),
+        BackupManagementScreen.formatBackupErrorMessage('Google Drive is not connected'),
         contains('تطبيق Google Drive غير متصل أو غير مسجل الدخول'),
       );
 

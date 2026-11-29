@@ -2725,5 +2725,60 @@ void main() {
       expect(fieldText('602_Vitamin D (25-OH)'), equals('42.0'));
     });
 
+    test('Test 172: Path 4 Item 4.10 - ReportPreviewScreen summary PDF and preview use English LTR with zero pw.TextDirection.rtl', () {
+      final source = File('lib/ui/screens/report_preview_screen.dart').readAsStringSync();
+      expect(source.contains('pw.TextDirection.rtl'), isFalse);
+      expect(source.contains("lookupAppLocalizations(const Locale('en')).notesColonLabel"), isTrue);
+      expect(source.contains('LabReportScope'), isTrue);
+
+      // Verify no Locale('ar') lookup exists outside the _l10n helper (lines 18-19)
+      final lines = source.split('\n');
+      final nonHelperArLines = <int>[];
+      for (int i = 0; i < lines.length; i++) {
+        if (lines[i].contains("Locale('ar')") && !lines[i].contains('_l10n(') && (i == 0 || !lines[i - 1].contains('_l10n('))) {
+          nonHelperArLines.add(i + 1);
+        }
+      }
+      expect(nonHelperArLines, isEmpty, reason: 'Unexpected Locale(\'ar\') at lines: $nonHelperArLines');
+    });
+
+    test('Test 173: Summary report generation always produces English LTR columns and row labels', () async {
+      final db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false),
+      );
+      await DatabaseService().onCreate(db, 22);
+      DatabaseService.setDatabaseForTesting(db);
+
+      final report = await ReportsScreen.generateCustomReport(
+        title: 'Summary Report - Test',
+        statsService: StatisticsService(),
+        reportService: ReportService(),
+        startDate: DateTime(2026, 11, 1),
+        endDate: DateTime(2026, 11, 29),
+        generatedBy: 'Admin',
+      );
+
+      final arabicRegex = RegExp(r'[\u0600-\u06FF]');
+      expect(arabicRegex.hasMatch(report.title), isFalse);
+      expect(report.columns.map((c) => c.title).toList(), equals(['Item', 'Value']));
+      for (final row in report.data) {
+        expect(arabicRegex.hasMatch(row['label'].toString()), isFalse);
+      }
+
+      // Legacy persisted Arabic summary labels also normalize to English LTR
+      expect(
+        ReportPreviewScreen.normalizeSummaryTextForEnglishLtr('تقرير موجز - 2026-11-29'),
+        equals('Summary Report - 2026-11-29'),
+      );
+      expect(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr('البيان'), equals('Item'));
+      expect(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr('القيمة'), equals('Value'));
+      expect(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr('إجمالي المرضى'), equals('Total Patients'));
+      expect(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr('المبالغ المتبقية'), equals('Remaining Debts'));
+
+      DatabaseService.setDatabaseForTesting(null);
+      await db.close();
+    });
+
   });
 }

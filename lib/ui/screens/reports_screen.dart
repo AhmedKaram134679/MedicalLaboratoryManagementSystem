@@ -54,7 +54,7 @@ class ReportsScreen extends StatefulWidget {
       testId: testId,
     );
 
-    final l10n = (context != null && context.mounted) ? _l10n(context) : lookupAppLocalizations(const Locale('ar'));
+    final reportL10n = lookupAppLocalizations(const Locale('en'));
     final report = ReportModel(
       id: 'RPT-${DateTime.now().millisecondsSinceEpoch}',
       title: title,
@@ -70,23 +70,23 @@ class ReportsScreen extends StatefulWidget {
       },
       columns: [
         ReportColumn(
-          title: l10n.statementColumn,
+          title: reportL10n.statementColumn,
           key: 'label',
           width: 200,
         ),
         ReportColumn(
-          title: l10n.valueColumn,
+          title: reportL10n.valueColumn,
           key: 'value',
           isNumeric: true,
         ),
       ],
       data: [
-        {'label': l10n.totalPatientsLabel, 'value': stats['patientCount']},
-        {'label': l10n.totalTestsLabel, 'value': stats['testTotal']},
-        {'label': l10n.revenuesLabel, 'value': (stats['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-        {'label': l10n.collectedAmountsLabel, 'value': (stats['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-        {'label': l10n.remainingDebtsLabel, 'value': (stats['remaining'] as num?)?.toStringAsFixed(2) ?? '0.00'},
-        {'label': l10n.overpaidAmountsLabel, 'value': (stats['overpaid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': reportL10n.totalPatientsLabel, 'value': stats['patientCount']},
+        {'label': reportL10n.totalTestsLabel, 'value': stats['testTotal']},
+        {'label': reportL10n.revenuesLabel, 'value': (stats['revenue'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': reportL10n.collectedAmountsLabel, 'value': (stats['paid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': reportL10n.remainingDebtsLabel, 'value': (stats['remaining'] as num?)?.toStringAsFixed(2) ?? '0.00'},
+        {'label': reportL10n.overpaidAmountsLabel, 'value': (stats['overpaid'] as num?)?.toStringAsFixed(2) ?? '0.00'},
       ],
       itemCount: 6,
     );
@@ -1027,7 +1027,8 @@ class ReportsScreenState extends State<ReportsScreen> {
     final formKey = GlobalKey<FormState>();
     final titleController = TextEditingController(
       text: ArabicUtils.sanitizeReportTitleForStorage(
-        _l10n(context).summaryReportDefaultTitle(DateTime.now().toLocal().toString().substring(0, 16)),
+        lookupAppLocalizations(const Locale('en'))
+            .summaryReportDefaultTitle(DateTime.now().toLocal().toString().substring(0, 16)),
       ),
     );
     showDialog(
