@@ -102,8 +102,8 @@ class BackupManagementScreen extends StatefulWidget {
   }
 
   /// Formats raw technical exceptions into clear, localized user-friendly messages.
-  static String formatBackupErrorMessage(dynamic error, {AppLocalizations? l10n}) {
-    final loc = l10n ?? lookupAppLocalizations(const Locale('ar'));
+  static String formatBackupErrorMessage(dynamic error, {required AppLocalizations l10n}) {
+    final loc = l10n;
     if (error == null) return loc.backupUnexpectedError;
 
     final raw = error.toString().trim();

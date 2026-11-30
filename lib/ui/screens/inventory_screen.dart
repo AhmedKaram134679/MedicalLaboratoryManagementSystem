@@ -234,21 +234,29 @@ class InventoryScreenState extends State<InventoryScreen> {
 
   void _printReport() {
     final user = Provider.of<AppProvider>(context, listen: false).currentUser;
+    final reportL10n = lookupAppLocalizations(const Locale('en'));
+    final normalizedData = _items.map((row) {
+      final copy = Map<String, dynamic>.from(row);
+      copy['category'] = InventoryScreenState.getLocalizedType(row['category']?.toString(), reportL10n);
+      copy['unit'] = InventoryScreenState.getLocalizedUnit(row['unit']?.toString(), reportL10n);
+      return copy;
+    }).toList();
+
     final report = ReportModel(
       id: 'INV-${DateTime.now().millisecondsSinceEpoch}',
-      title: _l10n(context).inventoryReportTitle,
+      title: reportL10n.inventoryReportTitle,
       type: ReportType.inventory,
       generatedBy: user?.fullName ?? 'Unknown',
       generatedAt: DateTime.now(),
       status: ReportStatus.draft,
       columns: [
-        ReportColumn(title: _l10n(context).itemNameColumn, key: 'item_name', width: 150),
-        ReportColumn(title: _l10n(context).typeColumn, key: 'category'),
-        ReportColumn(title: _l10n(context).quantityColumn, key: 'quantity', isNumeric: true),
-        ReportColumn(title: _l10n(context).unitColumn, key: 'unit'),
-        ReportColumn(title: _l10n(context).statusColumn, key: 'status'),
+        ReportColumn(title: reportL10n.itemNameColumn, key: 'item_name', width: 150),
+        ReportColumn(title: reportL10n.typeColumn, key: 'category'),
+        ReportColumn(title: reportL10n.quantityColumn, key: 'quantity', isNumeric: true),
+        ReportColumn(title: reportL10n.unitColumn, key: 'unit'),
+        ReportColumn(title: reportL10n.statusColumn, key: 'status'),
       ],
-      data: _items,
+      data: normalizedData,
     );
 
     Navigator.push(

@@ -1980,7 +1980,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   } catch (e) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error),
+                      SnackBar(
+                        content: Text(ServiceLocalization.translateError(e, l10n: _l10n(context))),
+                        backgroundColor: Theme.of(context).colorScheme.error,
+                      ),
                     );
                   }
                 },

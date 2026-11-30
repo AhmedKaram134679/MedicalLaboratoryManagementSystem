@@ -43,7 +43,10 @@ class LabReportScope extends StatelessWidget {
           data: reportTheme,
           child: DefaultTextStyle.merge(
             style: const TextStyle(color: textColor),
-            child: child,
+            child: ColoredBox(
+              color: backgroundColor,
+              child: child,
+            ),
           ),
         ),
       ),

@@ -11,6 +11,7 @@ import 'package:lab_managment_system/services/database_service.dart';
 import 'package:lab_managment_system/services/google_drive_service.dart';
 import 'package:lab_managment_system/utils/arabic_utils.dart';
 import 'package:lab_managment_system/utils/clinical_utils.dart';
+import 'package:lab_managment_system/ui/screens/patient_registration_screen.dart';
 import 'package:lab_managment_system/models/audit_log_model.dart';
 import 'package:lab_managment_system/core/localization/app_localizations.dart';
 import 'package:lab_managment_system/services/automation_service.dart';
@@ -442,6 +443,13 @@ void main() {
           // Intentional native language autonym on the language toggle button
           'العربية (AR)', 'العربية',
         },
+        'lib/ui/screens/report_preview_screen.dart': {
+          // تسوية تقارير ملخص عربية قديمة
+          'البيان', 'القيمة', 'إجمالي المرضى', 'إجمالي التحاليل', 'الإيرادات',
+          'المبالغ المحصلة', 'الديون المتبقية', 'المبالغ المتبقية',
+          'المبالغ المدفوعة بالزيادة', 'تقرير موجز',
+          'تقرير المخزون', 'اسم المادة', 'النوع', 'الكمية', 'الواحدة', 'الحالة',
+        },
       };
 
       final arabicCharRegex = RegExp(r'[\u0600-\u06FF]');
@@ -466,11 +474,10 @@ void main() {
             }
             final codeOnly = lines[i].replaceFirst(RegExp(r'//.*$'), '');
 
-            // 1. Forbid lookupAppLocalizations(const Locale('ar')) outside _l10n / AppLocalizations.of(context) / formatBackupErrorMessage fallback
+            // 1. Forbid lookupAppLocalizations(const Locale('ar')) outside _l10n / AppLocalizations.of(context)
             if (arLocaleFallbackRegex.hasMatch(codeOnly) &&
                 !codeOnly.contains('_l10n(') &&
                 !codeOnly.contains('AppLocalizations.of(context)') &&
-                !(relPath == 'lib/ui/screens/backup_management_screen.dart' && codeOnly.contains('l10n ??')) &&
                 !(i > 0 && lines[i - 1].contains('_l10n('))) {
               violations.add('$relPath:${i + 1}: Forbidden Locale(\'ar\') fallback outside _l10n: ${codeOnly.trim()}');
             }
@@ -509,6 +516,16 @@ void main() {
       expect(enKeys.difference(arKeys), isEmpty);
       expect(arKeys.difference(enKeys), isEmpty);
       expect(enKeys.contains('exportExcel'), isTrue);
+    });
+
+    test('Test 174: Path 1 Item 1 - PatientRegistrationScreen.validatePhoneNumber returns localized error in both Arabic and English', () {
+      final en = lookupAppLocalizations(const Locale('en'));
+      final ar = lookupAppLocalizations(const Locale('ar'));
+
+      expect(PatientRegistrationScreen.validatePhoneNumber('123', l10n: en), equals(en.invalidPhoneNumberError));
+      expect(PatientRegistrationScreen.validatePhoneNumber('123', l10n: ar), equals(ar.invalidPhoneNumberError));
+      expect(PatientRegistrationScreen.validatePhoneNumber('0123456789', l10n: en), isNull);
+      expect(PatientRegistrationScreen.validatePhoneNumber('0123456789', l10n: ar), isNull);
     });
 
   });

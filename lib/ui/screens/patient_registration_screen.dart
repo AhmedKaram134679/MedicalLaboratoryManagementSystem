@@ -456,7 +456,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                 prefixIcon: const Icon(Icons.phone),
               ),
               keyboardType: TextInputType.phone,
-              validator: validatePhoneNumber,
+              validator: (v) => validatePhoneNumber(v, l10n: _l10n(context)),
             ),
             const SizedBox(height: 16),
             TextFormField(

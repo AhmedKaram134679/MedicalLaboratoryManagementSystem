@@ -2725,9 +2725,10 @@ void main() {
       expect(fieldText('602_Vitamin D (25-OH)'), equals('42.0'));
     });
 
-    test('Test 172: Path 4 Item 4.10 - ReportPreviewScreen summary PDF and preview use English LTR with zero pw.TextDirection.rtl', () {
+    test('Test 172: Path 4 Item 4.10 - ReportPreviewScreen summary PDF and preview use English LTR with per-text dirFor', () {
       final source = File('lib/ui/screens/report_preview_screen.dart').readAsStringSync();
-      expect(source.contains('pw.TextDirection.rtl'), isFalse);
+      final isolateSection = source.split('_buildSummaryReportPdfIsolate').last;
+      expect(isolateSection.contains('pw.TextDirection.rtl'), isFalse);
       expect(source.contains("lookupAppLocalizations(const Locale('en')).notesColonLabel"), isTrue);
       expect(source.contains('LabReportScope'), isTrue);
 
@@ -2778,6 +2779,45 @@ void main() {
 
       DatabaseService.setDatabaseForTesting(null);
       await db.close();
+    });
+
+    testWidgets('Test 175: Path 3 Item 3 - LabReportScope enforces fixed white ColoredBox background under dark theme', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: const Scaffold(
+            body: LabReportScope(
+              child: Text('Clinical Report Content'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final coloredBoxFinder = find.descendant(
+        of: find.byType(LabReportScope),
+        matching: find.byType(ColoredBox),
+      );
+      expect(coloredBoxFinder, findsWidgets);
+      final whiteBoxes = tester.widgetList<ColoredBox>(coloredBoxFinder).where(
+        (box) => box.color == LabReportScope.backgroundColor,
+      );
+      expect(whiteBoxes, isNotEmpty);
+    });
+
+    test('Test 176: Path 3 Item 5 - ReportPreviewScreen.dirFor and buildSummaryTableCell apply per-cell direction', () {
+      expect(ReportPreviewScreen.dirFor('أحمد علي'), equals(pw.TextDirection.rtl));
+      expect(ReportPreviewScreen.dirFor('John Doe'), equals(pw.TextDirection.ltr));
+      expect(ReportPreviewScreen.dirFor('CBC تحليل'), equals(pw.TextDirection.rtl));
+      expect(ReportPreviewScreen.dirFor(''), equals(pw.TextDirection.ltr));
+
+      final font = pw.Font.helvetica();
+      final arCell = ReportPreviewScreen.buildSummaryTableCell('كاشف', font: font) as pw.Align;
+      final enCell = ReportPreviewScreen.buildSummaryTableCell('Total Patients', font: font) as pw.Align;
+      expect(arCell.alignment, equals(pw.Alignment.centerRight));
+      expect((arCell.child as pw.Text).textDirection, equals(pw.TextDirection.rtl));
+      expect(enCell.alignment, equals(pw.Alignment.centerLeft));
+      expect((enCell.child as pw.Text).textDirection, equals(pw.TextDirection.ltr));
     });
 
   });

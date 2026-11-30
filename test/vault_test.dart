@@ -377,101 +377,102 @@ void main() {
     });
 
     test('Test 64: Path 4 Item 109 - Catch unhandled rethrows in backup handlers and format user-friendly error messages', () {
+      final ar = lookupAppLocalizations(const Locale('ar'));
       // 1. Null and empty errors
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(null),
+        BackupManagementScreen.formatBackupErrorMessage(null, l10n: ar),
         equals('حدث خطأ غير متوقع أثناء عملية النسخ الاحتياطي.'),
       );
 
       // 2. Folder Configuration
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(Exception('Google Drive backup folder has not been selected in Settings.')),
+        BackupManagementScreen.formatBackupErrorMessage(Exception('Google Drive backup folder has not been selected in Settings.'), l10n: ar),
         contains('لم يتم تحديد مجلد النسخ الاحتياطي على Google Drive'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('gdrive_backup_folder_id not found'),
+        BackupManagementScreen.formatBackupErrorMessage('gdrive_backup_folder_id not found', l10n: ar),
         contains('لم يتم تحديد مجلد النسخ الاحتياطي على Google Drive'),
       );
 
       // 3. Connection and Authentication
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(Exception('Google Drive is not authenticated or connected.')),
+        BackupManagementScreen.formatBackupErrorMessage(Exception('Google Drive is not authenticated or connected.'), l10n: ar),
         contains('تطبيق Google Drive غير متصل أو غير مسجل الدخول'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('Google Drive is not connected'),
+        BackupManagementScreen.formatBackupErrorMessage('Google Drive is not connected', l10n: ar),
         contains('تطبيق Google Drive غير متصل أو غير مسجل الدخول'),
       );
 
       // 4. Vault and Cryptographic Exceptions
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(const LegacyVaultTokenException()),
+        BackupManagementScreen.formatBackupErrorMessage(const LegacyVaultTokenException(), l10n: ar),
         contains('تم اكتشاف بيانات اعتماد بالصيغة القديمة'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(const VaultKeyPersistenceException('DPAPI error')),
+        BackupManagementScreen.formatBackupErrorMessage(const VaultKeyPersistenceException('DPAPI error'), l10n: ar),
         contains('فشل الوصول إلى مفتاح التشفير الآمن لنظام التشغيل (Windows DPAPI)'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(const VaultEncryptionException('Cipher mismatch')),
+        BackupManagementScreen.formatBackupErrorMessage(const VaultEncryptionException('Cipher mismatch'), l10n: ar),
         contains('فشل تشفير أو فك تشفير النسخة الاحتياطية'),
       );
 
       // 5. Database Integrity Failures
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(DatabaseIntegrityException('/path/backup.bak', 'Corrupt root page')),
+        BackupManagementScreen.formatBackupErrorMessage(DatabaseIntegrityException('/path/backup.bak', 'Corrupt root page'), l10n: ar),
         contains('فشل فحص سلامة قاعدة البيانات المستعادة'),
       );
 
       // 6. Network and Connection Failures
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(const SocketException('Failed host lookup: drive.google.com')),
+        BackupManagementScreen.formatBackupErrorMessage(const SocketException('Failed host lookup: drive.google.com'), l10n: ar),
         contains('تعذر الاتصال بخوادم Google Drive'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('Connection refused (errno = 111)'),
+        BackupManagementScreen.formatBackupErrorMessage('Connection refused (errno = 111)', l10n: ar),
         contains('تعذر الاتصال بخوادم Google Drive'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('TimeoutException after 0:00:30.000000: Task timed out'),
+        BackupManagementScreen.formatBackupErrorMessage('TimeoutException after 0:00:30.000000: Task timed out', l10n: ar),
         contains('تعذر الاتصال بخوادم Google Drive'),
       );
 
       // 7. OAuth, Tokens and Permissions
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('DetailedApiRequestError(status: 403, message: The user does not have sufficient permissions)'),
+        BackupManagementScreen.formatBackupErrorMessage('DetailedApiRequestError(status: 403, message: The user does not have sufficient permissions)', l10n: ar),
         contains('انتهت صلاحية جلسة Google Drive أو لا تملك الصلاحيات الكافية'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('invalid_grant: Token has been expired or revoked'),
+        BackupManagementScreen.formatBackupErrorMessage('invalid_grant: Token has been expired or revoked', l10n: ar),
         contains('انتهت صلاحية جلسة Google Drive أو لا تملك الصلاحيات الكافية'),
       );
 
       // 8. Storage Quota Exceeded
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('DetailedApiRequestError(status: 403, reason: storageQuotaExceeded)'),
+        BackupManagementScreen.formatBackupErrorMessage('DetailedApiRequestError(status: 403, reason: storageQuotaExceeded)', l10n: ar),
         contains('مساحة التخزين غير كافية على Google Drive أو على القرص الصلب'),
       );
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('disk full: write failed'),
+        BackupManagementScreen.formatBackupErrorMessage('disk full: write failed', l10n: ar),
         contains('مساحة التخزين غير كافية على Google Drive أو على القرص الصلب'),
       );
 
       // 9. File Not Found
       expect(
-        BackupManagementScreen.formatBackupErrorMessage('DetailedApiRequestError(status: 404, message: File not found)'),
+        BackupManagementScreen.formatBackupErrorMessage('DetailedApiRequestError(status: 404, message: File not found)', l10n: ar),
         contains('ملف النسخة الاحتياطية المطلوب غير موجود أو تم حذفه من Google Drive'),
       );
 
       // 10. Corrupt or Invalid Archive Format
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(const FormatException('Bad state: corrupt zip header')),
+        BackupManagementScreen.formatBackupErrorMessage(const FormatException('Bad state: corrupt zip header'), l10n: ar),
         contains('صيغة ملف النسخة الاحتياطية غير صالحة أو الملف تالف'),
       );
 
       // 11. Generic Exception Fallback
       expect(
-        BackupManagementScreen.formatBackupErrorMessage(Exception('Database lock timeout')),
+        BackupManagementScreen.formatBackupErrorMessage(Exception('Database lock timeout'), l10n: ar),
         equals('فشلت عملية النسخ الاحتياطي: Database lock timeout'),
       );
     });

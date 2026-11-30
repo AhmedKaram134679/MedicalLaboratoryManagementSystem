@@ -3157,7 +3157,7 @@ void main() {
       expect(await settings.getPbkdf2CalibratedAppVersion(), equals('1.0.1+2'));
     });
 
-    test('Test 172: Path 3 Item 4.6 - SettingsService.currentAppVersion matches pubspec.yaml version', () {
+    test('Test 174: Path 3 Item 4.6 - SettingsService.currentAppVersion matches pubspec.yaml version', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       final match = RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec);
       expect(match, isNotNull, reason: 'pubspec.yaml must declare a version: field');
