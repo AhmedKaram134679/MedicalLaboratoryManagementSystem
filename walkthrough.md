@@ -19,7 +19,7 @@ This document covers **only** the changes executed in this session on top of `24
 ### Path 1 — Functional Localization
 - **Item 1 — Connect Phone Validator Localization:**
   - `lib/ui/screens/patient_registration_screen.dart` (line 459): Updated phone `TextFormField` validator to `validator: (v) => validatePhoneNumber(v, l10n: _l10n(context))`.
-  - `test/l10n_test.dart` (lines 514–522): Added `Test 174` verifying `PatientRegistrationScreen.validatePhoneNumber` returns `invalidPhoneNumberError` in both English and Arabic.
+  - `test/l10n_test.dart` (lines 514–522): Added `Test 177` verifying `PatientRegistrationScreen.validatePhoneNumber` returns `invalidPhoneNumberError` in both English and Arabic.
 - **Item 6 — Translate Raw `e.toString()` Error Displays:**
   - `lib/ui/screens/settings_screen.dart` (lines 1982–1987): Replaced `Text(e.toString())` with `Text(ServiceLocalization.translateError(e, l10n: _l10n(context)))`.
   - `lib/ui/screens/admin_requests_screen.dart` (lines 364–369): Replaced `Text(e.toString())` with `Text(ServiceLocalization.translateError(e, l10n: _l10n(context)))`.

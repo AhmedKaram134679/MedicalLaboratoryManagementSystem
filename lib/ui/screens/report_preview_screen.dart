@@ -38,7 +38,7 @@ class ReportPreviewScreen extends StatefulWidget {
     'اسم المادة': 'Item Name',
     'النوع': 'Type',
     'الكمية': 'Quantity',
-    'الواحدة': 'Unit',
+    'الوحدة': 'Unit',
     'الحالة': 'Status',
   };
 

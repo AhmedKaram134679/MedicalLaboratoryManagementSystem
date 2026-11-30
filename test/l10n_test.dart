@@ -448,7 +448,7 @@ void main() {
           'البيان', 'القيمة', 'إجمالي المرضى', 'إجمالي التحاليل', 'الإيرادات',
           'المبالغ المحصلة', 'الديون المتبقية', 'المبالغ المتبقية',
           'المبالغ المدفوعة بالزيادة', 'تقرير موجز',
-          'تقرير المخزون', 'اسم المادة', 'النوع', 'الكمية', 'الواحدة', 'الحالة',
+          'تقرير المخزون', 'اسم المادة', 'النوع', 'الكمية', 'الوحدة', 'الحالة',
         },
       };
 
@@ -518,7 +518,7 @@ void main() {
       expect(enKeys.contains('exportExcel'), isTrue);
     });
 
-    test('Test 174: Path 1 Item 1 - PatientRegistrationScreen.validatePhoneNumber returns localized error in both Arabic and English', () {
+    test('Test 177: Path 1 Item 1 - PatientRegistrationScreen.validatePhoneNumber returns localized error in both Arabic and English', () {
       final en = lookupAppLocalizations(const Locale('en'));
       final ar = lookupAppLocalizations(const Locale('ar'));
 
