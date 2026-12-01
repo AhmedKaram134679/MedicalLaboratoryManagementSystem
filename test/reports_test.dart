@@ -2820,5 +2820,27 @@ void main() {
       expect((enCell.child as pw.Text).textDirection, equals(pw.TextDirection.ltr));
     });
 
+    test('Test 178: Path 2 - Legacy Arabic inventory title and columns normalize to English ARB equivalents', () {
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      final en = lookupAppLocalizations(const Locale('en'));
+
+      final pairs = <MapEntry<String, String>>[
+        MapEntry(ar.inventoryReportTitle, en.inventoryReportTitle),
+        MapEntry(ar.itemNameColumn, en.itemNameColumn),
+        MapEntry(ar.typeColumn, en.typeColumn),
+        MapEntry(ar.quantityColumn, en.quantityColumn),
+        MapEntry(ar.unitColumn, en.unitColumn),
+        MapEntry(ar.statusColumn, en.statusColumn),
+      ];
+
+      for (final pair in pairs) {
+        expect(
+          ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(pair.key),
+          equals(pair.value),
+          reason: 'Expected "${pair.key}" to normalize to "${pair.value}"',
+        );
+      }
+    });
+
   });
 }

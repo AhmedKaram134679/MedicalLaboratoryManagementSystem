@@ -1,8 +1,8 @@
-# Session Walkthrough — Follow-Up Pass on `248c4dc` (Items 1–9)
+# Session Walkthrough — Follow-Up Pass on `b75dad0` (on top of `3e1595d`)
 
-*(Code score: `8.9` | Quality score: `8.8` — unchanged.)*
+*(Code score: `9.2` | Quality score: `9.0` — unchanged.)*
 
-This document covers **only** the changes executed in this session on top of `248c4dc` (following `7645079` and `f33f42d`). All paths are repository-relative, and all command outputs reflect exact runs executed in this session.
+This document covers **only** the changes executed in this session on top of `b75dad0` / `3e1595d`. All paths are repository-relative, and all command outputs reflect exact runs executed in this session.
 
 ---
 
@@ -14,36 +14,23 @@ This document covers **only** the changes executed in this session on top of `24
 
 ---
 
-## Implemented Changes (Items 1–9)
+## Implemented Changes
 
-### Path 1 — Functional Localization
-- **Item 1 — Connect Phone Validator Localization:**
-  - `lib/ui/screens/patient_registration_screen.dart` (line 459): Updated phone `TextFormField` validator to `validator: (v) => validatePhoneNumber(v, l10n: _l10n(context))`.
-  - `test/l10n_test.dart` (lines 514–522): Added `Test 177` verifying `PatientRegistrationScreen.validatePhoneNumber` returns `invalidPhoneNumberError` in both English and Arabic.
-- **Item 6 — Translate Raw `e.toString()` Error Displays:**
-  - `lib/ui/screens/settings_screen.dart` (lines 1982–1987): Replaced `Text(e.toString())` with `Text(ServiceLocalization.translateError(e, l10n: _l10n(context)))`.
-  - `lib/ui/screens/admin_requests_screen.dart` (lines 364–369): Replaced `Text(e.toString())` with `Text(ServiceLocalization.translateError(e, l10n: _l10n(context)))`.
-- **Item 7 — Require `AppLocalizations l10n` in `formatBackupErrorMessage`:**
-  - `lib/ui/screens/backup_management_screen.dart` (lines 105–106): Made `l10n` a required parameter (`{required AppLocalizations l10n}`) on `BackupManagementScreen.formatBackupErrorMessage` and removed the `lookupAppLocalizations(const Locale('ar'))` fallback (all 6 UI callers pass `l10n: _l10n(context)`).
-  - `test/vault_test.dart` (lines 379–475): Updated `Test 64` calls to pass `l10n: ar` (`lookupAppLocalizations(const Locale('ar'))`).
-  - `test/l10n_test.dart` (lines 470–474): Removed the `backup_management_screen.dart` `Locale('ar')` fallback exemption from `Test 168`.
+### Path 1 — Code
+- **Item 1 — Fix Unit Column Normalization Key:**
+  - `lib/ui/screens/report_preview_screen.dart` (lines 41–42): Added `'الوحدة (Unit)': 'Unit'` to `_legacyArabicSummaryLabels` alongside `'الوحدة': 'Unit'`, matching `"unitColumn": "الوحدة (Unit)"` in `app_ar.arb` and `"Unit"` in `app_en.arb`.
+  - `test/l10n_test.dart` (line 451): Updated `exactQuotedAllowlist` for `lib/ui/screens/report_preview_screen.dart` to include both `'الوحدة'` and `'الوحدة (Unit)'`.
+- **Item 2 — Dead/Redundant Code Cleanup:**
+  - `lib/ui/screens/report_preview_screen.dart` (lines 645–648): Removed the redundant `cellAlignments` map from `pw.TableHelper.fromTextArray` (cell alignment is handled per cell by `buildSummaryTableCell`, while `headerDirection` and `tableDirection` remain `pw.TextDirection.ltr`).
+  - `lib/ui/screens/backup_management_screen.dart` (lines 105–195): Removed the redundant `final loc = l10n;` alias in `BackupManagementScreen.formatBackupErrorMessage` and used `l10n` directly.
 
-### Path 2 — Guard & Tests
-- **Item 2 — Allowlist Legacy Summary Report Normalization Strings in `Test 168`:**
-  - `test/l10n_test.dart` (lines 442–451): Added `'lib/ui/screens/report_preview_screen.dart'` (`// تسوية تقارير ملخص عربية قديمة`) to `exactQuotedAllowlist` covering the legacy Arabic summary and inventory normalization strings.
-- **Item 8 — Resolve Duplicate `Test 172` Numbering:**
-  - `test/auth_test.dart` (line 3160): Renamed `Test 172` (app version parity guard) to `Test 174`, keeping `Test 172` and `Test 173` in `test/reports_test.dart` intact.
+### Path 2 — Tests & Docs
+- **Test 178 — Inventory Title & Column Normalization Parity:**
+  - `test/reports_test.dart` (lines 2822–2841): Added `Test 178` deriving all 6 pairs (`inventoryReportTitle`, `itemNameColumn`, `typeColumn`, `quantityColumn`, `unitColumn`, `statusColumn`) from `lookupAppLocalizations(const Locale('ar'))` and `lookupAppLocalizations(const Locale('en'))` and asserting `ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(arabic) == english` (including `'الوحدة (Unit)' -> 'Unit'`).
 
-### Path 3 — Preview & Reports
-- **Item 3 — Fixed White `ColoredBox` Background in `LabReportScope`:**
-  - `lib/ui/widgets/report_templates/lab_report_scope.dart` (lines 44–50): Wrapped `child` in `ColoredBox(color: backgroundColor, child: child)` inside `LabReportScope.build`.
-  - `test/reports_test.dart` (lines 2781–2802): Added widget test `Test 175` verifying `LabReportScope` renders `ColoredBox(color: LabReportScope.backgroundColor)` under `ThemeData.dark()`.
-- **Item 4 — English LTR Inventory Report Generation & Normalization:**
-  - `lib/ui/screens/inventory_screen.dart` (lines 235–259): Updated `_printReport()` to use `lookupAppLocalizations(const Locale('en'))` for `title` and `columns` and normalize `category` and `unit` via `InventoryScreenState.getLocalizedType` / `InventoryScreenState.getLocalizedUnit`.
-  - `lib/ui/screens/report_preview_screen.dart` (lines 35–42): Added the 6 legacy Arabic inventory report title/column strings to `_legacyArabicSummaryLabels`.
-- **Item 5 — Per-Text Direction in Summary PDF (`ReportPreviewScreen`):**
-  - `lib/ui/screens/report_preview_screen.dart` (lines 55–85, 564–660): Added `dirFor(String text)`, `formatPdfText(String text)`, and `buildSummaryTableCell(...)`; split `Generated By:` and metadata rows into LTR labels + per-value direction; rendered summary table cells via `buildSummaryTableCell` (keeping `headerDirection` and `tableDirection` as `ltr`); and passed notes through `formatPdfText` / `dirFor` with an LTR `Notes:` heading.
-  - `test/reports_test.dart` (lines 2728–2733, 2804–2818): Updated `Test 172` to check `_buildSummaryReportPdfIsolate` for zero `pw.TextDirection.rtl` and added `Test 176` unit-testing `dirFor` and `buildSummaryTableCell`.
+### Path 3 — Verification & Mixed-Text Safeguard
+- **Item 3 — Mixed Arabic/Latin `pw.RichText` Safeguard:**
+  - `lib/ui/screens/report_preview_screen.dart` (lines 71–115): Updated `ReportPreviewScreen.buildSummaryTableCell` to split mixed Arabic/Latin strings (such as `كاشف Glucose`) into contiguous Arabic vs. non-Arabic `pw.TextSpan`s inside `pw.RichText(textDirection: dir)`, applying `ArabicUtils.fix` only to Arabic segments so Latin runs do not flip.
 
 ---
 
@@ -53,21 +40,21 @@ This document covers **only** the changes executed in this session on top of `24
    ```text
    Command: flutter analyze
    Exit code: 0
-   Output: No issues found! (ran in 6.0s)
+   Output: No issues found! (ran in 5.7s)
    ```
 2. **Full Test Suite:**
    ```text
    Command: flutter test
    Exit code: 0
-   Output: 07:25 +194: All tests passed!
+   Output: 07:46 +195: All tests passed!
    ```
-   *(194/194 tests passed, 0 failures.)*
+   *(195/195 tests passed, 0 failures.)*
 3. **Windows Release Build:**
    ```text
    Command: flutter build windows --release
    Exit code: 0
    Output:
-   Building Windows application... 62.6s
+   Building Windows application... 63.8s
    √ Built build\windows\x64\runner\Release\LabManagementSystem.exe
    ```
 
@@ -75,10 +62,6 @@ This document covers **only** the changes executed in this session on top of `24
 
 ## Owner Visual Inspection Status
 
-- ✅ **Item 3 (Dark Mode Preview):** Owner visual verification confirmed the table header (`Item` / `Value`) and report content are visible and legible on the light/white `LabReportScope` surface under dark mode.
-- **Item 5 (Summary & Inventory PDF / Preview Samples):**
-  - ✅ **Verified:** `Summary Report - 2026-11-30 12:34` (`RPT-1796034893563`) and `Inventory Report` (`INV-1796035017917`) rendered cleanly without character reversal, including Arabic inventory items (`علب البول`, `علب البراز`, `شريط البول`, `علب معقمة للجرثومة الرقمية`) and Arabic creator (`مدير النظام`).
-  - `⚪` **Unavailable / Not Yet Added in App:**
-    - Doctor report generation (Arabic doctor name filter in metadata) is not available in the current app flow.
-    - Mixed Arabic/English item sample (e.g., `كاشف Glucose`) has not been added to inventory yet.
-    - English note at bottom (`Notes:` + English text) — pending sample entry.
+- ✅ **Mixed Arabic/English Item Sample (`كاشف Glucose`):** Owner visual verification confirmed on report `INV-1796107108195` (`2026-12-01 08:38`) that both the preview and exported PDF render `كاشف Glucose` cleanly without word or character order reversal.
+- `⚪` **Doctor Report Generation (Arabic doctor filter in metadata):** Not available in the current app flow.
+- `⚪` **English Note at Bottom (`Notes:` + English text):** Pending owner on-screen check.

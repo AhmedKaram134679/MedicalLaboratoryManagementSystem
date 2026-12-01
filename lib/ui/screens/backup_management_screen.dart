@@ -103,36 +103,35 @@ class BackupManagementScreen extends StatefulWidget {
 
   /// Formats raw technical exceptions into clear, localized user-friendly messages.
   static String formatBackupErrorMessage(dynamic error, {required AppLocalizations l10n}) {
-    final loc = l10n;
-    if (error == null) return loc.backupUnexpectedError;
+    if (error == null) return l10n.backupUnexpectedError;
 
     final raw = error.toString().trim();
 
     // 1. Google Drive Connection & Folder Configuration
     if (raw.contains('Google Drive backup folder has not been selected') ||
         raw.contains('gdrive_backup_folder_id')) {
-      return loc.backupFolderNotSelectedError;
+      return l10n.backupFolderNotSelectedError;
     }
     if (raw.contains('Google Drive is not authenticated or connected') ||
         raw.contains('not connected') ||
         raw.contains('not authenticated')) {
-      return loc.driveNotConnectedError;
+      return l10n.driveNotConnectedError;
     }
 
     // 2. Vault and Security Exceptions
     if (error is LegacyVaultTokenException || raw.contains('LegacyVaultTokenException')) {
-      return loc.legacyCredentialsDetectedError;
+      return l10n.legacyCredentialsDetectedError;
     }
     if (error is VaultKeyPersistenceException || raw.contains('VaultKeyPersistenceException')) {
-      return loc.dpapiKeyAccessFailedError;
+      return l10n.dpapiKeyAccessFailedError;
     }
     if (error is VaultEncryptionException || raw.contains('VaultEncryptionException')) {
-      return loc.backupCryptoFailedError;
+      return l10n.backupCryptoFailedError;
     }
 
     // 3. Database Integrity Failures
     if (error is DatabaseIntegrityException || raw.contains('DatabaseIntegrityException')) {
-      return loc.restoreIntegrityFailedError;
+      return l10n.restoreIntegrityFailedError;
     }
 
     // 4. Network and Connection Failures
@@ -145,7 +144,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('TimeoutException') ||
         raw.contains('HandshakeException') ||
         raw.contains('HttpException')) {
-      return loc.driveNetworkError;
+      return l10n.driveNetworkError;
     }
 
     // 5. Storage Quota Exceeded
@@ -154,14 +153,14 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('insufficient space') ||
         raw.contains('disk full') ||
         raw.contains('No space left')) {
-      return loc.insufficientStorageError;
+      return l10n.insufficientStorageError;
     }
 
     // 6. File Not Found
     if (raw.contains('404') ||
         raw.contains('notFound') ||
         raw.contains('File not found')) {
-      return loc.backupFileNotFoundError;
+      return l10n.backupFileNotFoundError;
     }
 
     // 7. Authentication, Token Expiry, and Permissions
@@ -172,7 +171,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('insufficient permissions') ||
         raw.contains('Access denied') ||
         raw.contains('Token expired')) {
-      return loc.driveSessionExpiredError;
+      return l10n.driveSessionExpiredError;
     }
 
     // 8. Corrupt or Invalid File
@@ -181,7 +180,7 @@ class BackupManagementScreen extends StatefulWidget {
         raw.contains('corrupt') ||
         raw.contains('invalid archive') ||
         raw.contains('not a valid database')) {
-      return loc.backupFileCorruptError;
+      return l10n.backupFileCorruptError;
     }
 
     // 9. Generic Exception fallback: strip prefixes like 'Exception: '
@@ -191,7 +190,7 @@ class BackupManagementScreen extends StatefulWidget {
     } else if (cleaned.startsWith('StateError: ')) {
       cleaned = cleaned.substring('StateError: '.length).trim();
     }
-    return loc.backupFailedWithDetails(cleaned);
+    return l10n.backupFailedWithDetails(cleaned);
   }
 
   /// Formats Google Drive file creation timestamps or log timestamps into local time strings.

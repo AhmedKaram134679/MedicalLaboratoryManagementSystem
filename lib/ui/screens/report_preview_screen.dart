@@ -39,6 +39,7 @@ class ReportPreviewScreen extends StatefulWidget {
     'النوع': 'Type',
     'الكمية': 'Quantity',
     'الوحدة': 'Unit',
+    'الوحدة (Unit)': 'Unit',
     'الحالة': 'Status',
   };
 
@@ -67,7 +68,10 @@ class ReportPreviewScreen extends StatefulWidget {
   static String formatPdfText(String text) =>
       dirFor(text) == pw.TextDirection.rtl ? ArabicUtils.fix(text) : text;
 
-  /// Builds a summary PDF table cell with per-cell text direction and alignment.
+  static final RegExp _arabicSegmentRegex = RegExp(r'[\u0600-\u06FF\s]+');
+
+  /// Builds a summary PDF table cell with per-cell text direction, alignment,
+  /// and per-segment Arabic/Latin [pw.RichText] spans for mixed strings.
   @visibleForTesting
   static pw.Widget buildSummaryTableCell(
     String text, {
@@ -78,6 +82,39 @@ class ReportPreviewScreen extends StatefulWidget {
     final alignment = isNumeric
         ? pw.Alignment.centerRight
         : (dir == pw.TextDirection.rtl ? pw.Alignment.centerRight : pw.Alignment.centerLeft);
+    final hasLatin = RegExp(r'[A-Za-z0-9]').hasMatch(text);
+    final hasArabic = _arabicCharRegex.hasMatch(text);
+
+    if (hasArabic && hasLatin) {
+      final spans = <pw.TextSpan>[];
+      int lastEnd = 0;
+      for (final match in _arabicSegmentRegex.allMatches(text)) {
+        if (match.start > lastEnd) {
+          spans.add(pw.TextSpan(text: text.substring(lastEnd, match.start)));
+        }
+        final seg = match.group(0)!;
+        spans.add(
+          pw.TextSpan(
+            text: _arabicCharRegex.hasMatch(seg) ? ArabicUtils.fix(seg) : seg,
+          ),
+        );
+        lastEnd = match.end;
+      }
+      if (lastEnd < text.length) {
+        spans.add(pw.TextSpan(text: text.substring(lastEnd)));
+      }
+      return pw.Align(
+        alignment: alignment,
+        child: pw.RichText(
+          textDirection: dir,
+          text: pw.TextSpan(
+            style: pw.TextStyle(font: font, fontSize: 10),
+            children: spans,
+          ),
+        ),
+      );
+    }
+
     return pw.Align(
       alignment: alignment,
       child: pw.Text(
@@ -644,12 +681,6 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
             cellAlignment: pw.Alignment.center,
             headerDirection: pw.TextDirection.ltr,
             tableDirection: pw.TextDirection.ltr,
-            cellAlignments: {
-              for (var i = 0; i < report.columns.length; i++)
-                i: report.columns[i].isNumeric
-                    ? pw.Alignment.centerRight
-                    : pw.Alignment.centerLeft,
-            },
           ),
           if (report.notes != null && report.notes!.isNotEmpty) ...[
             pw.SizedBox(height: 20),
