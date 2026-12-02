@@ -2842,5 +2842,74 @@ void main() {
       }
     });
 
+    test('Test 179: Path 2 Item 5 - splitBidiSegments and buildBidiText handle mixed Arabic/Latin and long strings', () {
+      final segs = ReportPreviewScreen.splitBidiSegments('كاشف Glucose');
+      expect(segs.length, equals(2));
+      expect(segs[0].text, equals('كاشف'));
+      expect(segs[0].isArabic, isTrue);
+      expect(segs[1].text, equals(' Glucose'));
+      expect(segs[1].isArabic, isFalse);
+
+      final font = pw.Font.helvetica();
+      final mixedRow = ReportPreviewScreen.buildBidiText('كاشف Glucose', font: font);
+      expect(mixedRow, isA<pw.Row>());
+      final children = (mixedRow as pw.Row).children.cast<pw.Text>();
+      expect(children.length, equals(2));
+      expect(children[0].textDirection, equals(pw.TextDirection.ltr));
+      expect(children[1].textDirection, equals(pw.TextDirection.rtl));
+
+      final pureEn = ReportPreviewScreen.buildBidiText('Total Patients', font: font);
+      expect(pureEn, isA<pw.Text>());
+      expect((pureEn as pw.Text).textDirection, equals(pw.TextDirection.ltr));
+
+      final longMixed = 'كاشف ${'Glucose ' * 10}';
+      final longWidget = ReportPreviewScreen.buildBidiText(longMixed, font: font);
+      expect(longWidget, isA<pw.Text>());
+    });
+
+    testWidgets('Test 180: Path 2 Item 5 - buildPreviewCell applies per-cell direction and alignment', (WidgetTester tester) async {
+      const scopeKey = ValueKey('preview_cells_scope');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              key: scopeKey,
+              children: [
+                ReportPreviewScreen.buildPreviewCell('كاشف Glucose'),
+                ReportPreviewScreen.buildPreviewCell('Total Patients'),
+                ReportPreviewScreen.buildPreviewCell('42.50', isNumeric: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final aligns = tester.widgetList<Align>(
+        find.descendant(of: find.byKey(scopeKey), matching: find.byType(Align)),
+      ).toList();
+      expect(aligns.length, equals(3));
+      expect(aligns[0].alignment, equals(Alignment.centerRight));
+      expect((aligns[0].child as Text).textDirection, equals(TextDirection.rtl));
+      expect(aligns[1].alignment, equals(Alignment.centerLeft));
+      expect((aligns[1].child as Text).textDirection, equals(TextDirection.ltr));
+      expect(aligns[2].alignment, equals(Alignment.centerRight));
+      expect((aligns[2].child as Text).textDirection, equals(TextDirection.ltr));
+    });
+
+    test('Test 181: Path 2 Item 5 - buildPdfNotes aligns Arabic and English note lines independently', () {
+      final font = pw.Font.helvetica();
+      final notesCol = ReportPreviewScreen.buildPdfNotes(
+        'ملاحظة أولى\nEnglish follow-up note',
+        font: font,
+      ) as pw.Column;
+
+      expect(notesCol.children.length, equals(2));
+      final firstLine = notesCol.children[0] as pw.Align;
+      final secondLine = notesCol.children[1] as pw.Align;
+      expect(firstLine.alignment, equals(pw.Alignment.centerRight));
+      expect(secondLine.alignment, equals(pw.Alignment.centerLeft));
+    });
+
   });
 }

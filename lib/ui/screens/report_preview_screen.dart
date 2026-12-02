@@ -38,7 +38,6 @@ class ReportPreviewScreen extends StatefulWidget {
     'اسم المادة': 'Item Name',
     'النوع': 'Type',
     'الكمية': 'Quantity',
-    'الوحدة': 'Unit',
     'الوحدة (Unit)': 'Unit',
     'الحالة': 'Status',
   };
@@ -68,60 +67,118 @@ class ReportPreviewScreen extends StatefulWidget {
   static String formatPdfText(String text) =>
       dirFor(text) == pw.TextDirection.rtl ? ArabicUtils.fix(text) : text;
 
-  static final RegExp _arabicSegmentRegex = RegExp(r'[\u0600-\u06FF\s]+');
+  static final RegExp _arabicRunRegex = RegExp(r'[\u0600-\u06FF]+(?:\s+[\u0600-\u06FF]+)*');
+  static final RegExp _latinRegex = RegExp(r'[A-Za-z0-9]');
+  static const int _maxRowChars = 60;
 
-  /// Builds a summary PDF table cell with per-cell text direction, alignment,
-  /// and per-segment Arabic/Latin [pw.RichText] spans for mixed strings.
+  /// Splits [text] into contiguous Arabic and non-Arabic segments for BiDi PDF rendering.
+  @visibleForTesting
+  static List<({String text, bool isArabic})> splitBidiSegments(String text) {
+    final segments = <({String text, bool isArabic})>[];
+    int lastEnd = 0;
+    for (final match in _arabicRunRegex.allMatches(text)) {
+      if (match.start > lastEnd) {
+        segments.add((text: text.substring(lastEnd, match.start), isArabic: false));
+      }
+      segments.add((text: match.group(0)!, isArabic: true));
+      lastEnd = match.end;
+    }
+    if (lastEnd < text.length) {
+      segments.add((text: text.substring(lastEnd), isArabic: false));
+    }
+    return segments;
+  }
+
+  /// Renders [text] for PDF with per-segment Arabic/Latin direction using [pw.Row]
+  /// for short mixed strings (`<= _maxRowChars`) and single [pw.Text] otherwise.
+  @visibleForTesting
+  static pw.Widget buildBidiText(
+    String text, {
+    required pw.Font font,
+    double fontSize = 10,
+  }) {
+    final dir = dirFor(text);
+    final hasArabic = _arabicCharRegex.hasMatch(text);
+    final hasLatin = _latinRegex.hasMatch(text);
+
+    if (hasArabic && hasLatin && text.length <= _maxRowChars) {
+      final segments = splitBidiSegments(text);
+      final ordered = dir == pw.TextDirection.rtl ? segments.reversed.toList() : segments;
+      return pw.Row(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: ordered.map((seg) {
+          final segDir = seg.isArabic ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+          final segText = seg.isArabic ? ArabicUtils.fix(seg.text) : seg.text;
+          return pw.Text(
+            segText,
+            style: pw.TextStyle(font: font, fontSize: fontSize),
+            textDirection: segDir,
+          );
+        }).toList(),
+      );
+    }
+
+    return pw.Text(
+      formatPdfText(text),
+      style: pw.TextStyle(font: font, fontSize: fontSize),
+      textDirection: dir,
+    );
+  }
+
+  /// Builds a summary PDF table cell with per-cell direction, alignment, and BiDi handling.
   @visibleForTesting
   static pw.Widget buildSummaryTableCell(
     String text, {
     required pw.Font font,
     bool isNumeric = false,
+    double fontSize = 10,
   }) {
     final dir = dirFor(text);
     final alignment = isNumeric
         ? pw.Alignment.centerRight
         : (dir == pw.TextDirection.rtl ? pw.Alignment.centerRight : pw.Alignment.centerLeft);
-    final hasLatin = RegExp(r'[A-Za-z0-9]').hasMatch(text);
-    final hasArabic = _arabicCharRegex.hasMatch(text);
-
-    if (hasArabic && hasLatin) {
-      final spans = <pw.TextSpan>[];
-      int lastEnd = 0;
-      for (final match in _arabicSegmentRegex.allMatches(text)) {
-        if (match.start > lastEnd) {
-          spans.add(pw.TextSpan(text: text.substring(lastEnd, match.start)));
-        }
-        final seg = match.group(0)!;
-        spans.add(
-          pw.TextSpan(
-            text: _arabicCharRegex.hasMatch(seg) ? ArabicUtils.fix(seg) : seg,
-          ),
-        );
-        lastEnd = match.end;
-      }
-      if (lastEnd < text.length) {
-        spans.add(pw.TextSpan(text: text.substring(lastEnd)));
-      }
-      return pw.Align(
-        alignment: alignment,
-        child: pw.RichText(
-          textDirection: dir,
-          text: pw.TextSpan(
-            style: pw.TextStyle(font: font, fontSize: 10),
-            children: spans,
-          ),
-        ),
-      );
-    }
-
     return pw.Align(
       alignment: alignment,
-      child: pw.Text(
-        formatPdfText(text),
-        style: pw.TextStyle(font: font, fontSize: 10),
-        textDirection: dir,
-      ),
+      child: buildBidiText(text, font: font, fontSize: fontSize),
+    );
+  }
+
+  /// Renders multi-line PDF notes with per-line BiDi direction and alignment (`fontSize = 12`).
+  @visibleForTesting
+  static pw.Widget buildPdfNotes(
+    String notes, {
+    required pw.Font font,
+    double fontSize = 12,
+  }) {
+    final lines = notes.split('\n');
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: lines.map((line) {
+        final dir = dirFor(line);
+        return pw.Align(
+          alignment: dir == pw.TextDirection.rtl
+              ? pw.Alignment.centerRight
+              : pw.Alignment.centerLeft,
+          child: buildBidiText(line, font: font, fontSize: fontSize),
+        );
+      }).toList(),
+    );
+  }
+
+  /// Builds a preview table cell with per-cell direction and alignment.
+  @visibleForTesting
+  static Widget buildPreviewCell(
+    String text, {
+    bool isNumeric = false,
+  }) {
+    final isRtl = _arabicCharRegex.hasMatch(text);
+    final dir = isRtl ? TextDirection.rtl : TextDirection.ltr;
+    final alignment = isNumeric
+        ? Alignment.centerRight
+        : (isRtl ? Alignment.centerRight : Alignment.centerLeft);
+    return Align(
+      alignment: alignment,
+      child: Text(text, textDirection: dir),
     );
   }
 
@@ -274,7 +331,10 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
             return DataRow(
               cells: _report.columns.map((col) {
                 final rawCell = row[col.key]?.toString() ?? '-';
-                return DataCell(Text(ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(rawCell)));
+                final normalized = ReportPreviewScreen.normalizeSummaryTextForEnglishLtr(rawCell);
+                return DataCell(
+                  ReportPreviewScreen.buildPreviewCell(normalized, isNumeric: col.isNumeric),
+                );
               }).toList(),
             );
           }).toList(),
@@ -678,7 +738,6 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
             ),
             cellStyle: pw.TextStyle(font: ttf, fontSize: 10),
             cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            cellAlignment: pw.Alignment.center,
             headerDirection: pw.TextDirection.ltr,
             tableDirection: pw.TextDirection.ltr,
           ),
@@ -689,11 +748,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttfBold),
               textDirection: pw.TextDirection.ltr,
             ),
-            pw.Text(
-              ReportPreviewScreen.formatPdfText(report.notes!),
-              style: pw.TextStyle(font: ttf),
-              textDirection: ReportPreviewScreen.dirFor(report.notes!),
-            ),
+            ReportPreviewScreen.buildPdfNotes(report.notes!, font: ttf),
           ],
         ];
       },
