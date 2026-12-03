@@ -2851,17 +2851,41 @@ void main() {
       expect(segs[1].isArabic, isFalse);
 
       final font = pw.Font.helvetica();
-      final mixedRow = ReportPreviewScreen.buildBidiText('كاشف Glucose', font: font);
+
+      // (a) Mixed Arabic/Latin with trimming, unconditional reversal, and SizedBox spacer
+      final mixedRow = ReportPreviewScreen.buildBidiText('شريط Urine 10P', font: font);
       expect(mixedRow, isA<pw.Row>());
-      final children = (mixedRow as pw.Row).children.cast<pw.Text>();
-      expect(children.length, equals(2));
-      expect(children[0].textDirection, equals(pw.TextDirection.ltr));
-      expect(children[1].textDirection, equals(pw.TextDirection.rtl));
+      final children = (mixedRow as pw.Row).children;
+      expect(children.length, equals(3));
+      expect(children[0], isA<pw.Text>());
+      expect(children[1], isA<pw.SizedBox>());
+      expect(children[2], isA<pw.Text>());
+      final latinPart = children[0] as pw.Text;
+      final arabicPart = children[2] as pw.Text;
+      expect(latinPart.text.toPlainText(), equals('Urine 10P'));
+      expect(latinPart.textDirection, equals(pw.TextDirection.ltr));
+      expect(arabicPart.text.toPlainText(), equals(ArabicUtils.fix('شريط')));
+      expect(arabicPart.textDirection, equals(pw.TextDirection.rtl));
+
+      // (b) Pure Arabic with punctuation stays single pw.Text (RTL)
+      final pureArPunct = ReportPreviewScreen.buildBidiText('علب (كبيرة)', font: font);
+      expect(pureArPunct, isA<pw.Text>());
+      expect((pureArPunct as pw.Text).textDirection, equals(pw.TextDirection.rtl));
 
       final pureEn = ReportPreviewScreen.buildBidiText('Total Patients', font: font);
       expect(pureEn, isA<pw.Text>());
       expect((pureEn as pw.Text).textDirection, equals(pw.TextDirection.ltr));
 
+      // (c) Exact _maxRowChars boundary: 60 chars -> pw.Row, 61 chars -> pw.Text
+      final boundary60 = 'كاشف ${'x' * 55}';
+      expect(boundary60.length, equals(60));
+      expect(ReportPreviewScreen.buildBidiText(boundary60, font: font), isA<pw.Row>());
+
+      final boundary61 = 'كاشف ${'x' * 56}';
+      expect(boundary61.length, equals(61));
+      expect(ReportPreviewScreen.buildBidiText(boundary61, font: font), isA<pw.Text>());
+
+      // (d) Long mixed text falls back to pw.Text
       final longMixed = 'كاشف ${'Glucose ' * 10}';
       final longWidget = ReportPreviewScreen.buildBidiText(longMixed, font: font);
       expect(longWidget, isA<pw.Text>());
@@ -2897,16 +2921,16 @@ void main() {
       expect((aligns[2].child as Text).textDirection, equals(TextDirection.ltr));
     });
 
-    test('Test 181: Path 2 Item 5 - buildPdfNotes aligns Arabic and English note lines independently', () {
+    test('Test 181: Path 2 Item 7 - buildPdfNoteLines aligns Arabic and English note lines independently', () {
       final font = pw.Font.helvetica();
-      final notesCol = ReportPreviewScreen.buildPdfNotes(
+      final lines = ReportPreviewScreen.buildPdfNoteLines(
         'ملاحظة أولى\nEnglish follow-up note',
         font: font,
-      ) as pw.Column;
+      );
 
-      expect(notesCol.children.length, equals(2));
-      final firstLine = notesCol.children[0] as pw.Align;
-      final secondLine = notesCol.children[1] as pw.Align;
+      expect(lines.length, equals(2));
+      final firstLine = lines[0] as pw.Align;
+      final secondLine = lines[1] as pw.Align;
       expect(firstLine.alignment, equals(pw.Alignment.centerRight));
       expect(secondLine.alignment, equals(pw.Alignment.centerLeft));
     });

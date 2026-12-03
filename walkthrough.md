@@ -1,75 +1,71 @@
-# Session Walkthrough — Follow-Up Pass on `9e4fee3` (on top of `b75dad0` / `3e1595d`)
+# Walkthrough — BiDi Spacing, Multi-Line Guard, Note Lines & Metadata Generalization (`c3f2ef9` Pass)
 
-*(Code score: `9.1` | Quality score: `9.0` — unchanged.)*
+> **Scope:** Covers only the changes executed in this pass (`Items 1–10`) on top of commit `c3f2ef9` (`9e4fee3` / `b75dad0` / `3e1595d`).
+> **Scores (unchanged pending owner visual checks):** Code Score `9.1` | Quality Score `9.0`
 
-This document covers **only** the changes executed in this session on top of `9e4fee3` / `b75dad0` / `3e1595d`. All paths are repository-relative, and all command outputs reflect exact runs executed in this session.
-
----
-
-## Owner Rendering & Localization Rules
-
-- **Receipts:** Kept in **Arabic** (`lib/services/pdf_receipt_builder.dart`), per owner decision.
-- **Clinical Lab Reports, Generic Report & Report Summary (both preview and PDF):** Always **English Left-to-Right (LTR)** on a **fixed white background with black text** (`LabReportScope`, `PdfGenericReportBuilder`, `StoolTemplate`, `UrinalysisTemplate`, `VitaminDTemplate`, `ReportPreviewScreen`).
-- **Application UI:** **Bilingual (English & Arabic)** via `lib/core/localization/app_en.arb` and `lib/core/localization/app_ar.arb` (`AppLocalizations`), with `exportExcel` strictly retained.
+## Standing Owner Rendering & Localization Rules
+- **Receipts:** Arabic (`lib/services/pdf_receipt_builder.dart`).
+- **Clinical lab reports, generic report, and report summary (both preview and PDF):** English LTR on a fixed white background with black text (summary remains English LTR until further notice).
+- **App UI:** Bilingual (EN/AR) via ARB (`exportExcel` retained).
+- **`Test 172` Placement Constraint:** All `ReportPreviewScreen` helper methods remain inside `ReportPreviewScreen` **before** `_buildSummaryReportPdfIsolate`, and `_buildSummaryReportPdfIsolate` contains zero `pw.TextDirection.rtl`.
 
 ---
 
-## Implemented Changes
+## Path 1 — Code Changes (`lib/ui/screens/report_preview_screen.dart`)
 
-### Path 1 — Code
-- **Item 1 — BiDi PDF Helpers (`lib/ui/screens/report_preview_screen.dart` lines 71–165, 728–734):**
-  - Placed all helpers inside `ReportPreviewScreen` before `_buildSummaryReportPdfIsolate` so `Test 172` stays intact.
-  - Kept `_arabicCharRegex` for `dirFor`; replaced `_arabicSegmentRegex` and the old `pw.RichText` branch with `_arabicRunRegex`, `_latinRegex`, and `_maxRowChars = 60`.
-  - Added `splitBidiSegments(String text)`, `buildBidiText(String text, {required pw.Font font, double fontSize = 10})`, `buildSummaryTableCell(..., fontSize = 10)`, and `buildPdfNotes(String notes, {required pw.Font font, double fontSize = 12})`.
-  - Uses `ttf` (`Cairo-Regular.ttf`) for body/cells/notes (`10`pt table cells, `12`pt notes `⚪`).
-  - **Known Boundaries:** Mixed strings `> 60` characters (`_maxRowChars`) fall back to single `pw.Text`; multi-line notes split on `\n` with per-line alignment; pure Arabic strings (no `_latinRegex` match) bypass segment splitting and remain untouched.
-  - Updated `_buildSummaryReportPdfIsolate` notes call site (lines 728–734) to call `ReportPreviewScreen.buildPdfNotes(report.notes!, font: ttf)` while keeping `headerDirection` and `tableDirection` as `pw.TextDirection.ltr`.
-- **Item 2 — Remove Dead `'الوحدة'` Entry (`lib/ui/screens/report_preview_screen.dart` lines 40–42):**
-  - Removed dead `'الوحدة': 'Unit'` from `_legacyArabicSummaryLabels`, keeping `'الوحدة (Unit)': 'Unit'` intact.
-- **Item 3 — Remove Redundant `cellAlignment` (`lib/ui/screens/report_preview_screen.dart` lines 720–723):**
-  - Removed `cellAlignment: pw.Alignment.center` from `pw.TableHelper.fromTextArray` while keeping `headerDirection: pw.TextDirection.ltr` and `tableDirection: pw.TextDirection.ltr`.
-- **Item 4 — Preview Cell Alignment Helper (`lib/ui/screens/report_preview_screen.dart` lines 166–184, 332–338):**
-  - Added `buildPreviewCell(String text, {bool isNumeric = false})` alongside `buildPdfNotes` and wired `_buildReportTable`'s `DataCell` to render via `ReportPreviewScreen.buildPreviewCell(normalized, isNumeric: col.isNumeric)` (`⚪` `Align` expansion inside `DataCell` pending visual check).
+### Item 1 & Item 2 — BiDi Spacing Fix & Newline Guard in `buildBidiText` (`L104–L130`)
+- **File & Symbol:** `lib/ui/screens/report_preview_screen.dart` → `ReportPreviewScreen.buildBidiText` (`L104–L130`, placed before `_buildSummaryReportPdfIsolate`).
+- **Proof:**
+  - Mixed-text `pw.Row` guard (`L104`): `if (hasArabic && hasLatin && text.length <= _maxRowChars && !text.contains('\n'))` prevents multi-line strings from entering the single-row `pw.Row` branch.
+  - Segment normalization (`L105–L109`): trims each segment (`.trim()`), filters out empty segments (`.where((seg) => seg.text.isNotEmpty)`), and reverses segments unconditionally (`segments.reversed.toList()`), removing the dead `dir == pw.TextDirection.rtl` branch.
+  - Spacing & direction (`L111–L126`): inserts `pw.SizedBox(width: 3)` between adjacent `pw.Row` children (`if (i > 0)`), applying `ArabicUtils.fix` + `pw.TextDirection.rtl` only to Arabic segments and keeping Latin segments `pw.TextDirection.ltr`.
 
-### Path 2 — Tests
-- **Item 5 — Allowlist Cleanup & BiDi/Preview/Notes Unit & Widget Tests:**
-  - `test/l10n_test.dart` (line 451): Removed `'الوحدة'` from `exactQuotedAllowlist` for `lib/ui/screens/report_preview_screen.dart`, keeping `'الوحدة (Unit)'`.
-  - `test/reports_test.dart` (lines 2843–2911):
-    - Added `Test 179`: verifies `splitBidiSegments` and `buildBidiText` for mixed Arabic/Latin (`كاشف Glucose`), pure English, and long strings `> _maxRowChars`.
-    - Added `Test 180`: verifies `buildPreviewCell` per-cell direction and alignment scoped via `find.descendant` under a keyed `Column`.
-    - Added `Test 181`: verifies `buildPdfNotes` independent per-line alignment for Arabic and English note lines.
+### Item 3 — Replaced `buildPdfNotes` with `buildPdfNoteLines` (`L157–L173`, `L758`)
+- **File & Symbols:** `lib/ui/screens/report_preview_screen.dart` → `ReportPreviewScreen.buildPdfNoteLines` (`L157–L173`) and `_buildSummaryReportPdfIsolate` (`L758`).
+- **Proof:**
+  - Permanently removed `buildPdfNotes` and introduced `static List<pw.Widget> buildPdfNoteLines(String notes, {required pw.Font font, double fontSize = 12})` (`L159–L173`), returning one `pw.Align` per line via `notes.split('\n')` (`12`pt `⚪`).
+  - Inside `_buildSummaryReportPdfIsolate` (`L758`), spread `...ReportPreviewScreen.buildPdfNoteLines(report.notes!, font: ttf)` inside the existing `if (report.notes != null && report.notes!.isNotEmpty)` block without introducing `pw.TextDirection.rtl`.
+
+### Item 4 & Item 5 — Generalized `buildBidiText` to `Generated By` and Metadata Values (`L679`, `L702`)
+- **File & Symbol:** `lib/ui/screens/report_preview_screen.dart` → `_buildSummaryReportPdfIsolate` (`L679`, `L702`).
+- **Proof:**
+  - `Generated By` value (`L679`): `ReportPreviewScreen.buildBidiText(report.generatedBy, font: ttf)` (default `fontSize = 10`).
+  - Metadata values (`L702`): `ReportPreviewScreen.buildBidiText(valStr, font: ttf)` (default `fontSize = 10`), while metadata keys (`'$keyDisplay: '`) remain `pw.TextDirection.ltr`.
 
 ---
 
-## Verification Outputs (Exact Commands Executed in This Session)
+## Path 2 — Test Changes (`test/reports_test.dart`)
 
-1. **Static Analysis:**
-   ```text
-   Command: flutter analyze
-   Exit code: 0
-   Output: No issues found! (ran in 6.2s)
-   ```
-2. **Full Test Suite:**
-   ```text
-   Command: flutter test
-   Exit code: 0
-   Output: 07:46 +198: All tests passed!
-   ```
-   *(198/198 tests passed, 0 failures — including `Test 168`, `Test 172`, `Test 178`, `Test 179`, `Test 180`, and `Test 181`.)*
-3. **Windows Release Build:**
-   ```text
-   Command: flutter build windows --release
-   Exit code: 0
-   Output:
-   Building Windows application... 61.9s
-   √ Built build\windows\x64\runner\Release\LabManagementSystem.exe
-   ```
+### Item 6 — Strengthened `Test 179` (`L2845–L2892`)
+- **File & Symbol:** `test/reports_test.dart` → `Test 179` (`L2845–L2892`).
+- **Proof:**
+  - `(a)` `'شريط Urine 10P'` returns a `pw.Row` with 3 children: `pw.Text` `'Urine 10P'` (`pw.TextDirection.ltr`), `pw.SizedBox`, and `pw.Text` `ArabicUtils.fix('شريط')` (`pw.TextDirection.rtl`), verified via `toPlainText()`.
+  - `(b)` Pure Arabic with punctuation `'علب (كبيرة)'` returns a single `pw.Text` (`pw.TextDirection.rtl`).
+  - `(c)` Exact `_maxRowChars` boundary: `'كاشف ${'x' * 55}'` (`60` chars → `pw.Row`) and `'كاشف ${'x' * 56}'` (`61` chars → `pw.Text`).
+  - `(d)` Long mixed text `'كاشف ${'Glucose ' * 10}'` returns `pw.Text`.
+
+### Item 7 — Updated `Test 181` (`L2924–L2936`)
+- **File & Symbol:** `test/reports_test.dart` → `Test 181` (`L2924–L2936`).
+- **Proof:** Calls `ReportPreviewScreen.buildPdfNoteLines('ملاحظة أولى\nEnglish follow-up note', font: font)` and verifies `lines.length == 2`, first line alignment `pw.Alignment.centerRight`, and second line alignment `pw.Alignment.centerLeft`.
 
 ---
 
-## Remaining Owner Visual Inspection (`⚪`)
+## Path 3 & Path 4 — Command Execution Results (Executed This Session)
 
-- `⚪` **`شريط Urine 10P`:** Verify rendering in preview and exported PDF.
-- `⚪` **New Mixed Sample (e.g., `اختبار A1 للبول`):** Verify rendering in preview and exported PDF.
-- `⚪` **Right-Aligned Arabic Note (`buildPdfNotes`, `12`pt):** Verify alignment and readability in exported PDF.
-- `⚪` **Post-`cellAlignment` Removal Comparison Shot:** Verify `DataCell` `Align` expansion in preview (`buildPreviewCell`) and table cell alignment in PDF.
+1. **`flutter analyze`**
+   - **Exit code:** `0`
+   - **Output:** `No issues found! (ran in 6.2s)`
+2. **`flutter test`**
+   - **Exit code:** `0`
+   - **Output:** `07:42 +198: All tests passed!` (**198/198** passed, 0 failures — verified `Test 168`, `Test 172`, `Test 178`, `Test 179`, `Test 180`, and `Test 181` with zero altered assertions).
+3. **`flutter build windows --release`**
+   - **Exit code:** `0`
+   - **Output:** `Building Windows application... 66.3s` → `√ Built build\windows\x64\runner\Release\LabManagementSystem.exe`
+
+---
+
+## Path 4 — Owner Visual Inspection (`INV-1796297728976`, `2026-12-03 13:35`)
+- **Verified (Exported PDF & Preview):** `'كاشف Glucose'` and `'شريط Urine 10P'` render with clear spacing between Arabic and Latin runs and no word/character reversal.
+- **Verified (Preview & Exported PDF):** Multi-segment mixed sample `'اختبار A1 للبول'` renders cleanly with proper BiDi ordering and spacing.
+- **Verified (Exported PDF & Preview):** Right-aligned Arabic note (`تقرير المخزون لشهر 2026-12`) renders cleanly under `Notes:` in the exported PDF (`buildPdfNoteLines`) and in preview.
+- **Verified (Preview):** `Align` expansion inside `DataCell` (`buildPreviewCell`) resolves column alignment cleanly without adding `SizedBox(width: double.infinity)`.

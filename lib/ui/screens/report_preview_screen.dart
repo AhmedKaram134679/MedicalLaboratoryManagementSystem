@@ -101,20 +101,31 @@ class ReportPreviewScreen extends StatefulWidget {
     final hasArabic = _arabicCharRegex.hasMatch(text);
     final hasLatin = _latinRegex.hasMatch(text);
 
-    if (hasArabic && hasLatin && text.length <= _maxRowChars) {
-      final segments = splitBidiSegments(text);
-      final ordered = dir == pw.TextDirection.rtl ? segments.reversed.toList() : segments;
-      return pw.Row(
-        mainAxisSize: pw.MainAxisSize.min,
-        children: ordered.map((seg) {
-          final segDir = seg.isArabic ? pw.TextDirection.rtl : pw.TextDirection.ltr;
-          final segText = seg.isArabic ? ArabicUtils.fix(seg.text) : seg.text;
-          return pw.Text(
+    if (hasArabic && hasLatin && text.length <= _maxRowChars && !text.contains('\n')) {
+      final segments = splitBidiSegments(text)
+          .map((seg) => (text: seg.text.trim(), isArabic: seg.isArabic))
+          .where((seg) => seg.text.isNotEmpty)
+          .toList();
+      final ordered = segments.reversed.toList();
+      final children = <pw.Widget>[];
+      for (int i = 0; i < ordered.length; i++) {
+        if (i > 0) {
+          children.add(pw.SizedBox(width: 3));
+        }
+        final seg = ordered[i];
+        final segDir = seg.isArabic ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+        final segText = seg.isArabic ? ArabicUtils.fix(seg.text) : seg.text;
+        children.add(
+          pw.Text(
             segText,
             style: pw.TextStyle(font: font, fontSize: fontSize),
             textDirection: segDir,
-          );
-        }).toList(),
+          ),
+        );
+      }
+      return pw.Row(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: children,
       );
     }
 
@@ -143,26 +154,22 @@ class ReportPreviewScreen extends StatefulWidget {
     );
   }
 
-  /// Renders multi-line PDF notes with per-line BiDi direction and alignment (`fontSize = 12`).
+  /// Renders multi-line PDF notes as individual aligned lines (`fontSize = 12`).
   @visibleForTesting
-  static pw.Widget buildPdfNotes(
+  static List<pw.Widget> buildPdfNoteLines(
     String notes, {
     required pw.Font font,
     double fontSize = 12,
   }) {
-    final lines = notes.split('\n');
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-      children: lines.map((line) {
-        final dir = dirFor(line);
-        return pw.Align(
-          alignment: dir == pw.TextDirection.rtl
-              ? pw.Alignment.centerRight
-              : pw.Alignment.centerLeft,
-          child: buildBidiText(line, font: font, fontSize: fontSize),
-        );
-      }).toList(),
-    );
+    return notes.split('\n').map((line) {
+      final dir = dirFor(line);
+      return pw.Align(
+        alignment: dir == pw.TextDirection.rtl
+            ? pw.Alignment.centerRight
+            : pw.Alignment.centerLeft,
+        child: buildBidiText(line, font: font, fontSize: fontSize),
+      );
+    }).toList();
   }
 
   /// Builds a preview table cell with per-cell direction and alignment.
@@ -669,11 +676,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
                     style: const pw.TextStyle(fontSize: 10),
                     textDirection: pw.TextDirection.ltr,
                   ),
-                  pw.Text(
-                    ReportPreviewScreen.formatPdfText(report.generatedBy),
-                    style: const pw.TextStyle(fontSize: 10),
-                    textDirection: ReportPreviewScreen.dirFor(report.generatedBy),
-                  ),
+                  ReportPreviewScreen.buildBidiText(report.generatedBy, font: ttf),
                 ],
               ),
               pw.Text(
@@ -696,11 +699,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
                       style: const pw.TextStyle(fontSize: 10),
                       textDirection: pw.TextDirection.ltr,
                     ),
-                    pw.Text(
-                      ReportPreviewScreen.formatPdfText(valStr),
-                      style: const pw.TextStyle(fontSize: 10),
-                      textDirection: ReportPreviewScreen.dirFor(valStr),
-                    ),
+                    ReportPreviewScreen.buildBidiText(valStr, font: ttf),
                   ],
                 );
               },
@@ -748,7 +747,7 @@ Future<Uint8List> _buildSummaryReportPdfIsolate(_SummaryReportPdfParams params) 
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, font: ttfBold),
               textDirection: pw.TextDirection.ltr,
             ),
-            ReportPreviewScreen.buildPdfNotes(report.notes!, font: ttf),
+            ...ReportPreviewScreen.buildPdfNoteLines(report.notes!, font: ttf),
           ],
         ];
       },
