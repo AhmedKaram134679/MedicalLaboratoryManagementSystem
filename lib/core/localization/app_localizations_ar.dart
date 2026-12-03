@@ -412,10 +412,10 @@ class AppLocalizationsAr extends AppLocalizations {
       '* الحقول المميزة مطلوبة لضمان عمل نظام التنبيهات.';
 
   @override
-  String get femaleWithArabic => 'Female (أنثى)';
+  String get femaleWithArabic => 'أنثى';
 
   @override
-  String get maleWithArabic => 'Male (ذكر)';
+  String get maleWithArabic => 'ذكر';
 
   @override
   String get reportsLibraryTab => 'أرشيف التقارير (Library)';
@@ -442,7 +442,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get top10RequestedTests => 'أكثر 10 تحاليل طلباً';
 
   @override
-  String get inventoryManagementTitle => 'إدارة المخزون - Inventory Management';
+  String get inventoryManagementTitle => 'إدارة المخزون';
 
   @override
   String get usersManagementTitle => 'إدارة المستخدمين';

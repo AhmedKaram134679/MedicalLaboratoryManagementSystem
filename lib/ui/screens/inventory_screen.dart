@@ -267,6 +267,19 @@ class InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
+  static Color statusColorFor(BuildContext context, String status) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    switch (status) {
+      case 'Critical':
+        return Theme.of(context).colorScheme.error;
+      case 'Warning':
+        return isDark ? Colors.amber.shade400 : Colors.amber.shade800;
+      case 'Safe':
+      default:
+        return isDark ? Colors.green.shade400 : Colors.green.shade700;
+    }
+  }
+
   Widget _buildSummaryBar() {
     int critical = _items.where((i) => i['status'] == 'Critical').length;
     int warning = _items.where((i) => i['status'] == 'Warning').length;
@@ -277,21 +290,21 @@ class InventoryScreenState extends State<InventoryScreen> {
         _buildSummaryCard(
           _l10n(context).safeStatusLabel,
           safe.toString(),
-          Theme.of(context).colorScheme.secondary,
+          statusColorFor(context, 'Safe'),
           Icons.check_circle,
         ),
         const SizedBox(width: 16),
         _buildSummaryCard(
           _l10n(context).warningStatusLabel,
           warning.toString(),
-          Theme.of(context).colorScheme.tertiary,
+          statusColorFor(context, 'Warning'),
           Icons.warning,
         ),
         const SizedBox(width: 16),
         _buildSummaryCard(
           _l10n(context).criticalStatusLabel,
           critical.toString(),
-          Theme.of(context).colorScheme.error,
+          statusColorFor(context, 'Critical'),
           Icons.error,
         ),
       ],
@@ -417,17 +430,9 @@ class InventoryScreenState extends State<InventoryScreen> {
             ],
             rows: _items.map((item) {
               final isDark = Theme.of(context).brightness == Brightness.dark;
-              Color rowColor = Colors.transparent;
-              if (item['status'] == 'Critical') {
-                rowColor = isDark
-                    ? Theme.of(context).colorScheme.error.withValues(alpha: 0.18)
-                    : Theme.of(context).colorScheme.error.withValues(alpha: 0.08);
-              }
-              if (item['status'] == 'Warning') {
-                rowColor = isDark
-                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.18)
-                    : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.08);
-              }
+              final status = item['status']?.toString() ?? 'Safe';
+              final statusColor = statusColorFor(context, status);
+              final Color rowColor = statusColor.withValues(alpha: isDark ? 0.18 : 0.08);
 
               final l10n = AppLocalizations.of(context);
               final displayCategory = getLocalizedType(item['category'], l10n);
@@ -477,9 +482,7 @@ class InventoryScreenState extends State<InventoryScreen> {
   }
 
   Widget _buildStatusChip(String status) {
-    Color color = status == 'Critical'
-        ? Theme.of(context).colorScheme.error
-        : (status == 'Warning' ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.secondary);
+    final Color color = statusColorFor(context, status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

@@ -69,3 +69,27 @@
 - **Verified (Preview & Exported PDF):** Multi-segment mixed sample `'اختبار A1 للبول'` renders cleanly with proper BiDi ordering and spacing.
 - **Verified (Exported PDF & Preview):** Right-aligned Arabic note (`تقرير المخزون لشهر 2026-12`) renders cleanly under `Notes:` in the exported PDF (`buildPdfNoteLines`) and in preview.
 - **Verified (Preview):** `Align` expansion inside `DataCell` (`buildPreviewCell`) resolves column alignment cleanly without adding `SizedBox(width: double.infinity)`.
+
+
+---
+
+## Follow-Up UI, Localization & Form Reset Updates (`2026-12-03`)
+
+### 1. Inventory Status Color Styling (`lib/ui/screens/inventory_screen.dart`)
+- **`InventoryScreenState.statusColorFor` (`L270–L281`):** Added theme-aware status color helper mapping `Safe` (`آمن`) to green (`Colors.green.shade400` dark / `Colors.green.shade700` light), `Warning` (`تحذير`) to amber/yellow (`Colors.amber.shade400` dark / `Colors.amber.shade800` light), and `Critical` (`حرج`) to `Theme.of(context).colorScheme.error` (red).
+- **`_buildSummaryBar` (`L283–L312`), `_buildInventoryTable` (`L431–L435`), and `_buildStatusChip` (`L485–L502`):** Wired `statusColorFor` across top summary cards (border `alpha: 0.3`, icon circle `alpha: 0.1`, icon color), table row surface tints (`alpha: 0.18` dark / `0.08` light), and table status badges/pills (background `alpha: 0.1`, border `alpha: 0.5`, text color) in both light and dark modes.
+- **Visual Inspection:** Confirmed across summary cards and table rows.
+
+### 2. Inventory Header Title Locale Purity (`lib/core/localization/app_ar.arb`, `lib/core/localization/app_localizations_ar.dart`)
+- Updated `inventoryManagementTitle` (`app_ar.arb` `L181`, `app_localizations_ar.dart` `L445`) to pure Arabic (`إدارة المخزون`) in `ar`, while keeping pure English (`Inventory Management`) in `en` (`app_en.arb` `L181`, `app_localizations_en.dart` `L443`). `Test 168` and `exportExcel` remain intact.
+
+### 3. WhatsApp Checkbox Reset (`lib/ui/screens/patient_registration_screen.dart`)
+- **`_PatientRegistrationScreenState._resetForm` (`L952–L961`, `L954`):** Added `_isWhatsapp = false;` inside `setState` so the "WhatsApp number" (`رقم واتساب`) checkbox resets to unchecked after saving a patient and when resetting the form. Confirmed by user testing.
+
+### 4. Gender Dropdown Locale Purity (`lib/core/localization/app_ar.arb`, `lib/core/localization/app_localizations_ar.dart`)
+- Updated `femaleWithArabic` (`app_ar.arb` `L171`, `app_localizations_ar.dart` `L415`) to `'أنثى'` and `maleWithArabic` (`app_ar.arb` `L172`, `app_localizations_ar.dart` `L418`) to `'ذكر'` in `ar`, while keeping `'Female'` and `'Male'` in `en` (`app_en.arb` `L171–L172`) and preserving underlying `'Male'` / `'Female'` stored values in `patient_registration_screen.dart` (`L358–L367`). Confirmed by user inspection.
+
+### 5. Verification & Release Builds (Executed Across These Updates)
+- **`flutter analyze`:** Exit code `0` (`No issues found!` — `8.7s`, `11.2s`, `7.1s`, `6.1s`, `7.0s`).
+- **`flutter test`:** Exit code `0` (`+198: All tests passed!` — **198/198** passing, 0 failures; `Test 168` and `Test 172` intact).
+- **`flutter build windows --release`:** Exit code `0` → `√ Built build\windows\x64\runner\Release\LabManagementSystem.exe` (`75.5s`, `60.7s`, `64.8s`, `65.9s`). *(Note: One intermediate build returned exit code `1` / `MSB3073` on `INSTALL.vcxproj` while `LabManagementSystem.exe` was open and locking the binary; all subsequent release builds succeeded cleanly once closed.)*

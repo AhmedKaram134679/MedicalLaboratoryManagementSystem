@@ -951,6 +951,7 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
     _newDoctorController.clear();
     setState(() {
       _gender = 'Male';
+      _isWhatsapp = false;
       _selectedTests = [null, null, null];
       _selectedDoctorId = null;
       _isAddingNewDoctor = false;
