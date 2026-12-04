@@ -410,10 +410,10 @@ class AppLocalizationsEn extends AppLocalizations {
       '* Marked fields are required for alerts to work properly.';
 
   @override
-  String get femaleWithArabic => 'Female';
+  String get genderFemale => 'Female';
 
   @override
-  String get maleWithArabic => 'Male';
+  String get genderMale => 'Male';
 
   @override
   String get reportsLibraryTab => 'Reports Archive (Library)';

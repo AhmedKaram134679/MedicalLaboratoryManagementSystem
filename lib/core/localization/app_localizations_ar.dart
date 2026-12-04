@@ -412,10 +412,10 @@ class AppLocalizationsAr extends AppLocalizations {
       '* الحقول المميزة مطلوبة لضمان عمل نظام التنبيهات.';
 
   @override
-  String get femaleWithArabic => 'أنثى';
+  String get genderFemale => 'أنثى';
 
   @override
-  String get maleWithArabic => 'ذكر';
+  String get genderMale => 'ذكر';
 
   @override
   String get reportsLibraryTab => 'أرشيف التقارير (Library)';

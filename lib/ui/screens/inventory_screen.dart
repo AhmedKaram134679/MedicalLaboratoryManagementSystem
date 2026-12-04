@@ -275,8 +275,9 @@ class InventoryScreenState extends State<InventoryScreen> {
       case 'Warning':
         return isDark ? Colors.amber.shade400 : Colors.amber.shade800;
       case 'Safe':
-      default:
         return isDark ? Colors.green.shade400 : Colors.green.shade700;
+      default:
+        return Theme.of(context).colorScheme.outline;
     }
   }
 
@@ -431,8 +432,9 @@ class InventoryScreenState extends State<InventoryScreen> {
             rows: _items.map((item) {
               final isDark = Theme.of(context).brightness == Brightness.dark;
               final status = item['status']?.toString() ?? 'Safe';
-              final statusColor = statusColorFor(context, status);
-              final Color rowColor = statusColor.withValues(alpha: isDark ? 0.18 : 0.08);
+              final Color rowColor = (status == 'Critical' || status == 'Warning')
+                  ? statusColorFor(context, status).withValues(alpha: isDark ? 0.18 : 0.08)
+                  : Colors.transparent;
 
               final l10n = AppLocalizations.of(context);
               final displayCategory = getLocalizedType(item['category'], l10n);

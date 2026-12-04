@@ -358,11 +358,11 @@ class _PatientRegistrationScreenState extends State<PatientRegistrationScreen>
                     items: [
                       DropdownMenuItem(
                         value: 'Male',
-                        child: Text(_l10n(context).maleWithArabic),
+                        child: Text(_l10n(context).genderMale),
                       ),
                       DropdownMenuItem(
                         value: 'Female',
-                        child: Text(_l10n(context).femaleWithArabic),
+                        child: Text(_l10n(context).genderFemale),
                       ),
                     ],
                     onChanged: (v) {

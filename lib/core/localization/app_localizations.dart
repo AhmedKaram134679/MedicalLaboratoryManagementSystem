@@ -878,17 +878,17 @@ abstract class AppLocalizations {
   /// **'* Marked fields are required for alerts to work properly.'**
   String get requiredFieldsAlertNote;
 
-  /// No description provided for @femaleWithArabic.
+  /// No description provided for @genderFemale.
   ///
   /// In en, this message translates to:
   /// **'Female'**
-  String get femaleWithArabic;
+  String get genderFemale;
 
-  /// No description provided for @maleWithArabic.
+  /// No description provided for @genderMale.
   ///
   /// In en, this message translates to:
   /// **'Male'**
-  String get maleWithArabic;
+  String get genderMale;
 
   /// No description provided for @reportsLibraryTab.
   ///

@@ -18,6 +18,7 @@ import 'package:lab_managment_system/services/automation_service.dart';
 import 'package:lab_managment_system/providers/app_provider.dart';
 import 'package:lab_managment_system/ui/screens/settings_screen.dart';
 import 'package:lab_managment_system/ui/screens/dashboard_screen.dart';
+import 'package:lab_managment_system/ui/screens/inventory_screen.dart';
 import 'package:lab_managment_system/ui/widgets/report_filter_bar.dart';
 import 'package:lab_managment_system/services/pdf_service.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -1540,6 +1541,58 @@ void main() {
       SharedPreferences.setMockInitialValues({'isDark': false});
       final initialLight = await AppProvider.loadInitialThemeMode();
       expect(initialLight, equals(ThemeMode.light));
+    });
+
+    testWidgets('Test 183: InventoryScreenState.statusColorFor returns distinct light/dark colors and neutral unknown fallback', (WidgetTester tester) async {
+      late Color lightCritical, lightWarning, lightSafe, lightUnknown;
+      late Color darkCritical, darkWarning, darkSafe, darkUnknown;
+      late Color lightError, darkError, lightOutline, darkOutline;
+
+      await tester.pumpWidget(
+        Theme(
+          data: ThemeData.light(),
+          child: Builder(
+            builder: (context) {
+              lightError = Theme.of(context).colorScheme.error;
+              lightOutline = Theme.of(context).colorScheme.outline;
+              lightCritical = InventoryScreenState.statusColorFor(context, 'Critical');
+              lightWarning = InventoryScreenState.statusColorFor(context, 'Warning');
+              lightSafe = InventoryScreenState.statusColorFor(context, 'Safe');
+              lightUnknown = InventoryScreenState.statusColorFor(context, 'UnexpectedStatus');
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        Theme(
+          data: ThemeData.dark(),
+          child: Builder(
+            builder: (context) {
+              darkError = Theme.of(context).colorScheme.error;
+              darkOutline = Theme.of(context).colorScheme.outline;
+              darkCritical = InventoryScreenState.statusColorFor(context, 'Critical');
+              darkWarning = InventoryScreenState.statusColorFor(context, 'Warning');
+              darkSafe = InventoryScreenState.statusColorFor(context, 'Safe');
+              darkUnknown = InventoryScreenState.statusColorFor(context, 'UnexpectedStatus');
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(lightCritical, equals(lightError));
+      expect(darkCritical, equals(darkError));
+      expect(lightSafe, equals(Colors.green.shade700));
+      expect(darkSafe, equals(Colors.green.shade400));
+      expect(lightSafe, isNot(equals(darkSafe)));
+      expect(lightWarning, equals(Colors.amber.shade800));
+      expect(darkWarning, equals(Colors.amber.shade400));
+      expect(lightWarning, isNot(equals(darkWarning)));
+      expect(lightUnknown, equals(lightOutline));
+      expect(darkUnknown, equals(darkOutline));
+      expect(lightUnknown, isNot(equals(lightSafe)));
     });
 
   });
