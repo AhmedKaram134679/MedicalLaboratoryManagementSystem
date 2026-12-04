@@ -2935,5 +2935,30 @@ void main() {
       expect(secondLine.alignment, equals(pw.Alignment.centerLeft));
     });
 
+    test('Test 182: buildPdfNoteLines handles CRLF and empty lines with SizedBox spacer', () {
+      final font = pw.Font.helvetica();
+      final lines = ReportPreviewScreen.buildPdfNoteLines(
+        'ملاحظة أولى\r\n\r\nEnglish follow-up note',
+        font: font,
+      );
+
+      expect(lines.length, equals(3));
+
+      expect(lines[0], isA<pw.Align>());
+      final firstLine = lines[0] as pw.Align;
+      expect(firstLine.alignment, equals(pw.Alignment.centerRight));
+      expect(firstLine.child, isA<pw.Text>());
+      expect((firstLine.child as pw.Text).text.toPlainText(), equals(ArabicUtils.fix('ملاحظة أولى')));
+
+      expect(lines[1], isA<pw.SizedBox>());
+      expect((lines[1] as pw.SizedBox).height, equals(12));
+
+      expect(lines[2], isA<pw.Align>());
+      final thirdLine = lines[2] as pw.Align;
+      expect(thirdLine.alignment, equals(pw.Alignment.centerLeft));
+      expect(thirdLine.child, isA<pw.Text>());
+      expect((thirdLine.child as pw.Text).text.toPlainText(), equals('English follow-up note'));
+    });
+
   });
 }

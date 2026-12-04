@@ -161,7 +161,10 @@ class ReportPreviewScreen extends StatefulWidget {
     required pw.Font font,
     double fontSize = 12,
   }) {
-    return notes.split('\n').map((line) {
+    return notes.split(RegExp(r'\r?\n')).map((line) {
+      if (line.trim().isEmpty) {
+        return pw.SizedBox(height: fontSize);
+      }
       final dir = dirFor(line);
       return pw.Align(
         alignment: dir == pw.TextDirection.rtl
