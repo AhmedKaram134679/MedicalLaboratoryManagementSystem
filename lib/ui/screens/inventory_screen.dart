@@ -449,7 +449,7 @@ class InventoryScreenState extends State<InventoryScreen> {
                   DataCell(Text(displayQuantity)),
                   DataCell(Text(displayThreshold)),
                   DataCell(Text(item['expiry_date'] ?? '-')),
-                  DataCell(_buildStatusChip(item['status'])),
+                  DataCell(_buildStatusChip(item['status']?.toString() ?? 'Safe')),
                   DataCell(
                     Row(
                       children: [
@@ -485,6 +485,12 @@ class InventoryScreenState extends State<InventoryScreen> {
 
   Widget _buildStatusChip(String status) {
     final Color color = statusColorFor(context, status);
+    final String label = switch (status) {
+      'Critical' => _l10n(context).criticalStatusLabel,
+      'Warning' => _l10n(context).warningStatusLabel,
+      'Safe' => _l10n(context).safeStatusLabel,
+      _ => status,
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -493,7 +499,7 @@ class InventoryScreenState extends State<InventoryScreen> {
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
       child: Text(
-        status == 'Critical' ? _l10n(context).criticalStatusLabel : (status == 'Warning' ? _l10n(context).warningStatusLabel : _l10n(context).safeStatusLabel),
+        label,
         style: TextStyle(
           color: color,
           fontSize: 12,
